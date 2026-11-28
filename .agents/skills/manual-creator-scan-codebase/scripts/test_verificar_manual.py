@@ -38,7 +38,6 @@ Selecione **Consultar**.
 '''
 
 NOTICE = '> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Solicitações > Registrar solicitação'
-LEGACY_NOTICE = NOTICE.replace("TODO: ", "", 1)
 EDITORIAL = "> **TODO: [OBSERVAÇÃO EDITORIAL]**: Confirme no portal em qual etapa o envio é concluído."
 
 
@@ -129,10 +128,8 @@ class TestManual(unittest.TestCase):
         self.assertIn(("M05", line, "Imagem embutida, URI data ou bloco base64 proibido."), self.run_check(content))
 
     def test_aviso_markdown_pendente(self):
-        for notice in (NOTICE, LEGACY_NOTICE):
-            with self.subTest(notice=notice):
-                content = VALID.replace("Informe até 200 caracteres.", "Informe até 200 caracteres.\n\n" + notice)
-                self.assertEqual([i[0] for i in self.run_check(content)], ["M09"])
+        content = VALID.replace("Informe até 200 caracteres.", "Informe até 200 caracteres.\n\n" + NOTICE)
+        self.assertEqual([i[0] for i in self.run_check(content)], ["M09"])
 
     def test_caminho_escapado_e_navegacao_nao_confirmada(self):
         for navigation in (r"Cadastros & consultas > Registrar \[solicitação\]", "Navegação não confirmada; tela: Registrar solicitação"):
@@ -392,7 +389,6 @@ class TestManual(unittest.TestCase):
     def test_cli_distingue_pendencia_de_falha_e_conformidade(self):
         for block, summary, exit_code in (
             (NOTICE, "PENDENTE:", 1),
-            (LEGACY_NOTICE, "PENDENTE:", 1),
             (NOTICE.removeprefix("> "), "FAIL:", 1),
             (EDITORIAL.removeprefix("> "), "FAIL:", 1),
             (EDITORIAL, "PASS:", 0),

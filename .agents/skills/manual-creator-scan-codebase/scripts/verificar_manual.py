@@ -17,7 +17,7 @@ LINK = re.compile(r"(?<!!)\[([^\[\]\n]+)\]\(([^()\s]+)\)")
 LOGO = re.compile(r"\A\s*!\[([^\[\]\n]*)\]\(([^()\s]+)\)[ \t]*(?=\r?\n|\Z)")
 NOTICE_MARKER = "[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]"
 NOTICE = re.compile(
-    r"> \*\*(?:TODO: )?"
+    r"> \*\*TODO: "
     + re.escape(NOTICE_MARKER)
     + r"\*\* - \*\*caminho no sistema\*\*: (?P<path>[^\n]*)"
 )
