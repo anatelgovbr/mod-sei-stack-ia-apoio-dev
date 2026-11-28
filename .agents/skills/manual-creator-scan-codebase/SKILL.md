@@ -25,7 +25,7 @@ Os caminhos desta tabela são relativos à raiz da skill instalada.
 | [Registro de adaptadores](registro-adaptadores.md) | Ao identificar o alvo; o registro desta distribuição começa vazio |
 | `adapters/<slug_do_alvo>.md` | Ao selecionar um alvo registrado, inclusive bases compartilhadas que ele declarar |
 | [Processo de varredura](references/processo-varredura.md) | Antes de investigar conteúdo funcional ou comparar um manual com o sistema |
-| [Formato do manual](references/formato-manual.md) | Antes de redigir ou conferir um manual, inclusive suas fontes de formatação |
+| [Formato do manual](references/formato-manual.md) | Antes de redigir ou conferir um manual, inclusive os avisos de captura e as observações editoriais |
 | [Atualização e preservação](references/atualizacao-preservacao.md) | Antes de mapear, atualizar ou conferir qualquer manual existente, inclusive legado ou complementado por pessoas |
 
 ## Fluxo
@@ -65,9 +65,11 @@ Mantenha uma matriz técnica de cobertura e evidências por tarefa e persona, se
 
 ### 4. Redigir ou atualizar
 
-Use o vocabulário visível na interface e explique o significado funcional dos objetos, campos e decisões. Para cada tarefa, documente quem pode realizá-la, pré-requisitos, caminho de acesso, passos, resultado e como resolver críticas comprovadas. Preserve literalmente os textos da interface quando citados; aplique linguagem simples às explicações.
+Escreva de forma direta e impessoal para o público-alvo definido. Organize as explicações pelo que essas pessoas precisam saber ou fazer, com o vocabulário visível na interface e o significado funcional dos objetos, campos e decisões. Para cada tarefa, documente quem pode realizá-la, pré-requisitos, caminho de acesso, passos, resultado e como resolver críticas comprovadas. Use instruções como “Acesse” e “Selecione” e preserve literalmente rótulos, mensagens e demais textos da interface quando citados.
 
-Posicione cada captura válida ou aviso no tópico ou subtópico que ela explica, junto ao contexto ou passo correspondente, conforme o plano. Oriente a coleta manual com persona, pré-condições e estado da tela em texto contíguo quando necessários. Não gere prints nem opere o sistema para preencher essas pendências neste fluxo. Em verificação sem escrita, apresente somente as posições e os avisos sugeridos no relatório.
+Posicione cada captura válida ou aviso no tópico ou subtópico que ela explica, junto ao contexto ou passo correspondente, conforme o plano. Registre no plano de capturas as instruções de coleta, como perfil, pré-condições, estado da tela e recorte. Não gere prints nem opere o sistema para preencher essas pendências neste fluxo. Em verificação sem escrita, apresente somente as posições e os avisos sugeridos no relatório.
+
+Resolva lacunas com as fontes disponíveis. Se restar um problema comprovado que exija decisão ou confirmação humana para completar ou corrigir o manual, aplique a [observação editorial](references/formato-manual.md#observação-editorial) no trecho afetado. Registre no relatório a origem dos insumos, a evidência do problema e os limites da investigação. Em verificação sem escrita, proponha a observação apenas no relatório.
 
 Em atualização, siga o [fluxo de preservação](references/atualizacao-preservacao.md), com comparação anterior/atual e edição local de diferenças funcionais comprovadas no alcance. Leia integralmente o manual, o adaptador e as imagens afetadas. O pedido de atualizar inclui correções editoriais essenciais no texto existente, com duas análises próprias e revisão adversarial antes da aplicação e duas conferências próprias e revisão adversarial depois; use o critério de necessidade e equivalência dessa referência. Mudança ou exclusão de mérito externo exige proposta e decisão específica. Preserve títulos, URLs, âncoras e nomes de imagens ainda válidos. Não apague imagens antigas nem renomeie o manual sem autorização para a ação correspondente.
 
@@ -89,7 +91,7 @@ Execute o verificador de leitura, com Python 3.9 ou posterior e somente a biblio
 python <skill>/scripts/verificar_manual.py <pasta-de-publicacao>/<slug_do_manual>.md --raiz-repo <raiz_do_repositorio> [--pasta-imagens <pasta>]
 ```
 
-`<skill>` é a raiz da skill instalada. `<pasta-de-publicacao>` e `<pasta>` vêm do adaptador; passe `--pasta-imagens` somente quando ele declarar pasta de imagens diferente do padrão `imagens-<slug_do_manual>`. O caminho do manual é relativo a `--raiz-repo`, ou absoluto dentro dela. Saída: 0 para conformidade estrutural sem avisos de captura pendente detectados, 1 para pendências de captura, não conformidade ou formato não suportado e 2 para entrada inválida. Somente ocorrências M09 produzem `PENDENTE`; outras ocorrências produzem `FAIL`. A ferramenta não altera arquivos, acessa rede, renderiza HTML nem comprova a semântica ou a cobertura de capturas. Rode a suíte abaixo somente ao alterar o próprio verificador:
+`<skill>` é a raiz da skill instalada. `<pasta-de-publicacao>` e `<pasta>` vêm do adaptador; passe `--pasta-imagens` somente quando ele declarar pasta de imagens diferente do padrão `imagens-<slug_do_manual>`. O caminho do manual é relativo a `--raiz-repo`, ou absoluto dentro dela. Saída: 0 para conformidade estrutural sem avisos de captura pendente detectados, 1 para pendências de captura, não conformidade ou formato não suportado e 2 para entrada inválida. Somente ocorrências M09 produzem `PENDENTE`; outras ocorrências produzem `FAIL`. A ferramenta confere a sintaxe das observações editoriais. Uma observação válida não altera o resultado automático. A ferramenta não altera arquivos, acessa rede, renderiza HTML nem comprova a semântica ou a cobertura de capturas. Rode a suíte abaixo somente ao alterar o próprio verificador:
 
 ```text
 python -m unittest discover -s <skill>/scripts -p "test_*.py"
@@ -102,7 +104,7 @@ Confira todos os critérios, registrando resultado e evidência. Na verificaçã
 | M01 Adaptador | Alvo e grupos do contrato revalidados; convenções correntes comprovadas |
 | M02 Cobertura | Todas as tarefas, personas e superfícies visíveis no alcance conciliadas com a matriz; lacunas identificadas |
 | M03 Fidelidade funcional | Cada passo, campo, regra, permissão e mensagem sustentado por fonte adequada, com caminho e linha ou observação identificada |
-| M04 Organização e escrita | Todas as Regras de Escrita aplicáveis conferidas no texto novo/alterado; literais preservados, explicações adequadas ao público, logo, título, sumário, hierarquia e passos conferidos; limites do legado declarados |
+| M04 Organização e escrita | Todas as Regras de Escrita aplicáveis conferidas no texto novo/alterado; literais preservados, texto direto e impessoal para o público, observações editoriais justificadas com evidência e necessárias à revisão, logo, título, sumário, hierarquia e passos conferidos; limites do legado declarados |
 | M05 Imagens | Arquivos na subpasta própria, referências resolvidas, texto alternativo e zero base64; autenticidade, pertinência e ausência de dados sensíveis conferidas |
 | M06 Estrutura e navegação | Nenhuma ocorrência estrutural no verificador: código 0 ou código 1 exclusivamente por M09; em legado ou leitor específico com âncoras diferentes, resultado bruto e limites automáticos declarados, com verificações complementares conforme `formato-manual.md` |
 | M07 Leitura visual | Manual aberto em ambiente de leitura definido pela política interna do adaptador, com ambiente observado e alcance identificados; logo exibida, imagens legíveis, tabelas e todos os destinos do sumário conferidos |
@@ -113,7 +115,7 @@ M07 exige observação no renderizador: confira o destaque dos avisos e a exibi�
 
 ### 6. Reportar
 
-Reporte no chat o caso de uso, adaptador, públicos e personas, alcance, versão ou revisão, idiomas, fontes, tarefas, mudanças, lacunas de conhecimento e prints pendentes. Nos modos de manual, entregue caminhos, resultados M01 a M09 e resumos rastreáveis da matriz e do plano de capturas; em atualização, acrescente o exame dos diffs do manual e adaptador e as revisões editoriais. Na preparação exclusiva, reporte os oito grupos e limites, sem alegar cobertura funcional integral ou aplicar critérios exclusivos de um manual ainda inexistente. Salve relatórios em outro arquivo somente quando solicitado ou exigido pelas instruções do alvo. Liste propostas que ainda dependam de decisão; em verificação, inclua os avisos sugeridos sem inseri-los no arquivo. O manual humano contém informações de uso, não metodologia de varredura, classes internas nem logs de auditoria.
+Reporte no chat o caso de uso, adaptador, públicos e personas, alcance, versão ou revisão, idiomas, fontes, tarefas, mudanças, lacunas de conhecimento e prints pendentes. Nos modos de manual, entregue caminhos, resultados M01 a M09 e resumos rastreáveis da matriz e do plano de capturas; em atualização, acrescente o exame dos diffs do manual e adaptador e as revisões editoriais. Na preparação exclusiva, reporte os oito grupos e limites, sem alegar cobertura funcional integral ou aplicar critérios exclusivos de um manual ainda inexistente. Salve relatórios em outro arquivo somente quando solicitado ou exigido pelas instruções do alvo. Liste propostas que ainda dependam de decisão; em verificação, inclua os avisos sugeridos sem inseri-los no arquivo. Mantenha no relatório a metodologia de varredura, as referências a classes internas e os logs de auditoria. Para cada observação editorial, informe o trecho, a evidência e o efeito sobre os critérios de entrega.
 
 Declare o estado com precisão: pronto para revisão quando os critérios aplicáveis estiverem verificados, parcial quando houver conteúdo salvo com pendências e bloqueado quando faltar condição essencial para a escrita. Em pedido somente de verificação, reporte conformidade no alcance conferido e preserve os artefatos. Aprovação humana só existe quando realmente recebida.
 

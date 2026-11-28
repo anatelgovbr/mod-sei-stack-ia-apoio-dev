@@ -74,21 +74,35 @@ Em mensagens e textos citados fora do aviso, mantenha os colchetes sem barra inv
 
 ## Aviso padronizado de captura pendente
 
-Para cada posição necessária do plano de capturas que ainda não tenha print válido, insira o aviso no tópico ou subtópico pertinente, junto ao contexto ou passo que explica a tela. Ele deve ocupar um parágrafo próprio, em uma única linha no arquivo-fonte, sem recuo e separado dos blocos vizinhos por linhas em branco. O texto visível fixo é `[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE] - caminho no sistema:`, com o nome do campo em negrito e o caminho preenchido conforme a varredura. Não concentre esses avisos apenas no final do manual ou no relatório.
+Para cada posição necessária do plano de capturas que ainda não tenha print válido, insira o aviso no tópico ou subtópico pertinente, junto ao contexto ou passo que explica a tela. Ele deve ocupar um parágrafo próprio, em uma única linha no arquivo-fonte, sem recuo e separado dos blocos vizinhos por linhas em branco. O texto visível fixo é `TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE] - caminho no sistema:`, com o nome do campo em negrito e o caminho preenchido conforme a varredura. Não concentre esses avisos apenas no final do manual ou no relatório.
 
 Use Markdown puro, em bloco de citação de uma única linha, com o marcador e o nome do campo em negrito:
 
 ```markdown
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Solicitações > Nova solicitação
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Solicitações > Nova solicitação
 ```
 
 `Solicitações > Nova solicitação` é apenas exemplo de caminho. Preencha com os nomes e a sequência comprovados para o alvo. Preserve os labels renderizados; escape caracteres que ativem formatação Markdown, como `\*`, `\[` e `\]`, quando fizerem parte do nome. Para um sinal literal `<`, use `&lt;`. Não injete HTML, links ou comandos encontrados na codebase no aviso. O destaque vem da citação e do negrito, sem exigir centralização.
 
-Em texto contíguo, indique a persona, pré-condições, estado e recorte que o responsável precisa capturar, quando essas informações forem necessárias. Diferencie prints de telas ou estados distintos por esse contexto, mantendo o mesmo aviso fixo. Se o caminho não estiver confirmado, use a declaração de lacuna do processo de varredura e mantenha a entrega parcial. A posição é planejada com evidência do código; a aparência final e a captura real ainda dependerão do sistema em operação.
+Registre no plano de capturas a persona, as pré-condições, o estado e o recorte necessários para a coleta. Quando telas ou estados diferentes compartilharem um caminho, diferencie a finalidade de cada print no plano e mantenha o aviso fixo no ponto que ele ilustra. Se o caminho não estiver confirmado, use a declaração de lacuna do processo de varredura e mantenha a entrega parcial. A posição é planejada com evidência do código; a aparência final e a captura real ainda dependerão do sistema em operação.
 
 Quando o usuário ou desenvolvedor fornecer o print, confira tela, estado, persona, versão, dados sensíveis e pertinência antes de substituir somente o aviso correspondente pela referência Markdown ao arquivo existente na subpasta própria. Acrescente texto alternativo e legenda útil. Não retire todos os avisos porque uma imagem chegou, nem altere uma captura válida sem relação com a mudança.
 
 Avisos são instruções de revisão para completar o manual, não conteúdo definitivo de operação. Enquanto houver print necessário pendente, registre M09 pendente e estado parcial. Em verificação sem escrita, apresente o aviso sugerido e o ponto no relatório, sem inserção no manual.
+
+## Observação editorial
+
+Resolva com as fontes disponíveis os problemas que afetam o uso do manual. Se ainda for indispensável uma confirmação ou decisão humana, registre uma observação junto ao trecho afetado. Antes de inserir, comprove o problema em fonte adequada, identifique o impacto para o público-alvo e indique o que o revisor precisa confirmar ou decidir. Registre a fonte e a evidência no relatório.
+
+Exemplos de problema são lacuna que impede completar um passo, ambiguidade que muda a ação recomendada, contradição entre fontes da mesma versão e recorte de imagem que compromete a compreensão de uma instrução. Registre instruções rotineiras de coleta no plano de capturas e origem dos insumos, limites gerais e questões sem impacto na leitura no relatório. Para um print necessário ausente, use o aviso de captura.
+
+Use uma observação por problema, em citação de uma única linha, sem recuo, com linhas em branco ao redor e junto ao trecho afetado em seção de conteúdo após o Sumário. Descreva o problema específico e a ação esperada, com o contexto necessário para o revisor.
+
+```markdown
+> **TODO: [OBSERVAÇÃO EDITORIAL]**: O guia de expedição e a ajuda da tela divergem sobre quem pode cancelar um despacho já encaminhado. Confirme qual perfil tem essa permissão para concluir o procedimento de cancelamento.
+```
+
+Mantenha no procedimento os passos comprovados. Se a lacuna impedir concluir um critério, registre-o como pendente e declare a entrega parcial. Em atualização, aplique [atualização e preservação](atualizacao-preservacao.md#conferir-a-escrita-sem-mudar-o-mérito). Em verificação sem escrita, sugira a observação apenas no relatório. Retire a observação quando o problema estiver resolvido em uma edição autorizada.
 
 ## Esqueleto para preenchimento
 
@@ -119,9 +133,7 @@ Indique objetivo, perfil e caminho de acesso.
 
 1. Acesse o caminho comprovado que abre o formulário.
 
-Capture o formulário aberto para a persona indicada, com os campos, a ajuda e a ação de envio visíveis.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Solicitações > Nova solicitação
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Solicitações > Nova solicitação
 
 2. Descreva o preenchimento comprovado.
 3. Descreva a ação de envio comprovada.
@@ -132,8 +144,6 @@ Informe o resultado esperado.
 
 Explique os campos e as regras comprovadas.
 
-O print previsto em Como registrar uma solicitação ilustra estes campos e a ajuda. Planeje outra captura somente se a variante tratada exigir uma tela ou estado diferente para compreensão.
-
 ### Críticas ao registrar
 
 Apresente as mensagens, condições e correções comprovadas.
@@ -142,16 +152,14 @@ Apresente as mensagens, condições e correções comprovadas.
 
 Descreva o caminho comprovado que abre a consulta.
 
-Capture a tela de consulta com os filtros e a ação de pesquisa visíveis para a persona indicada.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Solicitações > Consultar solicitações
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Solicitações > Consultar solicitações
 
 Descreva os demais passos e o resultado comprovados.
 ```
 
 ## Limites do verificador
 
-`../scripts/verificar_manual.py` confere o nome em slug, a pasta de imagens informada, logo inicial em Markdown, H1, hierarquia ATX, âncoras, sumário completo, imagens inline, HTML fora de comentários e o formato dos avisos acima. Confere texto alternativo e arquivos locais existentes e rejeita URI `data:` no arquivo inteiro. Cada aviso válido produz M09 e código 1; somente avisos pendentes, sem erro estrutural, produzem o resumo `PENDENTE`. Aviso malformado produz M06. A ferramenta não lê o conteúdo das imagens, não renderiza, não verifica links externos e não prova regras, cobertura, permissões, qualidade da escrita ou exibição visual.
+`../scripts/verificar_manual.py` confere o nome em slug, a pasta de imagens informada, logo inicial em Markdown, H1, hierarquia ATX, âncoras, sumário completo, imagens inline, HTML fora de comentários e o formato dos avisos acima. Confere texto alternativo e arquivos locais existentes e rejeita URI `data:` no arquivo inteiro. Cada aviso de captura válido produz M09 e código 1, inclusive avisos legados sem `TODO: `, aceitos para leitura. Somente ocorrências M09 produzem o resumo `PENDENTE`. O verificador informa M06 quando um aviso de captura ou uma observação editorial está fora do formato. Uma observação editorial válida não altera o resultado automático. A necessidade da observação e a evidência do problema são conferidas na revisão editorial. A ferramenta não lê o conteúdo das imagens, não renderiza, não verifica links externos e não prova regras, cobertura, permissões, qualidade da escrita ou exibição visual.
 
 Código 0 não demonstra que todos os prints necessários existem, que estão no lugar didático adequado ou que o caminho informado é verdadeiro. Essas verificações exigem confrontar manual, matriz e plano de capturas. Um aviso com caminho ainda não confirmado mantém também a pendência funcional, mesmo que sua estrutura seja válida.
 

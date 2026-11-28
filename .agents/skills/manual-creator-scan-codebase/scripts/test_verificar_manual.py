@@ -37,7 +37,9 @@ Informe até 200 caracteres.
 Selecione **Consultar**.
 '''
 
-NOTICE = '> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Solicitações > Registrar solicitação'
+NOTICE = '> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Solicitações > Registrar solicitação'
+LEGACY_NOTICE = NOTICE.replace("TODO: ", "", 1)
+EDITORIAL = "> **TODO: [OBSERVAÇÃO EDITORIAL]**: Confirme no portal em qual etapa o envio é concluído."
 
 
 class TestManual(unittest.TestCase):
@@ -127,8 +129,10 @@ class TestManual(unittest.TestCase):
         self.assertIn(("M05", line, "Imagem embutida, URI data ou bloco base64 proibido."), self.run_check(content))
 
     def test_aviso_markdown_pendente(self):
-        content = VALID.replace("Informe até 200 caracteres.", "Informe até 200 caracteres.\n\n" + NOTICE)
-        self.assertEqual([i[0] for i in self.run_check(content)], ["M09"])
+        for notice in (NOTICE, LEGACY_NOTICE):
+            with self.subTest(notice=notice):
+                content = VALID.replace("Informe até 200 caracteres.", "Informe até 200 caracteres.\n\n" + notice)
+                self.assertEqual([i[0] for i in self.run_check(content)], ["M09"])
 
     def test_caminho_escapado_e_navegacao_nao_confirmada(self):
         for navigation in (r"Cadastros & consultas > Registrar \[solicitação\]", "Navegação não confirmada; tela: Registrar solicitação"):
@@ -185,6 +189,56 @@ class TestManual(unittest.TestCase):
     def test_aviso_em_comentario_ou_codigo_nao_e_pendencia_visivel(self):
         for suffix in ("\n<!-- " + NOTICE + " -->\n", "\n```html\n" + NOTICE + "\n```\n"):
             self.assertEqual(self.run_check(VALID + suffix), [])
+
+    def test_observacao_editorial_nao_e_pendencia_de_captura(self):
+        for suffix, expected in (
+            (EDITORIAL, []),
+            (EDITORIAL + "\n\n" + NOTICE, ["M09"]),
+            (EDITORIAL + " A frase 'necessário inserir imagem de print' é ambígua nesse ponto.", []),
+        ):
+            with self.subTest(suffix=suffix):
+                self.assertEqual([i[0] for i in self.run_check(VALID + "\n" + suffix + "\n")], expected)
+
+    def test_observacao_editorial_malformada(self):
+        for note in (
+            EDITORIAL.removeprefix("> "),
+            EDITORIAL.replace("> **", "> "),
+            "> " + EDITORIAL,
+            "- " + EDITORIAL,
+            EDITORIAL.replace("OBSERVAÇÃO EDITORIAL", "OBSERVAÇÃO  EDITORIAL"),
+            EDITORIAL.replace("TODO: ", ""),
+            EDITORIAL.replace("OBSERVAÇÃO EDITORIAL", "observacao editorial"),
+            EDITORIAL.replace("[OBSERVAÇÃO", r"\[OBSERVAÇÃO"),
+            EDITORIAL.replace("[OBSERVAÇÃO", "&#91;OBSERVAÇÃO"),
+            EDITORIAL.replace("]**:", "]**"),
+            EDITORIAL.split(": Confirme")[0] + ": ",
+            EDITORIAL.split(": Confirme")[0] + ": &nbsp;",
+        ):
+            with self.subTest(note=note):
+                self.assertEqual([i[0] for i in self.run_check(VALID + "\n" + note + "\n")], ["M06"])
+
+    def test_observacao_editorial_em_paragrafo_isolado_e_no_conteudo(self):
+        for content in (
+            VALID + EDITORIAL + "\n",
+            VALID + "\n" + EDITORIAL + "\n> Segunda linha.\n",
+            VALID.replace("## Sumário", EDITORIAL + "\n\n## Sumário"),
+            VALID.replace("- [Como registrar]", EDITORIAL + "\n\n- [Como registrar]"),
+        ):
+            with self.subTest(content=content):
+                issues = self.run_check(content)
+                self.assertIn("M06", [i[0] for i in issues])
+                self.assertNotIn("M09", [i[0] for i in issues])
+
+    def test_observacao_editorial_em_texto_explicativo_comentario_ou_codigo(self):
+        for suffix in (
+            "Registre a observação editorial somente se necessário.",
+            "> A observação editorial será encaminhada ao responsável.",
+            "Confira o marcador " + EDITORIAL[2:].split(": Confirme")[0] + " no padrão de escrita.",
+            "<!--\n" + EDITORIAL + "\n-->",
+            "```text\n" + EDITORIAL + "\n```",
+        ):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(self.run_check(VALID + "\n" + suffix + "\n"), [])
 
     def test_substituir_aviso_por_arquivo_remove_pendencia_estrutural(self):
         pending = VALID.replace("![Campo Assunto](imagens-manual-teste/campo.svg)", NOTICE)
@@ -335,16 +389,22 @@ class TestManual(unittest.TestCase):
         with patch("sys.argv", ["verificar_manual.py", "ausente.md", "--raiz-repo", str(self.root)]), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(main(), 2)
 
-    def test_cli_distingue_pendencia_de_falha_sem_pass(self):
-        for notice, summary in ((NOTICE, "PENDENTE:"), (NOTICE.removeprefix("> "), "FAIL:")):
-            self.manual.write_text(VALID + "\n" + notice + "\n", encoding="utf-8")
-            before = self.manual.read_bytes()
-            output = io.StringIO()
-            with patch("sys.argv", ["verificar_manual.py", str(self.manual), "--raiz-repo", str(self.root)]), contextlib.redirect_stdout(output):
-                self.assertEqual(main(), 1)
-            self.assertIn(summary, output.getvalue())
-            self.assertNotIn("PASS:", output.getvalue())
-            self.assertEqual(before, self.manual.read_bytes())
+    def test_cli_distingue_pendencia_de_falha_e_conformidade(self):
+        for block, summary, exit_code in (
+            (NOTICE, "PENDENTE:", 1),
+            (LEGACY_NOTICE, "PENDENTE:", 1),
+            (NOTICE.removeprefix("> "), "FAIL:", 1),
+            (EDITORIAL.removeprefix("> "), "FAIL:", 1),
+            (EDITORIAL, "PASS:", 0),
+        ):
+            with self.subTest(block=block):
+                self.manual.write_text(VALID + "\n" + block + "\n", encoding="utf-8")
+                before = self.manual.read_bytes()
+                output = io.StringIO()
+                with patch("sys.argv", ["verificar_manual.py", str(self.manual), "--raiz-repo", str(self.root)]), contextlib.redirect_stdout(output):
+                    self.assertEqual(main(), exit_code)
+                self.assertTrue(output.getvalue().splitlines()[-1].startswith(summary))
+                self.assertEqual(before, self.manual.read_bytes())
 
 
 if __name__ == "__main__":

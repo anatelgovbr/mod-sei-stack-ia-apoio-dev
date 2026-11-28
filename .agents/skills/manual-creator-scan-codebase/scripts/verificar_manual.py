@@ -17,9 +17,13 @@ LINK = re.compile(r"(?<!!)\[([^\[\]\n]+)\]\(([^()\s]+)\)")
 LOGO = re.compile(r"\A\s*!\[([^\[\]\n]*)\]\(([^()\s]+)\)[ \t]*(?=\r?\n|\Z)")
 NOTICE_MARKER = "[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]"
 NOTICE = re.compile(
-    r"> \*\*"
+    r"> \*\*(?:TODO: )?"
     + re.escape(NOTICE_MARKER)
     + r"\*\* - \*\*caminho no sistema\*\*: (?P<path>[^\n]*)"
+)
+EDITORIAL = re.compile(r"> \*\*TODO: \[OBSERVAÇÃO EDITORIAL\]\*\*: (?P<text>[^\n]*)")
+EDITORIAL_CANDIDATE = re.compile(
+    r"^[\s>*+-]*(?:todo\s*:?\s*(?:\\?\[\s*)?|\\?\[\s*)observacao\s+editorial\b"
 )
 EXTENSIONS = {".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif"}
 MAX_BYTES = 4 * 1024 * 1024
@@ -131,22 +135,32 @@ def verificar(raiz_repo, manual, pasta_imagens=None):
 
     lines = text.splitlines()
     notices = []
+    editorial_notes = []
     for index, line in enumerate(lines):
         candidate = unicodedata.normalize("NFD", html.unescape(line)).casefold()
         candidate = "".join(c for c in candidate if not unicodedata.combining(c))
-        if "necessario inserir imagem de print" not in candidate:
+        is_editorial = EDITORIAL_CANDIDATE.match(candidate) is not None
+        if is_editorial:
+            note = EDITORIAL.fullmatch(line)
+            if not note or not html.unescape(note["text"]).strip():
+                report("M06", index + 1, "Use o parágrafo padronizado de observação editorial com texto preenchido.")
+                continue
+            editorial_notes.append(index)
+        elif "necessario inserir imagem de print" in candidate:
+            notice = NOTICE.fullmatch(line)
+            if not notice:
+                report("M06", index + 1, "Aviso de captura fora do parágrafo padronizado suportado.")
+                continue
+            navigation = html.unescape(notice["path"]).strip()
+            if not navigation or re.fullmatch(r"<[^<>]*>", navigation):
+                report("M06", index + 1, "Preencha o caminho do aviso ou declare a navegação não confirmada.")
+            notices.append(index)
+        else:
             continue
-        notice = NOTICE.fullmatch(line)
-        if not notice:
-            report("M06", index + 1, "Aviso de captura fora do parágrafo padronizado suportado.")
-            continue
-        navigation = html.unescape(notice["path"]).strip()
-        if not navigation or re.fullmatch(r"<[^<>]*>", navigation):
-            report("M06", index + 1, "Preencha o caminho do aviso ou declare a navegação não confirmada.")
         if index and lines[index - 1].strip() or index + 1 < len(lines) and lines[index + 1].strip():
             report("M06", index + 1, "Separe o aviso dos blocos vizinhos por linhas em branco.")
-        report("M09", index + 1, "Captura de tela pendente; confira o plano e obtenha o print manualmente.")
-        notices.append(index)
+        if not is_editorial:
+            report("M09", index + 1, "Captura de tela pendente; confira o plano e obtenha o print manualmente.")
     for index, line in enumerate(lines):
         if index not in notices and re.search(r"\\\[.*\\\]", re.sub(r"`[^`]*`", "", line)):
             report("M06", index + 1, "Colchetes escapados viram fórmula em renderizadores com LaTeX; use colchetes sem barra ou &#91; e &#93;.")
@@ -173,7 +187,7 @@ def verificar(raiz_repo, manual, pasta_imagens=None):
             headings.append((level, title, identity, index))
         if re.match(r"^ {0,3}(?:=+|-+)\s*$", line) and index and lines[index - 1].strip():
             report("M06", index + 1, "Título Setext ou separador ambíguo fora do perfil suportado.")
-    for index in notices:
+    for index in notices + editorial_notes:
         if len(headings) < 3 or index <= headings[2][3]:
             report("M06", index + 1, "O aviso deve ficar em uma seção de conteúdo, após o Sumário.")
     if len([h for h in headings if h[0] == 1]) != 1 or not headings or headings[0][0] != 1:
