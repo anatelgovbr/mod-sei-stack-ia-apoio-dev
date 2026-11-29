@@ -86,7 +86,7 @@ A preferência **Filtrar botões acessados recentemente**, em **Alterar Configur
 
 **Verificação.** Na superfície alterada, teste a preferência desligada e ligada, com uma ação recente e outra fora do histórico. Expanda, recolha e execute a ação do módulo após expandir. Ao reabrir a mesma superfície, confirme que o clique foi registrado. Na árvore, alterne entre processo e documento para conferir a montagem e o destino dos links.
 
-Fontes no checkout do SEI: filtro e registro no core (`fontes/sei/src/main/php/sei/web/js/sei.js`), Controle de Processos (`fontes/sei/src/main/php/sei/web/procedimento_controlar.php`), processo (`fontes/sei/src/main/php/sei/web/int/ProcedimentoINT.php`), documento (`fontes/sei/src/main/php/sei/web/int/ProtocoloINT.php`) e exemplos do módulo julgamento (`fontes/sei/src/main/php/sei/web/modulos/trf4/julgamento/MdJulgarIntegracao.php`).
+Fontes no checkout: [filtro e registro no core](../../../../fontes/sei/src/main/php/sei/web/js/sei.js), [Controle de Processos](../../../../fontes/sei/src/main/php/sei/web/procedimento_controlar.php), [processo](../../../../fontes/sei/src/main/php/sei/web/int/ProcedimentoINT.php), [documento](../../../../fontes/sei/src/main/php/sei/web/int/ProtocoloINT.php) e [exemplos do módulo julgamento](../../../../fontes/sei/src/main/php/sei/web/modulos/trf4/julgamento/MdJulgarIntegracao.php).
 
 ## UI — Menus e Ações
 

@@ -4,7 +4,7 @@
 
 Público: Administradores do SEI que configuram documentos modelo para itens de etapa de planos de trabalho.
 
-Versão declarada no código do módulo: Apoio a Plano de Trabalho (APT) 1.0.0. Interface em português brasileiro. Conteúdo conferido no código em 14 de outubro de 2026; implantação não verificada.
+Apoio a Plano de Trabalho (APT) 1.0.0.
 
 ## Sumário
 
@@ -26,7 +26,7 @@ Versão declarada no código do módulo: Apoio a Plano de Trabalho (APT) 1.0.0. 
 
 ## Finalidade administrativa
 
-O módulo Apoio a Plano de Trabalho (APT) permite ao Administrador associar um documento modelo a cada item de etapa de um plano de trabalho. Quando alguém inclui pelo item um documento de editor interno, o módulo substitui o conteúdo principal do documento recém-gerado pelo conteúdo principal do modelo associado.
+O módulo Apoio a Plano de Trabalho (APT) permite ao Administrador associar um documento modelo a cada item de etapa de um plano de trabalho. Em um processo com plano de trabalho associado, o módulo só aplica o modelo quando o usuário inclui um documento de editor interno pelo item que tem **Protocolo Modelo** configurado.
 
 O usuário inclui o documento pelo item do plano de trabalho e não precisa escolher o modelo. A seção [Funcionamento prático para usuários](#funcionamento-prático-para-usuários) resume esse cenário.
 
@@ -38,7 +38,7 @@ O usuário inclui o documento pelo item do plano de trabalho e não precisa esco
 | Etapa | Parte de um plano de trabalho. Cada etapa reúne itens. |
 | Item de etapa | Parte de uma etapa. O plano pode prever, para cada item, os tipos de documento que o usuário inclui no processo a partir dele. |
 | Documento de editor interno | Documento escrito no editor do SEI. Documento externo não é de editor interno. |
-| Documento modelo | Documento de editor interno já existente no SEI cujo texto é copiado para os documentos gerados a partir do item. |
+| Documento modelo | Documento de editor interno já existente no SEI que fornece o conteúdo principal para os documentos de editor interno gerados a partir do item associado. |
 | Associação | Ligação entre um item de etapa e um documento modelo. Cada item tem no máximo uma associação. |
 | Protocolo | Número que identifica o documento no SEI. |
 
@@ -46,7 +46,7 @@ O usuário inclui o documento pelo item do plano de trabalho e não precisa esco
 
 ### Quem pode realizar cada tarefa
 
-As permissões do SEI valem por unidade. Você só vê os menus e os ícones de uma tarefa quando está em uma unidade em que seu perfil tem as permissões dela. Os nomes da coluna de permissões são os nomes que o gestor de perfis vê no SIP.
+O SEI verifica as permissões na unidade atual. A visibilidade dos ícones depende das permissões do módulo. A tabela também indica as permissões do SEI que cada tarefa exige, pelos nomes que o gestor de perfis vê no SIP.
 
 | Tarefa | Quem realiza | Permissões no SEI |
 |---|---|---|
@@ -66,13 +66,13 @@ No momento em que você associa o documento, o SEI só aceita documento que cump
 - não é sigiloso;
 - pode ser consultado pela unidade em que você está.
 
-O SEI confere essas condições de novo cada vez que alguém gera um documento pelo item, na unidade em que essa pessoa está. Se o documento modelo deixar de cumprir alguma delas para essa unidade, o documento é gerado sem o texto do modelo. Por isso, escolha um documento modelo que todas as unidades que geram documentos pelo item possam consultar.
+Quando o usuário gera um documento de editor interno pelo item com modelo associado, o módulo confere essas condições novamente na unidade atual. Se o modelo deixar de cumprir alguma delas para essa unidade, o SEI mantém o conteúdo inicial do documento gerado. Por isso, escolha um documento modelo que todas as unidades que geram documentos pelo item possam consultar.
 
 O módulo copia somente o corpo do texto do documento modelo. Cabeçalho, rodapé e as demais partes do documento gerado continuam as do tipo de documento que o usuário escolher.
 
-O texto copiado é sempre o texto atual do documento modelo no momento da geração. Se você alterar o texto do modelo, os próximos documentos gerados recebem o texto novo. Os documentos já gerados não mudam.
+Quando aplica o modelo, o módulo copia o texto vigente no momento da geração. Se você alterar o texto do modelo, as próximas inclusões que usarem essa associação recebem o texto novo. Os documentos já gerados não mudam.
 
-Atenção: a conferência do documento modelo, ao salvar a associação e a cada geração, conta como consulta da unidade em que a pessoa está. Se essa unidade não é a que gerou o documento modelo e o documento modelo já está assinado, o SEI pode bloquear o documento modelo. Com o bloqueio, a unidade que o gerou deixa de poder alterar o conteúdo, excluir o documento ou cancelar a assinatura. Considere esse efeito antes de usar como modelo um documento já assinado.
+Atenção: a conferência do documento modelo conta como consulta da unidade em que a pessoa está, tanto ao salvar a associação quanto ao gerar um documento de editor interno pelo item com modelo associado. Se essa unidade não é a que gerou o documento modelo e o documento modelo já está assinado, o SEI pode bloquear o documento modelo. Com o bloqueio, a unidade que o gerou deixa de poder alterar o conteúdo, excluir o documento ou cancelar a assinatura. Considere esse efeito antes de usar como modelo um documento já assinado.
 
 ## Como abrir a tela Apoio a Plano de Trabalho
 
@@ -80,20 +80,20 @@ Use esta tela para ver os planos de trabalho ativos e escolher o plano cujos ite
 
 1. No menu do SEI, acesse **Administração > Apoio a Plano de Trabalho**.
 
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Apoio a Plano de Trabalho - **contexto da captura**: perfil Administrador; tela Apoio a Plano de Trabalho com a tabela Lista de Planos de Trabalho, pelo menos dois planos ativos com nomes de homologação e o ícone Detalhar Plano visível na coluna Ações
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Apoio a Plano de Trabalho
 
 2. Localize o plano na tabela **Lista de Planos de Trabalho**. A tabela mostra somente planos de trabalho ativos, em ordem alfabética, e a quantidade de registros no título.
 3. Selecione o nome do plano ou o ícone **Detalhar Plano**, na coluna **Ações**.
 
 O SEI abre as etapas e os itens do plano, como explica [Como consultar as etapas e os itens de um plano](#como-consultar-as-etapas-e-os-itens-de-um-plano).
 
-Se nenhum plano de trabalho estiver ativo, a tela não mostra a tabela. Se o item **Apoio a Plano de Trabalho** não aparecer no menu **Administração**, seu perfil na unidade atual não tem a permissão `md_apt_etapa_pl_doc_modelo_listar`.
+Se nenhum plano de trabalho estiver ativo, a tela não mostra a tabela. Se o item **Apoio a Plano de Trabalho** não aparecer no menu **Administração**, confira se seu perfil na unidade atual tem a permissão `md_apt_etapa_pl_doc_modelo_listar`.
 
 ## Como consultar as etapas e os itens de um plano
 
 Depois que você escolhe o plano, o título da tela passa a ser **Apoio a Plano de Trabalho**, seguido de um hífen e do nome do plano. A tabela **Lista de Itens** mostra as etapas ativas do plano e, abaixo de cada etapa, os itens ativos dela, na ordem definida no plano. A quantidade de registros no título da tabela conta somente os itens.
 
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Apoio a Plano de Trabalho > Detalhar Plano - **contexto da captura**: perfil Administrador com as permissões de associar, alterar e excluir; plano de homologação com uma etapa que tenha um item com documento modelo associado e um item sem associação; visíveis a tabela Lista de Itens, as colunas Nome, Ordem, Protocolo Modelo e Ações, os ícones Associar Protocolo Modelo, Alterar Associação e Excluir Associação e o botão Voltar
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Apoio a Plano de Trabalho > Detalhar Plano
 
 | Coluna | O que mostra |
 |---|---|
@@ -129,11 +129,11 @@ Use esta tarefa para definir o documento modelo de um item que ainda não tem as
 4. Em **Protocolo do Documento Modelo**, digite o protocolo do documento modelo.
 5. Selecione **Salvar**.
 
-A janela fecha, a tela é recarregada e a coluna **Protocolo Modelo** do item passa a mostrar o protocolo do documento.
+O SEI fecha a janela, recarrega a lista e mostra o protocolo do documento na coluna **Protocolo Modelo** do item.
 
 Se o SEI recusar o protocolo, ele mostra um alerta com o motivo e mantém a janela aberta. Corrija o protocolo ou selecione **Cancelar**, que fecha a janela sem gravar. Os motivos estão em [Mensagens ao salvar a associação](#mensagens-ao-salvar-a-associação).
 
-Se outra pessoa associar um modelo ao mesmo item depois que você abriu a lista, o SEI abre a janela de alteração com o modelo que ela associou, em vez da janela de associação.
+Se outra pessoa associar um modelo ao mesmo item depois que você abriu a lista, o SEI redireciona para a janela de alteração. Se você tiver permissão para alterar, a janela mostra o modelo que a outra pessoa associou. Sem essa permissão, o SEI nega o acesso à janela.
 
 ### Campos da janela de associação
 
@@ -155,7 +155,7 @@ Use esta tarefa para substituir o documento modelo de um item que já tem associ
 3. Substitua o protocolo pelo do novo documento modelo.
 4. Selecione **Salvar**.
 
-A janela fecha, a tela é recarregada e a coluna **Protocolo Modelo** do item passa a mostrar o novo protocolo. O item continua o mesmo.
+O SEI fecha a janela, recarrega a lista e mostra o novo protocolo na coluna **Protocolo Modelo**. O item continua o mesmo.
 
 A janela de alteração tem os mesmos campos e regras descritos em [Campos da janela de associação](#campos-da-janela-de-associação). Se o SEI recusar o novo protocolo, a janela continua aberta e o item continua com o documento modelo anterior. Para desistir, selecione **Cancelar**.
 
@@ -165,7 +165,7 @@ Use esta tarefa para que o item deixe de ter documento modelo. É preciso ter as
 
 1. Abra o plano, como explica [Como consultar as etapas e os itens de um plano](#como-consultar-as-etapas-e-os-itens-de-um-plano).
 2. Na linha do item, selecione o ícone **Excluir Associação**.
-3. O SEI pergunta `Confirma exclusão da associação do item`, seguido do nome do item entre aspas. Confirme para excluir. Se você não confirmar, nada muda.
+3. Confirme a exclusão quando o SEI perguntar `Confirma exclusão da associação do item "ITEM"?`. A mensagem mostra o nome do item no lugar de `ITEM`. Se você cancelar, a associação permanece.
 
 O SEI mostra a mensagem `Operação realizada com sucesso.` e a coluna **Protocolo Modelo** do item passa a mostrar um traço.
 
@@ -173,15 +173,13 @@ A exclusão remove somente a associação. O documento modelo continua no proces
 
 ## Funcionamento prático para usuários
 
-Para incluir um documento com o modelo, o usuário abre **Plano de Trabalho** no processo, localiza o item e seleciona **Incluir Documento**. Para que o modelo seja aplicado, a inclusão precisa gerar um documento interno; se a opção **Externo** aparecer, o usuário a deixa desmarcada. Quando o SEI solicitar, o usuário escolhe o tipo de documento e segue a inclusão até **Salvar**. Se o item só permitir um tipo e uma forma de inclusão, o SEI pode abrir diretamente o formulário do documento.
+No processo com plano de trabalho associado, o usuário abre **Plano de Trabalho** e seleciona **Incluir Documento** no item que tem documento modelo associado. Para usar o modelo, o usuário precisa gerar um documento de editor interno. Se a opção **Externo** aparecer, o usuário a deixa desmarcada. Quando o SEI solicitar, o usuário escolhe o tipo de documento e segue a inclusão até **Salvar**. Se o item só permitir um tipo e uma forma de inclusão, o SEI pode abrir diretamente o formulário do documento.
 
-O usuário não seleciona o modelo. Depois que o SEI cria o documento inicial, o módulo confere se há associação para o item e se o modelo continua válido para a unidade atual. Se a validação passar, o módulo substitui somente o conteúdo principal do novo documento pelo conteúdo principal vigente do modelo. O SEI mantém as demais partes, como cabeçalho e rodapé, e registra a substituição como nova versão. Alterações posteriores no modelo não alteram documentos já gerados.
+O usuário não precisa escolher o modelo nem ter as permissões administrativas do módulo. Depois que o SEI cria o documento, o módulo verifica a associação do item e revalida o modelo na unidade atual do usuário. Quando a cópia é bem-sucedida, o módulo grava uma nova versão do conteúdo principal com o texto vigente do modelo. O SEI mantém as demais partes, como cabeçalho e rodapé. Alterações posteriores no modelo não alteram documentos já gerados.
 
-Se não houver associação, se o documento gerado não for de editor interno, ou se a validação do modelo para a unidade atual recusar o documento, o SEI mantém o conteúdo inicial. Uma recusa da validação ou uma falha na cópia é registrada no log do SEI; a falta de associação ou o tipo externo não gera cópia nem registro de recusa. O usuário não recebe aviso na tela quando o modelo não é aplicado.
+O módulo deixa o conteúdo inicial como está quando o usuário inclui o documento fora do plano de trabalho, quando o item não tem associação, quando o documento gerado não é de editor interno ou quando o modelo não passa na validação para a unidade atual. O usuário não recebe aviso do módulo quando a cópia não ocorre.
 
-Inclua uma captura do editor aberto após a inclusão, com o conteúdo principal do documento igual ao do modelo e dados de homologação fictícios ou mascarados.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Plano de Trabalho > Incluir Documento > Salvar - **contexto da captura**: usuário inclui documento interno a partir de item associado a documento modelo; mostrar o editor aberto e o conteúdo principal copiado do modelo; usar texto de homologação fictício e mascarar número do processo, nomes e siglas reais
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Plano de Trabalho > Incluir Documento > Salvar
 
 ## Mensagens ao associar ou trocar o documento modelo
 

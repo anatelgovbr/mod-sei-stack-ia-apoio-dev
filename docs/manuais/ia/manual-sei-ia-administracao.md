@@ -2,7 +2,7 @@
 
 # Manual de Administração do módulo SEI IA
 
-Este manual abrange os submenus de **Administração > Inteligência Artificial**, seus formulários, consultas e janelas de seleção. As instruções consideram as opções da versão de referência; os valores apresentados na instalação dependem das configurações existentes.
+Este manual abrange os submenus de **Administração > Inteligência Artificial**, seus formulários, consultas e janelas de seleção. As instruções consideram as opções da versão 1.6.0 do módulo SEI IA; os valores apresentados na instalação dependem das configurações existentes.
 
 O manual também orienta a administração na preparação da disponibilização, na definição de acesso e uso responsável e no acompanhamento da equipe que opera o Servidor de Soluções de IA. Os guias oficiais do módulo e do servidor detalham a instalação e a atualização técnica; este documento não substitui esses procedimentos.
 
@@ -67,8 +67,6 @@ As opções **Exibir** e **Não Exibir** controlam a oferta da funcionalidade ao
 
 Nas telas de configuração, conclua com **Salvar**. Adicionar, remover ou editar itens de uma tabela ou lista de seleção normalmente prepara a alteração no formulário. A janela de metas dos ODS tem seu próprio **Salvar**, que grava as regras daquela janela.
 
-As orientações para coleta de prints indicam os estados que devem ilustrar cada procedimento. Colete os PNG com perfil **Administrador**, na versão correspondente, usando dados fictícios ou mascarados. Preserve os rótulos e controles necessários ao entendimento e registre navegador, resolução e zoom. A imagem disponível abaixo mostra o menu; as capturas dos formulários ainda precisam de coleta manual.
-
 ## Planejar a disponibilização do SEI IA
 
 ### Compreender os componentes e as responsabilidades
@@ -122,7 +120,7 @@ A retirada de um recurso do perfil **Básico** pode afetar todos os usuários qu
 
 ![Menu Inteligência Artificial com as três opções do Assistente IA e os demais submenus administrativos](imagens-manual-sei-ia-administracao/menu-inteligencia-artificial.png)
 
-A imagem fornecida mostra a organização dos submenus. Ela não inclui o menu pai **Administração**.
+A imagem mostra a organização dos submenus dentro do menu **Administração**.
 
 | Submenu | O que administrar |
 |---|---|
@@ -137,39 +135,30 @@ A imagem fornecida mostra a organização dos submenus. Ela não inclui o menu p
 
 ## Configurar o Assistente IA
 
-Acesse **Administração > Inteligência Artificial > Assistente IA > Configurações do Assistente IA**. Essa tela reúne a configuração geral do Assistente e a lista de usuários com limite diário diferenciado.
-
-Para a captura, abra o formulário com os indicadores de conexão, as opções de exibição e recursos, as orientações e as ações visíveis. Se a altura exigir dois recortes, conserve a identificação da tela em ambos. A captura deste formulário também deve ilustrar os campos da tabela seguinte.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Configurações do Assistente IA
+Acesse **Administração > Inteligência Artificial > Assistente IA > Configurações do Assistente IA**. Nessa tela, configure a exibição, a busca na web, as orientações e os limites diários de tokens. Consulte também **Prompt System para o LLM**.
 
 ### Definir a exibição e as orientações do Assistente
 
-1. Confira o resultado da verificação de conexão que a tela apresenta.
-2. Selecione **Exibir** ou **Não Exibir** em **Exibir Funcionalidade**.
-3. Selecione **Ativar** ou **Desativar** em **Buscar na Web**, considerando as condições abaixo.
-4. Preencha **Orientações Gerais** com as instruções que os usuários devem consultar ao usar o Assistente.
-5. Ajuste os limites e a lista de usuários conforme o próximo tópico.
-6. Acione **Salvar**.
+1. Confira o resultado da verificação de conexão. Quando a conexão funciona, a tela apresenta **Conectado a API do SEI IA com sucesso.** em verde.
+2. Em **Exibir Funcionalidade**, selecione **Exibir** para disponibilizar o Assistente nas telas do SEI que o oferecem, inclusive no editor, aos usuários autorizados. Para suspender a oferta, selecione **Não Exibir**.
+3. Em **Buscar na Web**, selecione **Ativar** ou **Desativar**. A busca na web consulta informações atualizadas na Internet para compor o contexto do prompt.
+4. Preencha **Orientações Gerais** com as instruções que os usuários devem consultar no Assistente. O campo é obrigatório.
+5. Informe o **Limite Geral de Tokens por Usuário/Dia (milhões de tokens)**. A ajuda indica 3 milhões como padrão de instalação.
 
-O sistema grava a configuração e apresenta uma mensagem de sucesso. Ao abrir a tela novamente, confira as opções e a lista de usuários que permaneceram gravadas.
+![Menu Inteligência Artificial - Configurações do Assistente de IA](imagens-manual-sei-ia-administracao/imagens-manual-sei-ia-administracaomenu-assitente-configurarao.png)
 
-| Campo | Como utilizar |
-|---|---|
-| Exibir Funcionalidade | **Exibir** habilita a oferta do Assistente nas telas admitidas pelo módulo, para usuários com a permissão necessária. **Não Exibir** desabilita essa oferta. |
-| Buscar na Web | **Ativar** ou **Desativar** a configuração de busca na web. O recurso depende de uma interface de programação de aplicações (API) de busca configurada no Servidor de Soluções de IA. Confirme a versão e a capacidade atuais com a equipe responsável. |
-| Orientações Gerais | Campo obrigatório, com editor de texto. O Assistente apresenta essas orientações para consulta do usuário. |
-| Prompt System para o LLM | Texto de instruções do sistema para o modelo de linguagem de grande porte, identificado pela sigla LLM. A tela apresenta esse conteúdo somente para leitura e informa que não deve ser alterado. |
+6. Informe o **Limite maior para Usuários específicos**. A ajuda indica 6 milhões como padrão de instalação. O limite diferenciado se aplica somente aos usuários da lista opcional.
+7. Consulte **Prompt System para o LLM** para conhecer as instruções gerais enviadas ao modelo de linguagem de grande porte (LLM). O campo é somente para leitura.
 
-Os guias do servidor consultados em 14 de outubro de 2026 descrevem **WebSearch**, busca externa com Bing Grounding, como recurso opcional, inclusive na atualização de 1.1.x para 1.2.x. Sua configuração exige serviços e credenciais no Azure e um modelo compatível. Essa orientação não comprova que a instalação do órgão oferece o recurso. Antes de ativar **Buscar na Web**, confirme com a equipe técnica a versão instalada, a configuração e o funcionamento da busca. Quando o órgão não usar esse serviço, mantenha a opção **Desativar**; o guia informa que o Assistente pode funcionar sem consultas externas.
+![Menu Inteligência Artificial - Configurações do Assistente de IA](imagens-manual-sei-ia-administracao/imagens-manual-sei-ia-adm-assistente-configurarao-baixo.png)
 
-Confirme também os modelos que o servidor realmente executa. Os guias do servidor descrevem a centralização das conexões no LiteLLM Proxy; os nomes apresentados em materiais de usuário ou na interface, por si só, não comprovam o modelo implantado nem o suporte à reflexão.
+8. Acione **Salvar** para gravar a configuração e a lista de usuários.
 
-Ao confirmar a conexão, a tela pode apresentar **Conectado a API do SEI IA com sucesso.** Quando a conexão falha, apresenta **Não foi possível conectar a API do SEI IA. Verifique os dados da integração no Mapeamento de Integrações.** e seleciona **Não Exibir**. Confira a integração, retorne ao formulário e confirme a conexão antes de habilitar o Assistente.
+A preferência **Buscar na Web** só é aplicada a uma interação quando o administrador habilita o recurso e o usuário o seleciona no Assistente. O usuário seleciona o modelo e o **Esforço** na conversa do Assistente.
 
-Para a captura do estado de falha, registre a mensagem de conexão e a seleção **Não Exibir**, caso esse estado ocorra no ambiente de conferência. A equipe responsável deve autorizar qualquer preparação que altere o serviço para produzir esse estado.
+Se a conexão falhar, a tela apresenta **Não foi possível conectar a API do SEI IA. Verifique os dados da integração no Mapeamento de Integrações.** e seleciona **Não Exibir**. Confira a integração, retorne ao formulário e verifique a conexão antes de habilitar o Assistente.
 
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Configurações do Assistente IA
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Configurações do Assistente IA
 
 ### Definir os limites diários por usuário
 
@@ -183,9 +172,7 @@ Token é uma unidade de processamento de texto do modelo. Os campos desta tela u
 
 O limite maior deve superar o limite geral, mesmo quando a lista de usuários estiver vazia. Se os valores forem iguais ou o limite maior ficar abaixo do geral, o sistema apresenta **O limite maior para usuários específicos deve ser maior que o limite geral de tokens.** Ajuste os valores antes de salvar.
 
-Caso essa crítica ocorra no ambiente de conferência, registre o alerta e os valores dos dois limites. Não inclua dados pessoais da lista de usuários na captura.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Configurações do Assistente IA
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Configurações do Assistente IA
 
 1. Informe os dois limites.
 2. Digite pelo menos três caracteres no campo de usuário e selecione uma sugestão para incluí-la na lista.
@@ -197,9 +184,7 @@ Caso essa crítica ocorra no ambiente de conferência, registre o alerta e os va
 
 **Fechar** encerra a janela de seleção. A inclusão na lista do formulário ainda exige **Salvar** para persistir.
 
-Para a captura, abra **Selecionar Usuário** com filtros, linhas de exemplo e **Transportar** visíveis. Use nomes fictícios ou mascare os dados pessoais. O formulário principal deve ter uma segunda captura da área de limites e da lista resultante, caso essa área não caiba no print anterior.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Configurações do Assistente IA > Selecionar Usuário
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Configurações do Assistente IA > Selecionar Usuário
 
 ## Administrar extensões de arquivos permitidas
 
@@ -207,9 +192,7 @@ Acesse **Administração > Inteligência Artificial > Assistente IA > Extensões
 
 Um **protocolo de documento** identifica um documento que já pertence ao SEI. Um **arquivo avulso** é um arquivo anexado à interação com o Assistente. A permissão de uso pode diferir entre essas duas formas de fornecer contexto.
 
-Para a captura, apresente a lista com registros ativos e inativos, as colunas de permissão e tamanho, as ações por linha e os comandos coletivos. Use registros reais da instalação sem dados pessoais.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Extensões de Arquivos Permitidas
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Extensões de Arquivos Permitidas
 
 ### Consultar o tratamento de uma extensão
 
@@ -228,9 +211,9 @@ Para a captura, apresente a lista com registros ativos e inativos, as colunas de
 | Aceita em Arquivos Avulsos | Indica se a extensão admite anexo avulso. Leia também **Descrição do Tratamento (Avulso)**. A lista informa que os arquivos avulsos seguem por download. |
 | Tamanho Máximo para Arquivos Avulsos(Mb) | Limite por arquivo avulso, em megabytes. A consulta apresenta o valor cadastrado. |
 
-O formulário de consulta e o de alteração compartilham as informações da extensão. Colete a consulta com as descrições de tratamento e **Fechar** visíveis; a captura de alteração do próximo tópico deve mostrar a edição do limite.
+Os formulários de consulta e de alteração apresentam as mesmas características da extensão.
 
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Extensões de Arquivos Permitidas > Consultar Extensão de Arquivo Permitida
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Extensões de Arquivos Permitidas > Consultar Extensão de Arquivo Permitida
 
 ### Alterar o limite para arquivos avulsos
 
@@ -246,9 +229,9 @@ Se a ajuda indicar um parâmetro geral inválido, solicite à administração re
 
 Se o usuário não conseguir anexar um arquivo dentro do limite da extensão, solicite à equipe técnica a conferência de **SEI_TAM_MB_DOC_EXTERNO**, `upload_max_filesize` e `post_max_size`. O README local do módulo orienta manter o limite total da requisição acima do limite de um arquivo. Os valores de exemplo não definem o limite do órgão. Para PDFs digitalizados, confirme também a dependência Python/PyMuPDF que o módulo usa na detecção da necessidade de reconhecimento óptico de caracteres (OCR).
 
-Para a captura, escolha uma extensão que aceite arquivos avulsos e apresente o campo editável, a ajuda com o máximo calculado e **Salvar**. A tela pode mostrar o título **Alterar Extensão Permitidas**.
+O formulário de alteração tem o título **Alterar Extensão Permitidas**.
 
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Extensões de Arquivos Permitidas > Alterar Extensão de Arquivo Permitida
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Extensões de Arquivos Permitidas > Alterar Extensão de Arquivo Permitida
 
 ### Desativar ou reativar extensões
 
@@ -261,9 +244,7 @@ As ações por linha também permitem desativar um registro ativo e reativar um 
 
 A desativação conserva a extensão na lista, mas retira sua disponibilidade nas seleções que exigem extensões ativas. A lista administrativa usa destaque vermelho para registros inativos. Se nenhuma linha estiver marcada ao usar um comando coletivo, marque os registros antes de repetir a ação.
 
-Para a captura, apresente uma confirmação de desativação com uma extensão de exemplo e os controles de confirmar e cancelar. A lista anterior, com registros ativos e inativos, também ilustra o resultado dessa operação.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Extensões de Arquivos Permitidas > Desativar
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Extensões de Arquivos Permitidas > Desativar
 
 ## Administrar grupos da galeria de prompts
 
@@ -271,9 +252,9 @@ Acesse **Administração > Inteligência Artificial > Assistente IA > Grupos de 
 
 Criar um grupo não cadastra o texto de um prompt. Planeje também o conteúdo da galeria e a capacitação conforme [Planejar a capacitação e a galeria de prompts](#planejar-a-capacitação-e-a-galeria-de-prompts).
 
-Para a captura, apresente a lista com **Nome**, ações por linha e comandos **Novo**, **Excluir**, **Imprimir** e **Fechar**, conforme as permissões da sessão. Uma lista preenchida ilustra localização e seleção; uma lista vazia utiliza o mesmo acesso para **Novo**.
+A lista exibe a coluna **Nome** e, conforme as permissões, oferece **Novo**, **Excluir**, **Imprimir** e **Fechar**. Para cadastrar o primeiro grupo, acione **Novo**.
 
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Grupos de Galeria de Prompts
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Grupos de Galeria de Prompts
 
 ### Criar ou alterar um grupo
 
@@ -284,9 +265,9 @@ Para a captura, apresente a lista com **Nome**, ações por linha e comandos **N
 
 **Cancelar** encerra o formulário sem salvar. Para alterar um grupo, conserve ou substitua seu nome e confira o resultado após a gravação. Quando há nome repetido, a validação informa **Existe outro Grupo de Galeria de Prompts com mesmo nome nesta unidade.** Escolha outro nome e salve novamente.
 
-Para a captura, apresente o formulário aberto por **Novo**, com **Nome**, **Salvar** e **Cancelar**. O formulário de alteração usa o mesmo campo; uma captura adicional só é necessária se o estado observado apresentar diferença relevante. Confira a gravação no ambiente antes de considerar esse procedimento validado na interface.
+Os formulários de cadastro e alteração usam o campo **Nome**.
 
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Grupos de Galeria de Prompts > Novo
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Grupos de Galeria de Prompts > Novo
 
 ### Excluir ou imprimir grupos
 
@@ -297,19 +278,15 @@ Para a captura, apresente o formulário aberto por **Novo**, com **Nome**, **Sal
 
 Se a seleção estiver vazia, marque ao menos um grupo antes de usar **Excluir**. A exclusão remove o grupo; ela não equivale à desativação. Se o sistema apresentar uma crítica, confira seu conteúdo e a situação dos vínculos antes de repetir a operação.
 
-Para imprimir a relação, acione **Imprimir** e conclua a impressão na janela do navegador. **Fechar** encerra a listagem. O print da lista já ilustra esses comandos; a configuração de impressora depende do navegador.
+Para imprimir a relação, acione **Imprimir** e conclua a impressão na janela do navegador. **Fechar** encerra a listagem. A configuração de impressora depende do navegador.
 
-Para a captura da exclusão, selecione um grupo de exemplo e apresente a confirmação com o nome e as opções de confirmar e cancelar.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Grupos de Galeria de Prompts > Excluir
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Assistente IA > Grupos de Galeria de Prompts > Excluir
 
 ## Configurar a similaridade entre processos
 
 Acesse **Administração > Inteligência Artificial > Configurações de Similaridade**. A configuração define a apresentação de processos similares e a proporção de relevância atribuída ao conteúdo dos documentos e aos metadados, que são informações descritivas do processo.
 
-Para a captura, apresente o formulário com exibição, quantidade, orientações, percentuais de conteúdo e metadados e data da última alteração. Um segundo recorte deve mostrar a tabela de metadados e sua edição quando a altura impedir uma captura legível única.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Configurações de Similaridade
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Configurações de Similaridade
 
 ### Definir a apresentação dos processos similares
 
@@ -344,9 +321,7 @@ Há duas distribuições relacionadas: a divisão entre conteúdo e metadados e 
 
 **Alterar** atualiza a tabela do formulário; **Salvar** conclui a gravação. Se a tela apresentar **A soma dos percentuais dos metadados deve ser igual a 100.**, revise os pesos de todas as linhas. Para campos obrigatórios vazios, informe o valor ou as orientações solicitadas e repita a gravação.
 
-Para a captura, selecione um metadado existente para edição e apresente seu nome, o percentual, **Alterar** e a tabela de pesos. Essa captura também ilustra a distinção entre editar uma linha e salvar a configuração.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Configurações de Similaridade > Alterar Percentual de Relevância do Metadado
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Configurações de Similaridade > Alterar Percentual de Relevância do Metadado
 
 ## Administrar documentos relevantes
 
@@ -362,13 +337,11 @@ Acesse **Administração > Inteligência Artificial > Documentos Relevantes**. C
 
 **Ativo** permite pesquisar todos os registros, somente os ativos ou somente os inativos. A lista destaca registros inativos em vermelho. Quando o vínculo não limita o tipo de processo, a coluna apresenta **Todos os Tipos de Processos**. Uma pesquisa sem resultados exige rever os filtros ou usar **Novo**, se a intenção for cadastrar uma regra ainda inexistente.
 
-Para a captura, apresente a listagem com filtros, registros de abrangência geral e específica, um registro inativo e as ações por linha. A consulta compartilha os campos do cadastro em modo de leitura; colete também esse estado se o bloqueio dos campos não ficar claro nos prints do formulário.
+A consulta apresenta os campos do cadastro em modo de leitura.
 
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes
 
-Para a captura da consulta, apresente um documento interno com segmentos, a abrangência e **Fechar**. Essa imagem ilustra os campos sem os comandos de gravação.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Consultar Documento Relevante
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Consultar Documento Relevante
 
 ### Cadastrar a abrangência de um documento relevante
 
@@ -382,13 +355,11 @@ Para a captura da consulta, apresente um documento interno com segmentos, a abra
 
 Os campos de aplicabilidade, tipo de documento e abrangência são necessários ao cadastro. A opção geral cria um vínculo para todos os tipos de processo. A seleção específica cria os vínculos para os tipos que constam da lista. O sistema grava novos registros como ativos e apresenta uma mensagem de sucesso. **Cancelar** abandona o cadastro.
 
-Para a captura, apresente **Novo** com aplicabilidade **Interno**, tipo de documento escolhido, área de segmentos e a opção de tipos específicos.
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Novo
 
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Novo
+Ao selecionar **Externo**, o formulário oculta a edição de segmentos.
 
-Colete também o formulário com aplicabilidade **Externo**, que não apresenta a edição de segmentos, para mostrar essa diferença de preenchimento. Inclua tipo de documento, abrangência e **Salvar** no recorte.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Novo
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Novo
 
 ### Selecionar tipos de processo para documentos relevantes
 
@@ -402,9 +373,7 @@ Colete também o formulário com aplicabilidade **Externo**, que não apresenta 
 
 O formulário recusa a repetição de um tipo que já consta da lista. **Fechar** encerra a janela de seleção. O botão **Novo** pode aparecer nessa janela conforme a permissão de cadastro geral de tipos de processo; providencie esse cadastro pela administração geral do SEI quando necessário.
 
-Para a captura, abra a seleção com filtros, tipos de exemplo e **Transportar** visíveis. A imagem deve identificar a janela como seleção de tipos de processo, evitando confundi-la com o cadastro do documento relevante.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Novo > Selecionar Tipo Processo
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Novo > Selecionar Tipo Processo
 
 ### Definir segmentos e percentuais de relevância
 
@@ -420,9 +389,7 @@ Os segmentos permitem indicar partes identificáveis de um documento interno, co
 
 A soma dos segmentos não pode superar 100%. Quando fica abaixo de 100%, a parcela restante corresponde ao restante do documento. Um nome de segmento já incluído não pode aparecer novamente na tabela. A ajuda admite `|` como alternativa lógica entre identificações de segmento, por exemplo `conselheiro|relatorio`; use esse recurso conforme a estrutura efetiva dos documentos.
 
-Para a captura, apresente um documento interno com dois segmentos de exemplo, seus percentuais e as ações de edição e exclusão. O recorte deve incluir **Segmento do Documento**, **Percentual de Relevância** e **Adicionar**.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Novo
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Novo
 
 ### Alterar registros e tratar sobreposições
 
@@ -435,9 +402,7 @@ A alteração conserva a identificação e a abrangência do registro; esses cam
 
 O cadastro verifica combinações já existentes de aplicabilidade, tipo de documento e tipo de processo. Um vínculo ativo para todos os tipos de processo entra em conflito com um vínculo específico da mesma aplicabilidade e documento. A configuração geral também entra em conflito com vínculos específicos ativos. Quando a combinação já existe como inativa, localize esse registro para avaliar sua reativação em vez de duplicá-lo. Examine a mensagem apresentada, pesquise a configuração existente e ajuste a abrangência antes de repetir o cadastro.
 
-Para a captura, apresente **Alterar Documento Relevante** com os campos de identificação bloqueados e a edição de segmentos disponível. Esse estado difere do cadastro, que permite escolher a abrangência.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Alterar Documento Relevante
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Alterar Documento Relevante
 
 ### Desativar, reativar ou excluir documentos relevantes
 
@@ -450,13 +415,9 @@ Para a captura, apresente **Alterar Documento Relevante** com os campos de ident
 
 Desativar conserva os vínculos para eventual reativação. Reativar exige ausência de configuração ativa incompatível, inclusive a sobreposição entre abrangência geral e específica. Se a reativação apresentar essa crítica, pesquise e revise os registros conflitantes antes de tentar novamente. Excluir remove o documento relevante e seus segmentos associados. Para um comando coletivo sem seleção, marque ao menos uma linha.
 
-Para a captura, apresente a confirmação de reativação com registros inativos de exemplo e os controles de confirmar e cancelar.
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Reativar
 
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Reativar
-
-Colete também a crítica de reativação por sobreposição, caso esse cenário faça parte dos dados autorizados para conferência. Conserve no recorte a mensagem que identifica a abrangência conflitante.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Reativar
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Documentos Relevantes > Reativar
 
 ## Mapear as integrações
 
@@ -466,9 +427,7 @@ As funcionalidades cadastradas na instalação de referência incluem **Autentic
 
 O guia de instalação do servidor orienta validar os dois registros com o host do Servidor de Soluções de IA do ambiente correspondente. Após instalar ou atualizar o servidor, confira ambos, não apenas o registro relacionado ao Assistente.
 
-Para a captura, apresente a lista com **Nome**, **Funcionalidade**, **Novo** e as ações de consulta e alteração. Mascare endereços sensíveis nos formulários seguintes sem modificar seus rótulos.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Mapeamento das Integrações
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Mapeamento das Integrações
 
 ### Consultar e alterar uma integração
 
@@ -476,8 +435,10 @@ Para a captura, apresente a lista com **Nome**, **Funcionalidade**, **Novo** e a
 2. Para alterar o endereço, acione **Alterar Integração** na linha correspondente.
 3. Informe **URL do Endpoint de Autenticação** com o endereço base fornecido pela equipe responsável pelo serviço. URL identifica um endereço; endpoint identifica um ponto de acesso ao serviço.
 4. Acione **Validar**.
-5. Confira o retorno da conexão e os dados da integração.
+5. Confira se a tela apresenta **Conectado a API do SEI IA com sucesso.**
 6. Acione **Salvar** para gravar o endereço.
+
+**Validar** consulta a descrição das operações que o serviço disponibiliza. Confirme com a equipe técnica os testes das funcionalidades que usam essa integração.
 
 A ajuda orienta um endereço HTTPS com o nome do servidor, sem porta explícita e sem barra ao final. Use o endereço base conforme a ajuda, sem acrescentar o caminho de uma operação específica. O campo da tela aceita até 100 caracteres. Se a validação indicar falha, confira o endereço e a disponibilidade do serviço com sua equipe responsável antes de repetir **Validar**.
 
@@ -492,18 +453,18 @@ Nos mapeamentos das duas funcionalidades de IA, a tela fixa funcionalidade e nom
 | Tipo de Integração | A tela apresenta **Sem Integração**, **SOAP** e **REST**. SOAP é um protocolo de integração; REST é uma forma de comunicação entre aplicações. Para as funcionalidades de IA, a configuração usa REST. A interface informa que SOAP ainda não está disponível nessa versão. |
 | Versão SOAP | Opções **1.2** e **1.1** relacionadas a SOAP. A indisponibilidade de SOAP impede tratar essas opções como um procedimento suportado. |
 | Método da Requisição | Para as funcionalidades de IA, mantenha **POST**. A interface recusa **GET** como método configurável nessa versão e volta para POST. |
-| Método de Autenticação | A tela apresenta **Sem Autenticação**, **Header Authentication by Token** e **Body Authentication by Token**. As funcionalidades de IA usam **Sem Autenticação** nesse mapeamento. As opções por token identificam envio de chave no cabeçalho ou no corpo da requisição; não altere o padrão dessas integrações. |
+| Método de Autenticação | Os mapeamentos de IA usam **Sem Autenticação** nesse campo. A tela ainda apresenta **Header Authentication by Token** e **Body Authentication by Token**, sem oferecer um campo de token para configurar essas integrações. |
 | Formato do Retorno da Operação | Mantenha **JSON**, formato de intercâmbio de dados. A interface recusa **XML** nessa versão e volta para JSON. |
 | URL do Endpoint de Autenticação | Endereço base da integração. Preencha antes de usar **Validar** e mantenha o formato que a ajuda descreve. |
 | Cadastro de URL's | Relação de endereços das operações da integração. A tela alerta que a alteração desses valores pode comprometer o módulo e que sua manutenção cabe aos scripts. Conserve os valores apresentados; para uma divergência, encaminhe a análise à equipe de manutenção. |
 
 **Sem Autenticação** é o valor desse campo de mapeamento, não uma orientação para dispensar os controles das demais integrações. O servidor também acessa os serviços do módulo no SEI pela integração WsIa. Seu guia orienta obter a chave do serviço **consultarDocumentoExternoIA**, do sistema **Usuario_IA**, em **Administração > Sistemas**, e configurar esse acesso no servidor. Combine essa preparação com a equipe autorizada; não coloque a chave no endereço base, nas orientações aos usuários, nos prints ou em chamados públicos.
 
-Para a captura da consulta, apresente o título, a funcionalidade, os parâmetros e **Fechar**. Para a alteração, apresente o endereço base, **Validar**, o retorno da conexão, a relação de operações e **Salvar**. Colete os dois estados para distinguir consulta e edição.
+Solicite à administração de acesso que restrinja a origem das chamadas ao serviço **consultarDocumentoExternoIA**. Em **Administração > Sistemas**, localize **Usuario_IA**, acione **Serviços** e altere o serviço. Marque **Endereço** e informe, em **Servidores**, os endereços IP dos servidores autorizados a executar a Solução de IA.
 
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Mapeamento das Integrações > Consultar Integração
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Mapeamento das Integrações > Consultar Integração
 
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Mapeamento das Integrações > Alterar Integração
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Mapeamento das Integrações > Alterar Integração
 
 ### Cadastrar uma funcionalidade ainda não mapeada
 
@@ -515,26 +476,20 @@ Para a captura da consulta, apresente o título, a funcionalidade, os parâmetro
 
 Quando todas as funcionalidades já têm mapeamento, o sistema apresenta **Todas as integrações do SEI IA já foram mapeadas.** e conserva a lista. Nesse caso, use **Consultar Integração** ou **Alterar Integração** no registro existente. A disponibilidade de **Novo** não implica a existência de uma funcionalidade adicional para cadastrar.
 
-Para a captura, registre o aviso de que todas as integrações já estão mapeadas.
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Mapeamento das Integrações > Novo
 
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Mapeamento das Integrações > Novo
-
-Se uma instalação autorizada tiver uma funcionalidade sem mapeamento, colete o formulário **Novo** como variante, com os campos e parâmetros efetivamente disponíveis. Se todas já estiverem mapeadas, registre essa condição como motivo para dispensar a captura do cadastro, conservando o print do aviso.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Mapeamento das Integrações > Novo
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Mapeamento das Integrações > Novo
 
 ## Configurar os ODSs da ONU
 
 Acesse **Administração > Inteligência Artificial > ODSs da ONU**. A tela **Objetivos de Desenvolvimento Sustentável da ONU** reúne a configuração geral e a relação dos objetivos com suas metas. Um objetivo reúne metas; a configuração das metas permite indicar sua relação temática com o órgão e tipos de processo para classificação automática.
 
-Para a captura, apresente a configuração geral, as opções condicionais, as orientações, a lista de unidades e a tabela de objetivos. Use recortes complementares quando necessário para conservar a legibilidade.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > ODSs da ONU
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > ODSs da ONU
 
 ### Definir a exibição e a avaliação dos ODS
 
 1. Selecione **Exibir** ou **Não Exibir** em **Exibir Funcionalidade**.
-2. Configure **Classificação por Usuário Externo**, quando a instalação oferecer essa opção.
+2. Em **Classificação por Usuário Externo**, selecione **Ativar** ou **Desativar**, conforme as condições de disponibilidade abaixo.
 3. Configure **Fase de Avaliação Especializada por Racional**.
 4. Preencha **Orientações Gerais**.
 5. Defina as unidades de alerta conforme o próximo tópico.
@@ -543,7 +498,7 @@ Para a captura, apresente a configuração geral, as opções condicionais, as o
 | Campo | Preenchimento e condição |
 |---|---|
 | Exibir Funcionalidade | Controla a oferta da classificação pelos ODS ao usuário. |
-| Classificação por Usuário Externo | **Ativar** ou **Desativar** a participação externa. A opção depende da exibição dos ODS e do módulo **SEI Peticionamento, Intimação e Procuração**, na versão mínima 4.3.0. Sem essas condições, a tela bloqueia a opção. |
+| Classificação por Usuário Externo | Use a opção para configurar a classificação por ODS para usuários externos. A ajuda da tela indica a aplicação ao peticionamento de processo novo, processo intercorrente e resposta à intimação. A tela habilita o campo quando **Exibir Funcionalidade** está em **Exibir** e o módulo **SEI Peticionamento, Intimação e Procuração** está na versão 4.3.0 ou posterior. |
 | Fase de Avaliação Especializada por Racional | **Ativar** ou **Desativar** a fase de avaliação com racional, isto é, a justificativa da classificação. A configuração orienta o fluxo de avaliação das sugestões no processo. |
 | Orientações Gerais | Campo obrigatório, com as orientações que o usuário consulta na funcionalidade de ODS. |
 | Unidades para alertar pendência de Classificação | Selecione pelo menos uma unidade para os alertas de pendência ou divergência. |
@@ -562,9 +517,7 @@ Ao salvar, o sistema grava a configuração e os vínculos de unidades. Se falta
 
 **Fechar** encerra a janela. Transportar ou remover unidades prepara a lista; a gravação da configuração principal conclui os vínculos.
 
-Para a captura, apresente a seleção de unidades com filtros, siglas e descrições de exemplo, linhas marcadas e **Transportar**. Conserve o título da janela no recorte.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > ODSs da ONU > Selecionar Unidade para alertar pendência ou divergência
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > ODSs da ONU > Selecionar Unidade para alertar pendência ou divergência
 
 ### Configurar metas e tipos de processo por objetivo
 
@@ -580,27 +533,23 @@ A tabela usa a coluna **Tipos de Processos para classificação automática** pa
 
 O **Salvar** da janela grava as metas e seus tipos de processo diretamente. Quando a operação termina com sucesso, apresenta **Parâmetros Salvos com sucesso.** e encerra a janela. **Fechar** abandona as alterações ainda não salvas. A configuração geral e as unidades continuam sob o **Salvar** do formulário principal.
 
-Para a captura, apresente a janela com o objetivo, a tabela de metas, uma meta marcada com tipos de processo e outra desmarcada, além de **Salvar** e **Fechar**. Se os tipos aparecerem somente após marcar a meta, conserve esse estado no print.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > ODSs da ONU > Consultar Metas do Objetivo
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > ODSs da ONU > Consultar Metas do Objetivo
 
 ### Entender o efeito da classificação automática
 
 Os vínculos de tipos de processo por meta alimentam uma rotina agendada. A execução depende do agendamento e do usuário de sistema configurados pela equipe responsável pela instalação. Salvar o vínculo define a regra; a classificação dos processos ocorre quando a rotina executa.
 
-Essa classificação aplica os vínculos entre tipos de processo e metas que a administração definiu. Ela não equivale a uma solução de IA que lê o conteúdo dos documentos para sugerir metas. O manual de usuário publicado descreve essa análise de conteúdo como evolução futura; não anuncie essa capacidade a partir da configuração dos vínculos ou da existência de campos para sugestões.
+Essa classificação aplica os vínculos entre tipos de processo e metas que a administração definiu. A rotina de classificação por tipo de processo usa esses vínculos e dispensa a análise do conteúdo dos documentos.
 
 A rotina considera processos dos tipos vinculados, preserva a decisão registrada por uma pessoa para a meta e evita repetir classificações automáticas já existentes. Quando cria uma classificação automática, pode substituir a sugestão de IA ou de usuário externo para a mesma meta. Quando um vínculo deixa de existir, a rotina pode retirar a classificação que o próprio agendamento havia produzido. Considere esses efeitos antes de remover tipos de uma meta ou desmarcar sua relação temática.
 
-Confirme com a equipe responsável a execução da rotina quando o resultado esperado ainda não aparecer. O print da janela de metas ilustra a configuração; a conferência operacional do agendamento exige evidência da instalação e não decorre do preenchimento do formulário.
+Confirme com a equipe responsável a execução da rotina quando o resultado esperado ainda não aparecer.
 
 ## Configurar a pesquisa de documentos
 
 Acesse **Administração > Inteligência Artificial > Pesquisa de Documentos**. A configuração define uma seção própria de pesquisa do módulo, seu nome, a quantidade de resultados, as orientações e os tipos de documento que compõem o alvo da pesquisa.
 
-Para a captura, apresente o formulário com os campos gerais e a tabela de tipos de documento. Inclua um tipo ativo e um inativo, com suas ações; a captura também deve mostrar **Adicionar** e **Salvar**.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Pesquisa de Documentos
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Pesquisa de Documentos
 
 ### Definir a seção e os resultados da pesquisa
 
@@ -631,15 +580,13 @@ A seleção oferece tipos de documento ativos com aplicabilidade interna ou inte
 
 As ações sobre a tabela alteram o formulário. Para conservar os vínculos e os estados preparados, conclua com **Salvar**. Ao retornar à tela, confira a situação dos tipos e os demais campos.
 
-Para a captura, apresente a tabela após adicionar um tipo novo, com a ação de excluir essa inclusão, ao lado de registros já cadastrados que ofereçam desativação ou reativação. Essa variante explica por que as ações diferem entre as linhas.
-
-> **[NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Pesquisa de Documentos
+> **TODO: [NECESSÁRIO INSERIR IMAGEM DE PRINT DA TELA DESTA FUNCIONALIDADE]** - **caminho no sistema**: Administração > Inteligência Artificial > Pesquisa de Documentos
 
 ## Orientar o uso institucional
 
 ### Definir orientações de uso responsável
 
-O [Manual do Usuário publicado](https://docs.google.com/document/d/e/2PACX-1vRsKljzHcKwRfdW7IcnFA1EHNPIInog9Mqpu58xEFzRMfZ5avrLhYbwUjPkXuTDFKFEPnev4ASJ-5Dm/pub) apresenta as funcionalidades como apoio opcional ao trabalho, com revisão humana. Use esse contexto para elaborar as **Orientações Gerais** de cada funcionalidade, sem confundir uma resposta do Assistente com uma decisão administrativa.
+O [Manual do Usuário publicado](https://github.com/anatelgovbr/mod-sei-stack-ia-apoio-dev/blob/main/docs/manuais/ia/manual-sei-ia-usuario.md) apresenta as funcionalidades como apoio opcional ao trabalho, com revisão humana. Use esse contexto para elaborar as **Orientações Gerais** de cada funcionalidade, sem confundir uma resposta do Assistente com uma decisão administrativa.
 
 1. Informe os usos institucionais previstos e as condições de acesso aos documentos.
 2. Oriente os usuários a conferir a resposta, as referências e sua adequação ao caso antes de aproveitar o conteúdo.
@@ -694,7 +641,7 @@ Combine também o acompanhamento do espaço em disco, do consumo dos serviços e
 
 ### Preparar uma atualização de versão
 
-Planeje a atualização do módulo PHP e a do servidor como trabalhos relacionados, mas distintos. A versão v1.5.0 deste manual identifica o módulo local; ela não comprova que o Servidor de Soluções de IA utiliza o mesmo número de versão.
+Planeje a atualização do módulo PHP e a do servidor como trabalhos relacionados, com procedimentos próprios. Confira a versão instalada de cada componente e o caminho de atualização correspondente.
 
 1. Registre as versões atuais e as versões pretendidas para o módulo e para o servidor.
 2. Solicite à equipe técnica a análise de compatibilidade e a leitura do README do módulo e do [guia de atualização do servidor](https://github.com/anatelgovbr/sei-ia/blob/main/docs/UPGRADE.md) para o caminho de migração aplicável.
@@ -722,7 +669,7 @@ O guia também alerta para a remoção de volumes do Airflow na migração de 1.
 | Comando coletivo sem linhas selecionadas | Marque os registros na lista e repita a ação. Confira a seleção na confirmação. |
 | Conexão do Assistente ou validação da integração falhou | Confira o endereço no Mapeamento das Integrações e solicite à equipe responsável a verificação do serviço. Retorne à configuração e confira o novo resultado da conexão. |
 | Todas as integrações já mapeadas | Consulte ou altere o registro correspondente. O aviso de Novo indica que não há funcionalidade sem mapeamento. |
-| Classificação externa dos ODS indisponível | Confira a exibição dos ODS e a presença do módulo de Peticionamento, Intimação e Procuração na versão mínima requerida. |
+| Campo **Classificação por Usuário Externo** desabilitado | Confira se os ODS estão em **Exibir** e se o módulo de Peticionamento, Intimação e Procuração atende à versão mínima exibida na orientação. |
 | Configuração salva, mas resultados ainda ausentes | Confira integração, documentos e tipos ativos, indexação e execução das rotinas aplicáveis com a equipe responsável. Uma mensagem de gravação confirma a configuração, sem comprovar o processamento externo. |
 | Assistente ausente em um perfil próprio do órgão | Solicite à administração de acesso a conferência de `md_ia_adm_config_assist_ia_consultar`, da habilitação da funcionalidade e da tela de uso. Revise os perfis próprios após atualizações. |
 | Buscar na Web não funciona após ativar | Confirme a versão e a configuração do servidor, os serviços de busca e o modelo compatível. Se o órgão não usar a busca externa, mantenha a opção desativada. |
@@ -743,8 +690,6 @@ Consulte os documentos correspondentes à versão e ao ambiente que o órgão ut
 | [README local do módulo](../../../fontes/sei/src/main/php/sei/web/modulos/ia/README.md) | Orientações que acompanham a revisão local, inclusive limites de upload e dependências de detecção de OCR. |
 | [README do Servidor de Soluções de IA](https://github.com/anatelgovbr/sei-ia/blob/main/README.md) | Componentes, requisitos e dependência da instalação prévia do módulo no SEI. |
 | [Guia de instalação do servidor](https://github.com/anatelgovbr/sei-ia/blob/main/docs/INSTALL.md) | Infraestrutura, comunicação, serviços, configuração, testes de saúde, indexação e backup. |
-| [Guia de atualização do servidor](https://github.com/anatelgovbr/sei-ia/blob/main/docs/UPGRADE.md) | Caminhos de migração, alterações de configuração e cuidados com os dados existentes. |
-| [Manual do Usuário publicado](https://docs.google.com/document/d/e/2PACX-1vRsKljzHcKwRfdW7IcnFA1EHNPIInog9Mqpu58xEFzRMfZ5avrLhYbwUjPkXuTDFKFEPnev4ASJ-5Dm/pub) | Contexto de uso, revisão humana, engenharia de prompts, funcionalidades do usuário e galeria. |
-| [Manual do Usuário neste repositório](manual-sei-ia-usuario.md) | Versão local do material de uso, que conserva seu conteúdo e suas imagens próprios. |
-
-As fontes complementares deste conjunto tiveram consulta em 14 de outubro de 2026. O manual de usuário publicado contém referências à versão 1.0, ao GPT-4.1 e a evoluções previstas; os guias do servidor descrevem migrações até 1.2.x. Use esses materiais para seu contexto próprio e confirme as capacidades atuais no código do módulo e na configuração do servidor, sem presumir equivalência entre suas versões.
+| [Guia de atualização do servidor](https://github.com/anatelgovbr/sei-ia/blob/main/docs/UPGRADE.md) | Caminhos de migração de 1.0.x a 1.2.x, alterações de configuração e cuidados com os dados existentes. |
+| [Manual do Usuário publicado](https://github.com/anatelgovbr/mod-sei-stack-ia-apoio-dev/blob/main/docs/manuais/ia/manual-sei-ia-usuario.md) | Contexto de uso, revisão humana, engenharia de prompts, funcionalidades e galeria, com referências à versão 1.0. |
+| [Manual do Usuário neste repositório](manual-sei-ia-usuario.md) | Tarefas de uso do SEI IA, incluindo recomendações, pesquisa, ODS e Assistente. |
