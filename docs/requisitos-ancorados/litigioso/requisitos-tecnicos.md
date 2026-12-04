@@ -1,3 +1,15 @@
 # Requisitos técnicos: Controle Litigioso (LIT)
 
-Nenhuma definição.
+## RT-LIT-001: Registrar no log do SEI cada operação de escrita no Sistema de Arrecadação
+
+Quando o módulo chama o Sistema de Arrecadação para incluir, cancelar, retificar ou suspender lançamento, denegar ou cancelar recurso ou gerar o número do interessado para entidade não outorgada, o módulo deve gravar no log do SEI um registro da chamada, do tipo Informação no sucesso e do tipo Erro na falha, mantido quando a operação do SEI é desfeita (ADR-LIT-002).
+
+- Categoria: Rastreabilidade.
+- Critério de aceitação: cada chamada gera um único registro, com as linhas "INTEGRAÇÃO COM O SISTEMA DE ARRECADAÇÃO ACIONADA PELO MÓDULO SEI LITIGIOSO", "DATA/HORA INÍCIO REQUISIÇÃO", "URL DO SERVIÇO", "OPERAÇÃO", "NÚMERO DO PROCESSO" com o protocolo formatado do processo do lançamento, "CPF/CNPJ", "DADO COMPLEMENTAR" e "SEQ" quando a funcionalidade envia o campo, "RETORNO SERVIÇO" com "Sucesso" ou a mensagem da falha, "REQUISIÇÃO" com o JSON enviado e "RETORNO" com o JSON devolvido, como últimos dados, "TEMPO TOTAL DE EXECUÇÃO" em segundos com três casas e "FIM"; a chamada feita dentro de transação é gravada no encerramento da requisição, depois do commit ou do rollback (teste automatizado, `tests/unit/sei/web/modulos/litigioso/rn/MdLitSoapClienteRNTest.php`); o registro de erro fica no log depois de uma falha real da chamada que desfaz a operação na tela (teste automatizado, `tests/e2e/sei/web/modulos/litigioso/test_log_integracao_sigec.py`).
+
+## RT-LIT-002: Registrar no log do SEI a consulta de lançamentos no Sistema de Arrecadação
+
+Quando o módulo consulta um lançamento no Sistema de Arrecadação, o módulo deve gravar no log do SEI um registro da consulta feita na tela e de cada consulta que falha no agendamento, e um resumo de cada execução do agendamento, mantidos quando a operação do SEI é desfeita (ADR-LIT-002).
+
+- Categoria: Rastreabilidade.
+- Critério de aceitação: a consulta feita ao abrir a tela de situação, depois de incluir ou cancelar o lançamento e no Vincular Lançamento gera um registro do tipo Informação no sucesso e Erro na falha, com as linhas "INTEGRAÇÃO COM O SISTEMA DE ARRECADAÇÃO ACIONADA PELO MÓDULO SEI LITIGIOSO", "DATA/HORA INÍCIO REQUISIÇÃO", "URL DO SERVIÇO", "OPERAÇÃO", "USUÁRIO" e "UNIDADE" na mesma linha, "RETORNO SERVIÇO" com "Sucesso" ou a mensagem da falha, "REQUISIÇÃO" com o JSON enviado e "RETORNO" com o JSON devolvido, como últimos dados, "TEMPO TOTAL DE EXECUÇÃO" em segundos com três casas e "FIM"; a consulta com sucesso e sem retorno não gera registro; no agendamento `MdLitAgendamentoAutomaticoRN::consultarLancamento`, só a falha gera esse registro, do tipo Erro, com "USUÁRIO: agendamento MdLitAgendamentoAutomaticoRN::consultarLancamento" e a unidade vazia; cada execução do agendamento gera um resumo do tipo Informação, com as linhas "INTEGRAÇÃO COM O SISTEMA DE ARRECADAÇÃO ACIONADA PELO MÓDULO SEI LITIGIOSO POR AGENDAMENTO", "DATA/HORA INÍCIO REQUISIÇÃO", "AGENDAMENTO", "URL DO SERVIÇO", "OPERAÇÃO", "TOTAL LANÇAMENTOS ATUALIZADOS COM SUCESSO", "TOTAL LANÇAMENTOS CUJA ATUALIZAÇÃO FALHOU", "TEMPO TOTAL DE EXECUÇÃO" e "FIM", contados por lançamento (teste automatizado, `tests/unit/sei/web/modulos/litigioso/rn/MdLitSoapClienteRNTest.php` e `MdLitAgendamentoAutomaticoRNTest.php`).

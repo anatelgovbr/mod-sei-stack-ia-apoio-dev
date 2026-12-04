@@ -45,6 +45,8 @@ services:
       # Configuracao propria do e2e por cima da configuracao do SEI da maquina. O /command.sh tenta
       # renomear a ConfiguracaoSEI.php para ConfiguracaoSEI.php~ e avisa que a pasta e somente leitura.
       - ../../tests/e2e/sei/config:/opt/sei/config:ro
+      # WSDL do SIGEC fora do ar, da integracao do seed do Litigioso: o teste do log da integracao (RT-LIT-001) depende dele.
+      - ../../tests/e2e/seeds/litigioso/sigec:/e2e/litigioso/sigec:ro
     # Temporarios do SEI e do SIP fora da montagem do Windows: no Podman, o apache nao e dono do arquivo que cria ali
     # e o chmod do upload da InfraPHP (InfraPagina::processarUpload) falha com "Operation not permitted".
     tmpfs:

@@ -44,4 +44,4 @@ Se o Sistema de Arrecadação falha ao gerar o número complementar do interessa
 
 Quando o usuário fraciona a multa, o sistema deve considerar, para cada decisão, o valor da decisão conforme a RN-LIT-001.
 
-- Verificação: teste automatizado - [MdLitLancamentoINTTest](../../../../tests/unit/sei/web/modulos/litigioso/int/MdLitLancamentoINTTest.php), casos sem origem, majoração, redução, origem sem lançamento e origem sem multa.
+- Verificação: teste automatizado - [MdLitLancamentoINTTest](../../../../tests/unit/sei/web/modulos/litigioso/int/MdLitLancamentoINTTest.php), casos sem origem, majoração, redução, origem sem lançamento e origem sem multa; decisões que entram no fracionamento: duas multas da mesma infração na mesma situação, decisão recursal que substitui a original, recursal que removeu a linha da infração, decisão desativada, recursal sem multa e infrações diferentes.

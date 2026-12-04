@@ -21,15 +21,16 @@ O texto de cada regra está em [regras-de-negocio.md](regras-de-negocio.md).
 ## Requisitos funcionais
 
 - [Peticionamento Interno](requisitos-funcionais/peticionamento-interno.md): recusa de conteúdo não permitido no Documento Principal, no envio de arquivo e na conclusão, e recusa do complemento com caractere fora da codificação do SEI e do arquivo vazio.
-- [Peticionamento de Processo Novo](requisitos-funcionais/peticionamento-de-processo-novo.md): recusa de conteúdo não permitido no formulário do Documento Principal e na conclusão, e abertura do processo e recibo na conclusão assinada pelo usuário externo, e recusa de CPF ou CNPJ incompleto na indicação de interessado.
-- [Documentos do Peticionamento Externo](requisitos-funcionais/peticionamento-externo-documentos.md): recusa do complemento não permitido ou com caractere fora da codificação do SEI e do arquivo vazio antes do upload e da inclusão do documento, descarte da hipótese legal ao trocar o nível de acesso na Resposta a Intimação e recusa da conclusão com arquivo que não está mais disponível.
+- [Peticionamento de Processo Novo](requisitos-funcionais/peticionamento-de-processo-novo.md): recusa de conteúdo não permitido no editor, no formulário do Documento Principal e na conclusão, abertura do processo e recibo na conclusão assinada pelo usuário externo, e recusa de CPF ou CNPJ incompleto na indicação de interessado.
+- [Documentos do Peticionamento Externo](requisitos-funcionais/peticionamento-externo-documentos.md): recusa de arquivo com conteúdo ou nome não permitido, complemento não permitido ou com caractere fora da codificação do SEI e arquivo vazio antes da inclusão do documento, descarte da hipótese legal ao trocar o nível de acesso na Resposta a Intimação e recusa da conclusão com arquivo que não está mais disponível.
 - [Tipos para Peticionamento](requisitos-funcionais/tipos-para-peticionamento.md): cadastro, consulta, alteração e exclusão dos tipos de processo do Peticionamento de Processo Novo.
 - [Vinculações e Procurações Eletrônicas](requisitos-funcionais/vinculacoes-e-procuracoes-eletronicas.md): lista em Relatórios, em Administração e no acesso externo e recusa de dados ou motivos não permitidos no acesso externo.
 - [Extensão de Arquivos Permitidos](requisitos-funcionais/extensao-de-arquivos-permitidos.md): escolha das extensões de arquivo que o usuário externo pode anexar.
-- [Exceções de Suspensão Automática](requisitos-funcionais/excecoes-de-suspensao-automatica.md): inclusão e remoção de CPF e CNPJ na lista de exceções.
+- [Exceções de Suspensão Automática](requisitos-funcionais/excecoes-de-suspensao-automatica.md): listagem, inclusão e remoção de CPF e CNPJ na lista de exceções, com confirmação e tratamento de validações.
 - [Suspensão automática de vínculos](requisitos-funcionais/suspensao-automatica-de-vinculos.md): filas dos agendamentos de CPF e CNPJ, consulta do CNPJ, registro da situação, suspensão da autorrepresentação e do responsável legal e aviso do resultado ao administrador.
 - [Critérios para Intercorrente](requisitos-funcionais/criterios-para-intercorrente.md): recusa do tipo de processo que já tem outro critério e troca do critério padrão.
 - [Intimação Eletrônica no acesso externo](requisitos-funcionais/intimacao-eletronica-no-acesso-externo.md): ícone único por processo no Controle de Acessos Externos, em tons vermelhos enquanto houver intimação pendente de cumprimento.
+- [Mapeamento das Integrações](requisitos-funcionais/mapeamento-das-integracoes.md): Tipo de Integração SOAP ou REST, descoberta pelo WSDL ou pelo documento OpenAPI e gravação do local dos campos e dos headers fixos do REST.
 - Gerar Intimação Eletrônica (`requisitos-funcionais/gerar-intimacao-eletronica.md`): opção Integral do Tipo de Acesso Externo oculta e desabilitada pelo parâmetro do módulo.
 
 ## Glossário

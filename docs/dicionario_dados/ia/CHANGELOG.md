@@ -1,5 +1,20 @@
 # Changelog do Módulo SEI IA
 
+## [1.6.0]
+
+### Alterado
+
+- **Tabela `md_ia_interacao_chat`**
+  - **Colunas**
+    - **Nova `idx_md_ia_interacao_chat`**: adicionada como `tipoTextoGrande() NULL`.
+  - **Índices**
+    - **Novo `i01_md_ia_interacao_chat`**: sobre `id_md_ia_topico_chat`.
+- **Tabela `md_ia_topico_chat`**
+  - **Colunas**
+    - **Nova `idx_md_ia_topico_chat`**: adicionada como `tipoTextoVariavel(120) NULL`.
+  - **Índices**
+    - **Novo `i01_md_ia_topico_chat`**: sobre `id_usuario`, `id_unidade`, `sin_ativo`.
+
 ## [1.5.0]
 
 ### Adicionado

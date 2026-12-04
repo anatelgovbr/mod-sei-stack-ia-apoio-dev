@@ -33,3 +33,9 @@ Se o administrador do módulo salvar a seleção do Documento Principal ou a dos
 Se a seleção enviada for inválida, então o sistema deve manter as extensões já salvas, sem confirmar sucesso.
 
 - Verificação: teste automatizado, `fontes/sei/src/main/php/sei/web/modulos/peticionamento/tests/extensoes_arquivo_test.php`.
+
+### RF-PET-060: Desconsiderar extensões não ativas no SEI
+
+Quando a seleção enviada contiver extensões que não estão ativas no SEI, o sistema deve desconsiderá-las antes de validar e salvar as seleções.
+
+- Verificação: teste automatizado, `fontes/sei/src/main/php/sei/web/modulos/peticionamento/tests/extensoes_arquivo_test.php`, nos casos de seleção mista e de seleção sem extensão ativa.

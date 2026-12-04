@@ -2,6 +2,21 @@
 
 ## [5.0.0]
 
+### Alterado
+
+- **Tabela `md_pet_adm_integ_param`**
+  - **Colunas**
+    - **Alterada `valor_padrao`**: tipo: `tipoTextoVariavel(100)` para `tipoTextoVariavel(200)`.
+    - **Nova `sin_dado_confidencial`**: adicionada como `tipoTextoFixo(1) NULL`.
+    - **Nova `sta_local_parametro`**: adicionada como `tipoTextoFixo(1) NULL`.
+- **Tabela `md_pet_adm_integracao`**
+  - **Colunas**
+    - **Nova `caminho_operacao`**: adicionada como `tipoTextoVariavel(250) NULL`.
+    - **Nova `endereco_execucao`**: adicionada como `tipoTextoVariavel(250) NULL`.
+    - **Nova `endereco_openapi`**: adicionada como `tipoTextoVariavel(250) NULL`.
+    - **Nova `metodo_http`**: adicionada como `tipoTextoVariavel(10) NULL`.
+    - **Nova `sta_metodo_autenticacao`**: adicionada como `tipoTextoFixo(1) NULL`.
+
 ### Adicionado
 
 - **Tabela `md_pet_adm_whitelist`**

@@ -4,6 +4,18 @@ O usuário externo adiciona documentos ao Peticionamento de Processo Novo, ao Pe
 
 ## Adicionar documento
 
+### RF-PET-058: Recusar arquivo com conteúdo não permitido
+
+Se o usuário externo enviar um arquivo HTML ou PDF com conteúdo não permitido, então o sistema deve recusá-lo antes de entrar na lista de documentos e informar "A operação não foi realizada por envolver conteúdo não permitido por restrição de segurança no arquivo '<nome>'. Revise o que está inserindo e tente novamente.". Se o nome não puder ser apresentado com segurança no retorno do upload, a mensagem omite o nome.
+
+- Verificação: teste automatizado, `tests/unit/sei/web/modulos/peticionamento/PeticionamentoIntegracaoTest.php`; inspeção dos pontos de upload do Peticionamento Externo em `fontes/sei/src/main/php/sei/web/modulos/peticionamento/PeticionamentoIntegracao.php`.
+
+### RF-PET-059: Recusar arquivo com nome não permitido
+
+Se o usuário externo enviar um arquivo cujo nome tem conteúdo não permitido, então o sistema deve recusá-lo antes de entrar na lista de documentos e informar "A operação não foi realizada por envolver conteúdo não permitido por restrição de segurança. Revise o que está inserindo e tente novamente.".
+
+- Verificação: teste automatizado, `tests/unit/sei/web/modulos/peticionamento/PeticionamentoIntegracaoTest.php`; inspeção dos pontos de upload do Peticionamento Externo em `fontes/sei/src/main/php/sei/web/modulos/peticionamento/PeticionamentoIntegracao.php`.
+
 ### RF-PET-033: Recusar complemento antes de adicionar documento
 
 Se o Complemento do Tipo de Documento tiver conteúdo não permitido, então o sistema deve recusá-lo antes de verificar o conteúdo do arquivo e antes de adicionar o documento à lista, com a mensagem "A operação não foi realizada por envolver conteúdo não permitido por restrição de segurança no texto do campo Complemento do Tipo de Documento. Revise o que está inserindo e tente novamente.".

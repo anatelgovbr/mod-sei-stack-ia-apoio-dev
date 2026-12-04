@@ -22,6 +22,12 @@ Se o usuário externo concluir o peticionamento de processo novo de um tipo em q
 
 ## Documento Principal
 
+### RF-PET-057: Recusar texto do editor com conteúdo não permitido
+
+Se o usuário externo salvar no editor do Documento Principal um texto com conteúdo não permitido, então o sistema deve recusar o salvamento, manter a última versão salva e informar "A operação não foi realizada por envolver conteúdo não permitido por restrição de segurança. Revise o que está inserindo e tente novamente.".
+
+- Verificação: teste automatizado, `tests/unit/sei/web/modulos/peticionamento/PeticionamentoIntegracaoTest.php`; inspeção do salvamento em `fontes/sei/src/main/php/sei/web/modulos/peticionamento/md_pet_editor_usuario_externo_processar.php`.
+
 ### RF-PET-027: Recusar campo do formulário com conteúdo não permitido
 
 Se o usuário externo salvar o formulário do Documento Principal com um campo de conteúdo não permitido, então o sistema deve recusar o salvamento com mensagem que cite o rótulo do campo.

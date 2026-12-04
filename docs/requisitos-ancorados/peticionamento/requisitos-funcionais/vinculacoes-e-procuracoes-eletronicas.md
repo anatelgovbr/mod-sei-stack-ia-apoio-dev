@@ -1,6 +1,6 @@
 # Vinculações e Procurações Eletrônicas
 
-Os usuários internos consultam, em Relatórios, e administram, em Administração > Peticionamento Eletrônico, as vinculações de usuários externos a pessoas jurídicas e as procurações eletrônicas.
+Os usuários internos consultam as vinculações de usuários externos a pessoas jurídicas e as procurações eletrônicas em Relatórios e as administram em Administração > Peticionamento Eletrônico > Vinculações e Procurações Eletrônicas > Administrar Vinculações e Procurações Eletrônicas.
 
 Os usuários externos listam, revogam ou renunciam a procurações pelo menu Procurações Eletrônicas do acesso externo.
 
