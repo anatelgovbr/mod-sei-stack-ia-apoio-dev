@@ -12,7 +12,7 @@ O código continua sendo a fonte do comportamento executável. Os requisitos des
 | `<modulo>/regras-de-negocio.md` | Regras de negócio (`RN`) do módulo, agrupadas por assunto | [TEMPLATE-regras-de-negocio.md](TEMPLATE-regras-de-negocio.md) |
 | `<modulo>/requisitos-funcionais/<funcionalidade>.md` | Requisitos funcionais (`RF`) de uma funcionalidade do módulo, em seções por operação ou etapa; cada funcionalidade tem o seu arquivo na pasta `requisitos-funcionais/` | [TEMPLATE-requisitos-funcionais.md](TEMPLATE-requisitos-funcionais.md) |
 | `<modulo>/requisitos-tecnicos.md` | Requisitos técnicos do módulo (`RT`): os limites que a solução respeita e o grau de qualidade que ela precisa atingir. | [TEMPLATE-requisitos-tecnicos.md](TEMPLATE-requisitos-tecnicos.md) |
-| `docs/architecture/adr/<modulo>/` | O porquê de cada decisão arquitetural do módulo; as decisões do SEI inteiro ficam em `docs/architecture/adr/sei/`; a ADR aceita não é editada | [ADR-TEMPLATE.md](../architecture/ADR-TEMPLATE.md) |
+| `docs/architecture/adr/<modulo>/` | O porquê de cada decisão arquitetural do módulo; as decisões do SEI inteiro ficam em `docs/architecture/adr/sei/`; a ADR aceita não é editada depois do commit | [ADR-TEMPLATE.md](../architecture/ADR-TEMPLATE.md) |
 
 Todo módulo tem essa estrutura: o `README.md`, o `regras-de-negocio.md`, a pasta `requisitos-funcionais/`, com um arquivo por funcionalidade, e o `requisitos-tecnicos.md`. Cada arquivo ou pasta tem o nome do template que o gera, sem o prefixo `TEMPLATE-`. Arquivo ou seção sem conteúdo traz "Nenhuma definição.".
 
@@ -27,7 +27,7 @@ Cada documento responde a uma pergunta diferente, é lido por pessoas diferentes
 | `regras-de-negocio.md` | Quais regras de negócio o módulo deve cumprir? | Área de negócio e responsáveis pelo comportamento do módulo | A norma, a política ou a decisão de negócio muda |
 | `requisitos-funcionais/<funcionalidade>.md` | O que o sistema faz em cada operação e como isso é verificado? | Desenvolvimento e testes | O comportamento de uma operação muda |
 | `requisitos-tecnicos.md` | Quais limites a solução respeita e qual nível de qualidade ela deve atingir? | Desenvolvimento e arquitetura | Uma decisão técnica ou uma ADR muda |
-| `docs/architecture/adr/<modulo>/` | Por que uma decisão de arquitetura foi tomada? | Responsáveis pela arquitetura | Nunca: a ADR aceita não é editada, e uma ADR nova a substitui |
+| `docs/architecture/adr/<modulo>/` | Por que uma decisão de arquitetura foi tomada? | Responsáveis pela arquitetura | Nunca depois do commit: a ADR aceita não é editada, e uma ADR nova a substitui |
 
 ### Por que a regra de negócio não fica no arquivo funcional
 

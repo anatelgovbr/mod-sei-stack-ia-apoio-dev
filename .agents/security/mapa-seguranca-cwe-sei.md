@@ -20,10 +20,10 @@ Use sempre que a dimensão de segurança estiver no escopo da revisão.
 | CWE | Controle local no SEI | Vetor | Gate | Skill de gate | Estado confirmado | ASVS |
 |---|---|---|---|---|---|---|
 | CWE-352 Cross-Site Request Forgery | `validarLink()` no início da ação e `assinarLink()` no link | `V01` | `G3`, `G4` | `sei-verificacao-pagina` (P1) | `BLOCK` | V3.5 |
-| CWE-862 Missing Authorization | `validarPermissao()` na ação e autorização por ação ou serviço no controlador | `V02`, `V03` | `G3`, `G8` | `sei-verificacao-pagina` (P2), `sei-verificacao-controladores` (CI4) | `BLOCK` | V8.2, V8.3 |
-| CWE-79 Cross-site Scripting | `PaginaSEI::tratarHTML()` ou equivalente documentado na saída | `V04` | `G7` | `sei-verificacao-pagina` (P8/P9) | `BLOCK` | V1.2 |
+| CWE-862 Missing Authorization | `validarPermissao()` na página, `validarAuditarPermissao()` na RN e, no controlador, autorização comprovada por ação ou serviço conforme a porta de entrada | `V02`, `V03` | `G3`, `G8` | `sei-verificacao-pagina` (P2), `sei-verificacao-controladores` (CI4, CI8) | `BLOCK` | V8.2, V8.3 |
+| CWE-79 Cross-site Scripting | `PaginaSEI::tratarHTML()` ou equivalente documentado na saída | `V04` | `G7` | `sei-verificacao-pagina` (P8/P9), `sei-verificacao-controladores` (CI10) | `BLOCK` | V1.2 |
 | CWE-89 SQL Injection | Consulta por DTO e BD, sem concatenação em `executarSql` | `V05` | checklist `B6` | `sei-verificacao-banco-dados` | `BLOCK` | V1.2 |
-| CWE-20 Improper Input Validation | `PaginaSEI::POST/GET` com normalização de tipo; `$_REQUEST` proibido | `V06` | `G5` | `sei-verificacao-pagina` (P5/P6) | `BLOCK` | V2.2 |
+| CWE-20 Improper Input Validation | `PaginaSEI::POST/GET` com normalização de tipo; `$_REQUEST` proibido | `V06` | `G5` | `sei-verificacao-pagina` (P5/P6), `sei-verificacao-controladores` (CI10) | `BLOCK` | V2.2 |
 | CWE-362 Race Condition e integridade transacional | Método `*Controlado` restrito a persistência; e-mail, Solr e integração externa após o commit | `V07` | `T6` | `sei-verificacao-rn` | `BLOCK` | V2.3 |
 | CWE-209 Information Exposure Through an Error Message | Stacktrace fora da resposta ao usuário | `V09` | sem gate | `sei-revisao-tecnica` | `WARN` | V13.4, V16.5 |
 | CWE-532 Insertion of Sensitive Information into Log | Log sem segredo e sem PII; escrita na RN com `validarAuditarPermissao` | `V10` | checklist `L1`, `L2`, `L3` | `sei-verificacao-rn` | `BLOCK` para segredo; `WARN` para PII isolada | V16.2, V16.3 |
@@ -102,7 +102,7 @@ python3 .agents/skills/sei-verificacao-tarefa/audit.py --input <script de releas
 
 | Framework | Key Checks |
 |---|---|
-| SEI / InfraPHP (PHP 8.2) | Ação sem `validarLink()` e `validarPermissao()`; AJAX e WebService sem autorização por ação; saída sem `PaginaSEI::tratarHTML()`; `$_REQUEST` e `$_GET` sem normalização de tipo; efeito colateral dentro de método `*Controlado`; escrita na RN sem `validarAuditarPermissao`; página acessando BD sem passar pela RN; encoding incompatível com a conversão Latin-1 |
+| SEI / InfraPHP (PHP 8.2) | Ação sem `validarLink()` e `validarPermissao()`; ação de AJAX ou de WebService cuja autorização o drill não comprova; saída sem `PaginaSEI::tratarHTML()`; `$_REQUEST` e `$_GET` sem normalização de tipo; efeito colateral dentro de método `*Controlado`; escrita na RN sem `validarAuditarPermissao`; página acessando BD sem passar pela RN; encoding incompatível com a conversão Latin-1 |
 
 ## Exceções
 

@@ -10,7 +10,7 @@ Repositório de customizações e módulos do SEI com release versionada e padr�
 ## Dependências Técnicas do Projeto
 
 - **Servidor**: Linux
-- **PHP 8.2** — encoding ISO-8859-1 (Latin-1)
+- **PHP 8.2**: encoding ISO-8859-1 (Latin-1)
 - Módulos SEI / SIP
 - InfraPHP (DTO, RN, BD, páginas)
 - Bootstrap 5.3.1
@@ -35,7 +35,7 @@ Repositório de customizações e módulos do SEI com release versionada e padr�
 - `fontes/sei/src/main/php/sip/web/**` fora de `modulos/`
 - `infra/**`
 
-Mudança no core exige proposta documentada — sem patch direto.
+Mudança no core exige proposta documentada, sem patch direto.
 
 ## Disciplina Agêntica
 
@@ -114,7 +114,7 @@ Teste de saída: cada item do checklist aparece na resposta final marcado, com o
 ## Roteamento
 
 1. Classificar a demanda pela matriz em `.agents/references/roteamento-de-skills.md` (aliases, evidências, skills complementares, contratos e gates).
-2. Skill principal responde pelo fluxo; skills complementares sao gates obrigatorios.
+2. Skill principal responde pelo fluxo; skills complementares são gates obrigatórios.
 3. **Gates por artefato**: acionar sempre que o artefato existir na demanda, independente do tipo:
 
    | Artefato | Skill de gate |
@@ -138,9 +138,9 @@ Teste de saída: a resposta nomeia a skill principal e os gates acionados.
 
 - Ambiguidade relevante → não assumir, não adivinhar; explicitar ou perguntar
 - **Permissão/link assinado (página)**: `validarLink` + `validarPermissao` em toda ação; `verificarPermissao` em UI condicional; `assinarLink` em links de ação
-- **Permissão/auditoria RN — escrita**: `validarAuditarPermissao('md_xxx_<acao>', __METHOD__, $dto)` — nunca `validarPermissao` puro
-- **Permissão/auditoria RN — leitura**: `validarAuditarPermissao('md_xxx_<entidade>_listar', ...)` em `listar` e `contar`; `validarAuditarPermissao('md_xxx_<entidade>_consultar', ...)` em `consultar` e `bloquear`, que compartilham o mesmo recurso
-- **Permissão/auditoria RN — helpers internos**: sem verificação quando chamados de hook/evento sem sessão de usuário
+- **Permissão/auditoria RN (escrita)**: `validarAuditarPermissao('md_xxx_<acao>', __METHOD__, $dto)`, nunca `validarPermissao` puro
+- **Permissão/auditoria RN (leitura)**: `validarAuditarPermissao('md_xxx_<entidade>_listar', ...)` em `listar` e `contar`; `validarAuditarPermissao('md_xxx_<entidade>_consultar', ...)` em `consultar` e `bloquear`, que compartilham o mesmo recurso
+- **Permissão/auditoria RN (helpers internos)**: sem verificação quando chamados de hook/evento sem sessão de usuário
 - **Auditoria SIP**: script SIP registra recursos de escrita na regra de auditoria via `_cadastrarAuditoria` + `replicarRegraAuditoria`; recursos de leitura `_listar`, `_consultar` e `_selecionar` ficam fora da regra; nunca logar segredos/PII; detalhe em `.agents/references/padrao-auditoria-sip-sei.md`
 - **SIP**: recursos `md_<sigla>_<recurso>`; perfis `MD_<sigla>_<recurso>`
 - **Transação**: escrita relevante exige `BancoSEI` ou `InfraRN *Controlado`
@@ -151,16 +151,16 @@ Teste de saída: a resposta nomeia a skill principal e os gates acionados.
 - **Parâmetro de módulo**: o nome do parâmetro na `infra_parametro` usa o prefixo `MODULO_<NOME_DO_MODULO>_`. No parâmetro que o órgão configura, definir no plano e nos requisitos técnicos o comportamento para parâmetro ausente, valor vazio, cada valor aceito e valor não aceito; sem essa definição na demanda, perguntar ao desenvolvedor. Detalhe em `.agents/references/padrao-classes-sistema-sei.md`, seção "InfraParametro".
 - **Esquemas de cores e contraste**: em interface visual criada ou alterada, inclusive CSS/JS, tooltips, `iframe` e componentes por hook, aplicar `.agents/references/padrao-acessibilidade-cores-sei.md`. A verificação visual é separada do auditor estático de página.
 - **Foco, Enter, atalhos e ordenação**: em página com filtro, formulário, barra de comandos ou grid criada ou alterada, aplicar `.agents/references/padrao-interacao-telas-sei.md`: foco inicial, botão padrão do Enter, barra de comandos repetida no rodapé, teclas de atalho que funcionam no Chrome, no Edge e no Firefox e grid com coluna e direção padrão nas setas do core.
-- **Camadas de módulo**: `dto/`, `rn/`, `bd/`, `int/`, paginas, `css/`, `js/`, `svg/`, `imagens/`, `menu/`
+- **Camadas de módulo**: `dto/`, `rn/`, `bd/`, `int/`, páginas, `css/`, `js/`, `svg/`, `imagens/`, `menu/`
 - **Integração**: SEI estende `SeiIntegracao`; `SipIntegracao` só quando houver suporte explícito no contexto SIP; não extrapolar regras de ativação do SEI para scripts SIP
 - **Assets**: se `css/` ou `js/` já existirem, editar; nunca criar novos
 - **Core**: `ConfiguracaoSEI.php` é configuração, não código: editar só com autorização explícita do desenvolvedor, e o único caso previsto pelo manual é o registro do módulo na chave `Modulos`, passo obrigatório de ativação; sem autorização, descrever o passo e parar. Depois do registro, confirmar que o módulo aparece no menu Infra/Módulos do SEI; ausência indica erro de nome de classe ou de diretório na chave.
 - **Gabaritos**: referência mínima `abc/exemplo`; referência robusta `trf4/julgamento`
-- **CRUD com impacto de release**: quando a demanda envolver novo DTO, nova tabela, nova entidade CRUD base, alteracao de colunas de DTO existente em modulo mapeado em `.agents/references/mapa-modulos-scripts.md`, avise explicitamente o desenvolvedor que a entrega tambem exige atualizacao dos scripts SEI/SIP do modulo, com sincronizacao de versao em `*Integracao.php` quando aplicavel.
+- **CRUD com impacto de release**: quando a demanda envolver novo DTO, nova tabela, nova entidade CRUD base, alteração de colunas de DTO existente em módulo mapeado em `.agents/references/mapa-modulos-scripts.md`, avise explicitamente o desenvolvedor que a entrega também exige atualização dos scripts SEI/SIP do módulo, com sincronização de versão em `*Integracao.php` quando aplicável.
 - **Gerador de CRUD**: `sei-gerador-crud` só com escolha explícita do desenvolvedor; quando usado, a própria skill cobre a fase de release.
 - **Segredos e credenciais**: nunca commitar senhas, chaves de API, tokens ou arquivos `.env`. Se identificado em código existente, alertar o desenvolvedor antes de qualquer ação.
 - **Achado de segurança**: saída de scanner é triagem, não achado. Item só vira achado confirmado com o caminho do dado demonstrado, da entrada até o ponto de uso, citando arquivo e linha de cada salto. Sem esse rastro, reportar como hipótese e nunca como confirmado.
-- **TODO e divida tecnica**: reconhecer somente `TODO:` como contexto de review. `TODO:` nao bloqueia por si so e nao dispensa gates obrigatorios. Divida preexistente e rastreada nao bloqueia a mudanca atual, salvo se houver risco critico, dependencia direta ou ampliacao do risco.
+- **TODO e dívida técnica**: reconhecer somente `TODO:` como contexto de review. `TODO:` não bloqueia por si só e não dispensa gates obrigatórios. Dívida preexistente e rastreada não bloqueia a mudança atual, salvo se houver risco crítico, dependência direta ou ampliação do risco.
 
 ### Padrão Transacional Obrigatório
 
@@ -172,16 +172,16 @@ Os padrões abaixo são obrigatórios no SEI/InfraPHP. Não substituir por equiv
 
 | Padrão | Onde | Regra |
 |---|---|---|
-| **Singleton** | `PaginaSEI`, `SessaoSEI`, `BancoSEI`, `FeedSEIProtocolos` | Nunca instanciar com `new` — sempre `::getInstance()` |
+| **Singleton** | `PaginaSEI`, `SessaoSEI`, `BancoSEI`, `FeedSEIProtocolos` | Nunca instanciar com `new`, sempre `::getInstance()` |
 | **DTO** | Toda comunicação entre camadas RN↔BD e API↔RN | Nunca passar array solto entre camadas; usar `*DTO extends InfraDTO` |
-| **Template Method** | `*Conectado` / `*Controlado` / `*Interno` | Separar persistência de efeitos colaterais — ver Padrão Transacional acima |
+| **Template Method** | `*Conectado` / `*Controlado` / `*Interno` | Separar persistência de efeitos colaterais (ver Padrão Transacional acima) |
 | **MVC proprietário** | Página (View) + RN (Regra de Negócio) + BD (Repositório) | Não misturar camadas; página nunca acessa BD diretamente |
 | **Observer via Eventos** | `obterDiretorioIconesMenu`, `montarMenuUsuarioExterno`, etc. | Extensão de comportamento do core sempre via evento registrado |
-| **Service/Coordenador** | `SeiRN` como orquestrador de operações de API externa | Valida, transforma `Entrada*API` → DTO interno, orquestra múltiplas RNs — ao encontrar "Facade" referente a `SeiRN`, interpretar como Service/Coordenador |
+| **Service/Coordenador** | `SeiRN` como orquestrador de operações de API externa | Valida, transforma `Entrada*API` → DTO interno, orquestra múltiplas RNs. Ao encontrar "Facade" referente a `SeiRN`, interpretar como Service/Coordenador |
 
 ## Qualidade Mínima
 
-- **Ler antes de editar**: sempre ler o arquivo completo antes de qualquer edição — nunca editar com base em suposição sobre o conteúdo atual.
+- **Ler antes de editar**: sempre ler o arquivo completo antes de qualquer edição. Nunca editar com base em suposição sobre o conteúdo atual.
 - **Gate obrigatório**: `php -l <arquivo>` antes de qualquer resposta com PHP alterado. Todo PHP novo ou alterado abre com `<?php`; arquivo legado que abre com `<?` recebe a troca da abertura antes do lint, porque com `short_open_tag=Off` o `php -l` passa sem analisar. Lint com falha: corrigir antes de prosseguir.
 - **Encoding**: PHP em ISO-8859-1 (Latin-1); qualquer `.md` do repositório é UTF-8. `Edit` e `Write` corrompem acentos em ISO-8859-1 (U+FFFD): nunca usar em PHP com caractere fora de ASCII; em `.md` podem ser usados. Antes de editar PHP, conferir o encoding real com `file <arquivo>`, porque há `.php` isentos do filtro do Git tanto em Latin-1 quanto em UTF-8; editar com `python3` no encoding que o arquivo tem (`latin-1` ou `utf-8`) ou com `sed`. Validar Latin-1 sem BOM e sem caractere fora de Latin-1; nunca salvar o blob manualmente em ISO-8859-1 quando a worktree estiver em UTF-8 sob o Git.
 - **Busca em arquivo Latin-1**: usar sempre `grep -a` em `.php`; sem `-a`, o `grep` (inclusive ugrep, mesmo com `LC_ALL=C`) trata o arquivo como binário e devolve vazio em silêncio. Resultado vazio sem `-a` é falso-negativo, nunca ausência.
@@ -193,7 +193,7 @@ Os padrões abaixo são obrigatórios no SEI/InfraPHP. Não substituir por equiv
 - **Ferramentas opcionais**: quando disponíveis no projeto ou no módulo, rodar `composer test`, `phpcs` ou `phpstan`
 - **Análise estática**: PHPStan quando houver configuração no projeto ou no módulo. A configuração de `trf4/julgamento/.ci/phpstan.neon` depende de pacote privado e, quando não puder rodar, entra como verificação pendente. Procedimento em `sei-validacao-padrao`.
 - **Release/BD**: compatibilidade multi-SGBD; sincronismo de versão entre SEI, SIP e `*Integracao.php`
-- **Paralelismo**: operações independentes (leituras, buscas, comandos shell) devem ser agrupadas em uma única mensagem — nunca sequencialmente quando não há dependência entre elas.
+- **Paralelismo**: operações independentes (leituras, buscas, comandos shell) devem ser agrupadas em uma única mensagem, nunca sequencialmente quando não há dependência entre elas.
 
 ## Testes Unitários (PHPUnit)
 
@@ -234,8 +234,8 @@ Dispensam novo ADR ou atualização: implementação que segue padrão ou ADR vi
 
 Estados de uma ADR, em ordem: `proposta -> aceita -> descontinuada`.
 
-- Toda ADR nasce `proposta` e só pode ser editada ou descartada enquanto estiver `proposta`.
-- ADR `aceita` não é editada. Só muda de estado, para `descontinuada`.
+- Toda ADR nasce `proposta` e pode ser editada ou descartada enquanto estiver `proposta`.
+- ADR `aceita` pode ser editada enquanto a aceitação não entrou em nenhum commit, o que se confere com `git log --all --oneline -G "Status: aceita" -- <arquivo da ADR>` sem saída. Depois do commit, ela não é editada e só muda de estado, para `descontinuada`.
 - `exige novo ADR`: nenhuma ADR `proposta` trata do assunto. Se uma ADR `aceita` trata, a nova leva "Substitui: ADR-<SIGLA>-NNN", e a anterior passa a `descontinuada`, com "Substituída por: ADR-<SIGLA>-MMM", quando a nova for aceita.
 - `exige atualizar ADR`: uma ADR `proposta` trata do assunto. Edite-a.
 

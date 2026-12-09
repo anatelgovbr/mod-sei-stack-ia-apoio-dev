@@ -1,27 +1,26 @@
-# Padroes de Controladores de Integracao — Referencia Resumida
+# Padrões de Controladores de Integração: Referência Resumida
 
-Curado a partir dos contratos do SEI para `*Integracao.php`.
-Fonte original: `sei_modulos_manual_dev_9_eventos.md` secoes 1363, 1442 e 1648.
+Padrões e decisões do projeto para os controladores de `*Integracao.php`.
 
-## CI1 — `tratarLinkSemAssinatura()`
+## CI1 - `tratarLinkSemAssinatura()`
 
-Deve usar `preg_match` restritivo sobre a acao recebida.
-Nunca aceitar qualquer string sem validacao de formato.
+Deve usar `preg_match` restritivo sobre a ação recebida.
+Nunca aceitar qualquer string sem validação de formato.
 
 ```php
 public function tratarLinkSemAssinatura() {
     $strAcao = PaginaSEI::GET('acao', 'string');
     if (!preg_match('/^md_<sigla>_[a-z_]+$/', $strAcao)) {
-        throw new InfraException('Acao invalida.');
+        throw new InfraException('Ação inválida.');
     }
-    // dispatch explicito por acao
+    // dispatch explícito por ação
 }
 ```
 
-## CI2 — `processarControladorWebServices()`
+## CI2 - `processarControladorWebServices()`
 
-Dispatch explicito por servico — cada servico mapeado individualmente.
-Nunca usar call dinamico ou `eval`.
+Dispatch explícito por serviço: cada serviço mapeado individualmente.
+Nunca usar call dinâmico ou `eval`.
 
 ```php
 public function processarControladorWebServices() {
@@ -29,62 +28,145 @@ public function processarControladorWebServices() {
     switch ($strServico) {
         case 'md_<sigla>_servico_a': $this->servicoA(); break;
         case 'md_<sigla>_servico_b': $this->servicoB(); break;
-        default: throw new InfraException('Servico nao reconhecido.');
+        default: throw new InfraException('Serviço não reconhecido.');
     }
 }
 ```
 
-## CI3 — `processarControladorAjax()` / `processarControladorAjaxExterno()`
+## CI3 - `processarControladorAjax()` / `processarControladorAjaxExterno()`
 
-Dispatch explicito por acao — cada case valida permissao especifica antes de executar.
-Validacao global no pai nao substitui validacao por acao.
+Dispatch explícito por ação: cada ação mapeada em um `case` próprio. A autorização de cada ação segue CI4.
 
 ```php
 public function processarControladorAjax() {
     $strAcao = PaginaSEI::GET('acao', 'string');
     switch ($strAcao) {
-        case 'md_<sigla>_listar':
-            SessaoSEI::getInstance()->validarPermissao('md_<sigla>_listar');
-            $this->listar();
+        case 'md_<sigla>_item_auto_completar':
+            $xml = MdXxxItemINT::autoCompletar(PaginaSEI::POST('palavras_pesquisa'));
             break;
         default:
-            throw new InfraException('Acao nao reconhecida.');
+            throw new InfraException('Ação não reconhecida.');
     }
 }
 ```
 
-## CI4 — Autorizacao por acao/servico sensivel
+## CI4 - Autorização comprovada em cada ação ou serviço
 
-Cada acao ou servico que altere estado ou retorne dado sensivel deve chamar
-`validarPermissao()` especifica antes de executar — nao depender de gate global.
+Padrão: a permissão do usuário é validada na RN, que tem validador próprio, o gate `sei-verificacao-rn`. Na sessão externa e no web service a `SessaoSEI` sobe desabilitada (`SessaoSEIExterna.php:23` e `controlador_ws.php:9`), e nesse estado `verificarPermissao` devolve `true` (`InfraSessao.php:902`). `SessaoSEIExterna::validarPermissao` também devolve `true` (`SessaoSEIExterna.php:308`). Por isso a permissão do SIP só autoriza no Ajax interno.
 
-## CI5 — Payload sensivel em retorno
+Decisão (ADR-SEI-011): negar por padrão. Cada `case` passa pelo drill, e a autorização se comprova pela regra da porta de entrada:
 
-Evitar retornar em AJAX campos sensiveis (senhas, tokens, chaves) mesmo que
-o usuario tenha permissao para a acao.
+| Porta | O que o core garante | Prova que o `case` precisa ter | Sem prova |
+|---|---|---|---|
+| `processarControladorAjax` | link assinado e sessão do usuário | valida o recurso no `case` antes de executar, ou toda chamada chega a uma RN que valida a permissão ou não executa regra de negócio | BLOCK |
+| `processarControladorWebServices` | nenhuma sessão de usuário | só devolve o caminho do WSDL, ou valida a credencial do sistema, como `$objMdXxxWS->validarPermissao()`, antes de executar | BLOCK |
+| `processarControladorAjaxExterno` | link assinado da sessão externa | o caminho filtra pelo usuário de `SessaoSEIExterna` (`getNumIdUsuarioExterno`, `getNumIdAcessoExterno`) ou devolve só dado público | WARN, para o agente confirmar |
+| ação de `obterAcoesAjaxExternasSemLogin` | nenhuma sessão | devolve só dado público | WARN (CI9) |
 
-## CI6 - Contrato de entrada e saida de cada controlador
+O drill classifica cada chamada:
 
-O dispatch de CI2 e CI3 depende de receber o parametro certo, entao o nome do parametro faz parte da regra.
+| Chamada encontrada no drill | Resultado |
+|---|---|
+| Método de RN que valida a permissão, nele ou em método que ele chama, inclusive nas variantes `Conectado`, `Controlado` e `Interno` | O drill para: chamada comprovada no Ajax interno |
+| Método de RN sem validação | `RN sem validação de permissão` |
+| Classe `*INT`, WS ou outra classe do módulo, de outro módulo ou do core, ou método da própria classe | O drill entra no método, inclusive herdado, e continua, até 6 níveis |
+| `SessaoSEI`, `PaginaSEI`, `BancoSEI`, `ConfiguracaoSEI`, `LogSEI`, `CacheSEI`, `Infra*`, DTO, API, exceções e classes nativas de data e XML | Não executa regra de negócio |
+| `executarSql`, `consultarSql` ou `paginarSql` do `BancoSEI` | `SQL direto fora de RN` |
+| Função do PHP sem efeito fora da requisição: texto, lista, número, tipo, data, JSON, codificação e cabeçalho da resposta | Não executa regra de negócio |
+| Leitura de arquivo fixo, sem variável nos argumentos, como a documentação do módulo ou o corpo da requisição em `php://input` | Não executa regra de negócio |
+| Qualquer outra função, inclusive função global do módulo: arquivo, rede, processo, banco, e-mail ou código que o drill não segue, como `eval` e `call_user_func` | `função do PHP fora de RN` |
+| Classe `*BD`, classe ou método que o drill não encontra, ou mais de 6 níveis | `BD`, `classe não encontrada`, `método não encontrado` ou `mais de 6 níveis` |
+| Objeto cuja classe a evidência não comprova, inclusive `InfraRN` ou `InfraBD` sem a classe concreta | `classe não comprovada` |
 
-| Metodo | Parametro recebido | Origem |
+Mediação completa: o resultado do `case` é o pior entre as chamadas, e uma chamada sem prova basta para o `case` não passar.
+
+A classe de cada objeto se resolve por evidência, nesta ordem:
+
+1. `new` na própria expressão ou atribuição à variável no mesmo método.
+2. Tipo declarado no parâmetro, na propriedade ou no construtor com promoção.
+3. Atribuição ao atributo em algum método da classe ou da classe-mãe.
+4. Retorno do método que cria o objeto: `getInstance()`, tipo de retorno declarado ou expressão de cada `return`.
+
+O nome da variável e o PHPDoc não provam a classe, porque o PHP não os confere. Método de acesso do InfraDTO (`get`, `set`, `ret`, `is`, `unSet`, `adicionarCriterio` e afins) em objeto sem classe comprovada não conta, porque o InfraDTO não executa regra de negócio.
+
+```php
+// Passa: o drill chega a MdXxxItemRN::listar, que valida a permissão
+case 'md_<sigla>_item_auto_completar':
+    $xml = MdXxxItemINT::autoCompletar(PaginaSEI::POST('palavras_pesquisa'));
+    break;
+
+// Passa: o atributo tem tipo declarado, e o drill segue MdXxxItemRN
+private MdXxxItemRN $objMdXxxItemRN;
+
+case 'md_<sigla>_item_listar':
+    $xml = $this->objMdXxxItemRN->listar($objMdXxxItemDTO);
+    break;
+
+// Sem RN no caminho (serviço externo): valida o recurso antes de executar
+case 'md_<sigla>_cep_consultar':
+    SessaoSEI::getInstance()->validarPermissao('md_<sigla>_cep_consultar');
+    $xml = MdXxxCorreiosWS::consultarCep(PaginaSEI::POST('cep'));
+    break;
+
+// Ajax externo: o caminho filtra pelo usuário da sessão
+case 'md_<sigla>_procuracao_listar':
+    $xml = MdXxxProcuracaoINT::listar(SessaoSEIExterna::getInstance()->getNumIdUsuarioExterno());
+    break;
+```
+
+## CI5 - Payload sensível em retorno
+
+Evitar retornar em AJAX campos sensíveis (senhas, tokens, chaves) mesmo que
+o usuário tenha permissão para a ação.
+
+## CI6 - Contrato de entrada e saída de cada controlador
+
+O dispatch de CI2 e CI3 depende de receber o parâmetro certo, então o nome do parâmetro faz parte da regra.
+
+| Método | Parâmetro recebido | Origem |
 |---|---|---|
-| `processarControlador()` | `$strAcao`, acao recebida na URL | manual 9, processarControlador |
-| `processarControladorExterno()` | `$strAcao`, acao recebida na URL | manual 9, processarControladorExterno |
-| `processarControladorPublicacoes()` | `$strAcao`, acao recebida na URL | manual 9, processarControladorPublicacoes |
-| `processarControladorAjax()` | `$strAcaoAjax`, acao ajax recebida na URL | manual 9, processarControladorAjax |
-| `processarControladorAjaxExterno()` | `$strAcaoAjax`, acao ajax recebida na URL | manual 9, processarControladorAjaxExterno |
-| `processarControladorWebServices()` | `$strServico`, servico recebido na URL | manual 9, processarControladorWebServices |
-| `tratarLinkSemAssinatura()` | `$strLink`, link sem assinatura para redirecionamento automatico | manual 9, tratarLinkSemAssinatura |
+| `processarControlador()` | `$strAcao`, ação recebida na URL | manual 9, processarControlador |
+| `processarControladorExterno()` | `$strAcao`, ação recebida na URL | manual 9, processarControladorExterno |
+| `processarControladorPublicacoes()` | `$strAcao`, ação recebida na URL | manual 9, processarControladorPublicacoes |
+| `processarControladorAjax()` | `$strAcaoAjax`, ação ajax recebida na URL | manual 9, processarControladorAjax |
+| `processarControladorAjaxExterno()` | `$strAcaoAjax`, ação ajax recebida na URL | manual 9, processarControladorAjaxExterno |
+| `processarControladorWebServices()` | `$strServico`, serviço recebido na URL | manual 9, processarControladorWebServices |
+| `tratarLinkSemAssinatura()` | `$strLink`, link sem assinatura para redirecionamento automático | manual 9, tratarLinkSemAssinatura |
 | `validarLoginUsuarioExterno()` | `$objUsuarioAPI` com IdUsuario, Sigla, Nome e StaTipo | manual 9, validarLoginUsuarioExterno |
 
-Retornos obrigatorios:
+Retornos obrigatórios:
 
-- `tratarLinkSemAssinatura()` devolve `$bolValido`, booleano true ou false. Nao devolve o link tratado.
+- `tratarLinkSemAssinatura()` devolve `$bolValido`, booleano true ou false. Não devolve o link tratado.
 - `validarLoginUsuarioExterno()` devolve booleano.
 
-## CI7 - URL de referencia do WSDL
+## CI7 - URL de referência do WSDL
 
-O WebService do modulo e publicado em `https://[servidor]/sei/controlador_ws.php?servico=[nome do servico do modulo]`.
+O WebService do módulo é publicado em `https://[servidor]/sei/controlador_ws.php?servico=[nome do serviço do módulo]`.
 
-O nome do servico na URL e o mesmo valor que `processarControladorWebServices()` recebe em `$strServico`, entao o dispatch de CI2 precisa cobrir exatamente os nomes publicados.
+O nome do serviço na URL é o mesmo valor que `processarControladorWebServices()` recebe em `$strServico`, então o dispatch de CI2 precisa cobrir exatamente os nomes publicados.
+
+## CI8 - Endpoint SOAP do módulo
+
+O WSDL que `processarControladorWebServices` devolve aponta para o arquivo do módulo que cria o `SoapServer`, e a chamada SOAP chega a esse arquivo sem passar pelo `*Integracao.php`. Padrão do core (`SeiWS`): a classe do `setClass` herda um gateway `__call`, que valida sistema, serviço e endereço, e cada operação fica em um método `protected` chamado `<operacao>Monitorado`.
+
+| Situação | Resultado |
+|---|---|
+| Classe do `setClass` sem `__call`, nela ou na classe-mãe | BLOCK |
+| Operação do WSDL que é método público da classe | BLOCK: a chamada SOAP pula o `__call` |
+| `SoapServer` sem WSDL (`null`) com método público | BLOCK: sem WSDL, todo método público vira operação |
+| `...Monitorado` público | WARN: só o conteúdo do WSDL impede a chamada direta; declarar `protected` |
+
+## CI9 - Ação sem login
+
+Ação listada em `obterAcoesAjaxExternasSemLogin` ou `obterAcoesExternasSemLogin` roda sem usuário na sessão e é superfície pública. O auditor lista cada uma (WARN), e o agente confirma que ela só devolve dado público.
+
+## CI10 - Entrada e saída no caminho do controlador
+
+Vale para o corpo dos métodos controladores e para cada método que o drill percorre fora de RN e BD.
+
+| Situação | Resultado |
+|---|---|
+| `$_REQUEST` | BLOCK |
+| `$_GET` ou `$_POST` lido direto, salvo a chave `acao` | BLOCK: usar `PaginaSEI::POST` ou `PaginaSEI::GET` e normalizar o tipo |
+| Texto com tag XML ou HTML concatenado com variável | WARN: o agente confere se o valor foi codificado |
+| `echo` ou `print` com variável | WARN: a resposta sai fora do retorno do controlador |

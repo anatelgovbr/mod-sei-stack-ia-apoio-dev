@@ -276,3 +276,31 @@ O script de atualização do SEI deve criar `MODULO_PETICIONAMENTO_QTD_LIMITE_AN
 O servidor deve recontar os arquivos enviados na conclusão, com o valor vigente do parâmetro, antes de gravar o Peticionamento Externo. A quantidade deve ser calculada pela lista de documentos enviada ao servidor. A regra se aplica somente aos fluxos externos com upload de arquivos.
 
 - Verificação: inspeção de `instalarv500()` e teste automatizado `testValidaQuantidadeDeAnexosExternos`, em `tests/unit/sei/web/modulos/peticionamento/rn/MdPetTamanhoArquivoRNTest.php`.
+
+## RT-PET-040: Apagar na remoção de upload do acesso externo só o arquivo enviado pela própria sessão
+
+O módulo deve apagar, nas ações `md_pet_usu_ext_remover_upload_arquivo` e `md_pet_intercorrente_usu_ext_remover_upload_arquivo`, só o arquivo temporário que a própria sessão externa enviou (RT-PET-042), e retirar o nome da lista da sessão. O nome diferente do próprio nome base, como um nome com `../`, é recusado mesmo que esteja na lista. O campo `hdnTbDocumento` é lido como texto, a tabela de documentos, ou como lista de textos, a linha da tabela; outro formato não apaga nada.
+
+- Categoria: Segurança.
+- Critério de aceitação: a remoção com um nome que contém `../` apontando para fora da pasta temporária, ou com o nome de arquivo enviado por outra sessão, não apaga o arquivo e devolve `<success>false</success>`, a mesma resposta do arquivo inexistente; o arquivo da própria sessão é apagado, com `<success>true</success>`; a linha com item que não é texto não apaga nada (teste automatizado, `tests/unit/sei/web/modulos/peticionamento/rn/MdPetIntercorrenteProcessoRNTest.php`, `PeticionamentoIntegracaoTest.php` e `tests/e2e/sei/web/modulos/peticionamento/test_peticionamento_processo_novo.py`).
+
+## RT-PET-041: Não devolver o e-mail de login na consulta por CPF do acesso externo
+
+O módulo deve, na consulta por CPF do acesso externo (ação `md_pet_vinc_consulta_usuext_valido`), devolver o nome e o id do contato do usuário externo dono do CPF, sem a sigla de login, que no usuário externo é o e-mail de login.
+
+- Categoria: Segurança.
+- Critério de aceitação: a resposta da consulta por CPF não traz a tag `<sg-contato>` nem o e-mail de login do usuário consultado (teste automatizado, `tests/unit/sei/web/modulos/peticionamento/int/MdPetVincUsuarioExternoINTTest.php` e `tests/e2e/sei/web/modulos/peticionamento/test_peticionamento_consulta_usuario_externo_por_cpf.py`).
+
+## RT-PET-042: Aceitar na conclusão do acesso externo só o arquivo enviado pela própria sessão
+
+O módulo deve guardar na sessão externa o nome do arquivo temporário de cada upload aceito do Peticionamento Externo e recusar, antes de gravar, na conclusão do Peticionamento de Processo Novo, do Peticionamento Intercorrente, da Resposta a Intimação e da Vinculação, o arquivo que a sessão não enviou, com a mesma mensagem do arquivo que não está mais na área temporária (RT-PET-026).
+
+- Categoria: Segurança.
+- Critério de aceitação: o upload aceito fica registrado na sessão, e o recusado não; a conclusão com o nome de um arquivo que está na área temporária mas foi enviado por outra sessão recebe "Entre o carregamento dos arquivos e a conclusão passou-se muito tempo e o arquivo carregado não está mais disponível para concluir o Peticionamento. Feche essa janela e repita o procedimento do início.", sem comando no banco (teste automatizado, `tests/unit/sei/web/modulos/peticionamento/PeticionamentoIntegracaoTest.php`, `rn/MdPetProcessoRNTest.php` e `tests/e2e/sei/web/modulos/peticionamento/test_peticionamento_processo_novo.py`).
+
+## RT-PET-043: Mostrar só o começo do e-mail de login na consulta por CPF da Procuração Eletrônica
+
+O módulo deve, na consulta por CPF da Procuração Eletrônica do acesso externo (ação `md_pet_vinc_consulta_usuext_valido_procuracao`), descrever cada conta de usuário externo do CPF com o nome e o e-mail de login mascarado: os dois primeiros caracteres antes da arroba, seguidos de `***` e do domínio.
+
+- Categoria: Segurança.
+- Critério de aceitação: a conta com o e-mail `fulano@gmail.com` aparece como "Nome (fu***@gmail.com)"; com um caractere antes da arroba, só esse caractere aparece; a sigla sem arroba mostra os dois primeiros caracteres seguidos de `***` (teste automatizado, `tests/unit/sei/web/modulos/peticionamento/int/MdPetVincUsuarioExternoINTTest.php` e `tests/e2e/sei/web/modulos/peticionamento/test_peticionamento_consulta_usuario_externo_por_cpf.py`).

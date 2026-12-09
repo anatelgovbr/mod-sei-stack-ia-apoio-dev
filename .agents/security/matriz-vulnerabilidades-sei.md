@@ -1,6 +1,6 @@
 # Matriz de Vulnerabilidades do Ecossistema SEI
 
-Vetores de ataque especificos do SEI/InfraPHP. Cada entrada tem padrao vulneravel e seguro para deteccao e correcao.
+Vetores de ataque específicos do SEI/InfraPHP. Cada entrada tem padrão vulnerável e seguro para detecção e correção.
 
 Severidade do risco e estado do gate seguem `.agents/references/gates-de-implementacao.md`, regras 5 e 6.
 
@@ -10,14 +10,14 @@ Severidade do risco e estado do gate seguem `.agents/references/gates-de-impleme
 
 ---
 
-## V01: Acao PHP sem validarLink (CSRF)
+## V01: Ação PHP sem validarLink (CSRF)
 
 **Severidade**: BLOQUEANTE | **Estado confirmado**: `BLOCK` | **Gate**: G3 | **Skill**: `sei-verificacao-pagina` P1
 
-Arquivo PHP de acao sem `validarLink()` no inicio permite URLs forjadas no contexto do usuario.
+Arquivo PHP de ação sem `validarLink()` no início permite URLs forjadas no contexto do usuário.
 
 ```php
-// VULNERAVEL
+// VULNERÁVEL
 $objDTO->setNumId(PaginaSEI::GET('id', 'int'));
 
 // SEGURO
@@ -28,14 +28,14 @@ $objDTO->setNumId(PaginaSEI::GET('id', 'int'));
 
 ---
 
-## V02: Acao PHP sem validarPermissao (Escalada de Privilegio)
+## V02: Ação PHP sem validarPermissao (Escalada de Privilégio)
 
 **Severidade**: BLOQUEANTE | **Estado confirmado**: `BLOCK` | **Gate**: G3 | **Skill**: `sei-verificacao-pagina` P2
 
-`validarLink()` sem `validarPermissao()` deixa o link valido executavel por qualquer usuario.
+`validarLink()` sem `validarPermissao()` deixa o link válido executável por qualquer usuário.
 
 ```php
-// VULNERAVEL
+// VULNERÁVEL
 SessaoSEI::getInstance()->validarLink();
 $objRN->excluirControlado($objDTO); // sem validarPermissao
 
@@ -47,38 +47,40 @@ $objRN->excluirControlado($objDTO);
 
 ---
 
-## V03: Acao AJAX sem autorizacao por acao (Autorizacao Insuficiente)
+## V03: Ação AJAX ou WS sem autorização no caminho (Autorização Insuficiente)
 
 **Severidade**: BLOQUEANTE | **Estado confirmado**: `BLOCK` | **Gate**: G8 | **Skill**: `sei-verificacao-controladores` CI4
 
-O controlador global valida link mas nao impoe permissao por acao do modulo.
+O controlador global valida o link, mas não a permissão, e a autorização se comprova pela porta de entrada (ADR-SEI-011, drill em `sei-verificacao-controladores` CI4). No Ajax interno, toda chamada do `case` chega a uma RN que valida a permissão, ou o `case` valida o recurso antes de executar. No web service não há sessão, então só a credencial do sistema autoriza. No Ajax externo a permissão do SIP não vale, e o caminho filtra pelo usuário da sessão ou devolve só dado público.
 
 ```php
-// VULNERAVEL
-case 'md_ri_consultar_cpf':
-    $objRN = new MdRiConsultaRN();
-    return $objRN->consultarCpf(...);
+// VULNERÁVEL: executa sem passar por RN e sem validar
+case 'md_ri_cep_consultar':
+    return MdRiCorreiosWS::consultarCep(...);
 
-// SEGURO
-case 'md_ri_consultar_cpf':
-    SessaoSEI::getInstance()->validarPermissao('md_ri_consultar');
-    $objRN = new MdRiConsultaRN();
-    return $objRN->consultarCpf(...);
+// SEGURO se MdRiConsultaRN::consultarCpf chama validarAuditarPermissao; VULNERÁVEL se não chama
+case 'md_ri_cpf_consultar':
+    return (new MdRiConsultaRN())->consultarCpf(...);
+
+// SEGURO: sem RN no caminho, valida o recurso no case
+case 'md_ri_cep_consultar':
+    SessaoSEI::getInstance()->validarPermissao('md_ri_cep_consultar');
+    return MdRiCorreiosWS::consultarCep(...);
 ```
 
 ---
 
-## V04: XSS via saida sem escape
+## V04: XSS via saída sem escape
 
 **Severidade**: ALTA | **Estado confirmado**: `BLOCK` | **Gate**: G7 | **Skill**: `sei-verificacao-pagina` P8/P9
 
-InfraPHP nao faz escape automatico. Saida sem `PaginaSEI::tratarHTML()` abre XSS.
-P8 retorna `BLOCK` quando a saida dinamica sem tratamento for confirmada. P9
-retorna `BLOCK` somente quando fonte dinamica e sink inseguro forem confirmados;
-heuristica inconclusiva retorna `WARN`.
+InfraPHP não faz escape automático. Saída sem `PaginaSEI::tratarHTML()` abre XSS.
+P8 retorna `BLOCK` quando a saída dinâmica sem tratamento for confirmada. P9
+retorna `BLOCK` somente quando fonte dinâmica e sink inseguro forem confirmados;
+heurística inconclusiva retorna `WARN`.
 
 ```php
-// VULNERAVEL
+// VULNERÁVEL
 echo '<td>' . $objDTO->getStrNome() . '</td>';
 
 // SEGURO
@@ -87,21 +89,21 @@ echo '<td>' . PaginaSEI::tratarHTML($objDTO->getStrNome()) . '</td>';
 
 ---
 
-## V05: SQL Injection via concatenacao
+## V05: SQL Injection via concatenação
 
 **Severidade**: BLOQUEANTE | **Estado confirmado**: `BLOCK` | **Checklist**: B6
 
-Concatenacao de entrada em SQL customizado dentro de `*BD.php`.
+Concatenação de entrada em SQL customizado dentro de `*BD.php`.
 
 ```php
-// VULNERAVEL
+// VULNERÁVEL
 $strSQL = "SELECT * FROM md_ri_cadastro WHERE str_nome LIKE '%" . $strBusca . "%'";
 
-// SEGURO: normalizar e limitar antes de usar como criterio
+// SEGURO: normalizar e limitar antes de usar como critério
 $strNome = substr(trim(PaginaSEI::GET('str_nome', 'string')), 0, 100);
 $objDTO->adicionarCriterio(array('StrNome'), array(InfraDTO::$OPER_IGUAL), array($strNome));
 
-// SEGURO: SQL proprio na BD, com cada valor formatado pelo banco
+// SEGURO: SQL próprio na BD, com cada valor formatado pelo banco
 $objBanco = $this->getObjInfraIBanco();
 $strSQL = 'SELECT id_md_ri_cadastro FROM md_ri_cadastro WHERE str_nome = ' . $objBanco->formatarGravacaoStr($objDTO->getStrNome());
 ```
@@ -113,11 +115,11 @@ $strSQL = 'SELECT id_md_ri_cadastro FROM md_ri_cadastro WHERE str_nome = ' . $ob
 **Severidade**: ALTA | **Estado confirmado**: `BLOCK` | **Gate**: G5 | **Skill**: `sei-verificacao-pagina` P5/P6
 
 `$_REQUEST` mescla GET/POST/COOKIE sem distinguir origem. O mesmo gate cobre
-`$_GET` e `$_POST` diretos sem normalizacao explicita. Usar
+`$_GET` e `$_POST` diretos sem normalização explícita. Usar
 `PaginaSEI::GET/POST` com tipo.
 
 ```php
-// VULNERAVEL
+// VULNERÁVEL
 $numId = $_REQUEST['id'];
 
 // SEGURO
@@ -126,46 +128,46 @@ $numId = PaginaSEI::GET('id', 'int');
 
 ---
 
-## V07: Efeito colateral dentro de transacao
+## V07: Efeito colateral dentro de transação
 
 **Severidade**: ALTA | **Estado confirmado**: `BLOCK` | **Gate RN**: T6 | **Skill**: `sei-verificacao-rn`
 
 Efeitos colaterais (email, Solr, API externa) dentro do bloco transacional podem
-desfazer toda a persistencia. O metodo `*Controlado` deve conter apenas
-persistencia. Efeitos externos ocorrem no wrapper publico somente depois do
+desfazer toda a persistência. O método `*Controlado` deve conter apenas
+persistência. Efeitos externos ocorrem no wrapper público somente depois do
 retorno de `*Controlado`.
 
-Exemplo vulneravel, exemplo seguro e as tres tecnicas do wrapper estao em `.agents/skills/sei-verificacao-rn/references/padroes-transacao.md`, regra T6, que o `AGENTS.md` nomeia como template.
+Exemplo vulnerável, exemplo seguro e as três técnicas do wrapper estão em `.agents/skills/sei-verificacao-rn/references/padroes-transacao.md`, regra T6, que o `AGENTS.md` nomeia como template.
 
 ---
 
-## V08: Encoding incompativel com a conversao Latin-1 em arquivo PHP
+## V08: Encoding incompatível com a conversão Latin-1 em arquivo PHP
 
-**Severidade**: BLOQUEANTE | **Estado confirmado**: `BLOCK` | **Gate**: G1 | **Skill**: revisao de PHP alterado
+**Severidade**: BLOQUEANTE | **Estado confirmado**: `BLOCK` | **Gate**: G1 | **Skill**: revisão de PHP alterado
 
-SEI opera com conversao para ISO-8859-1 no blob final. BOM ou caractere fora de Latin-1
-causa corrupcao silenciosa de strings com acentos.
+SEI opera com conversão para ISO-8859-1 no blob final. BOM ou caractere fora de Latin-1
+causa corrupção silenciosa de strings com acentos.
 
-Deteccao: validar ausencia de BOM e ausencia de caracteres fora de Latin-1 no blob final,
-considerando a conversao definida em `.gitattributes`. Worktree UTF-8, por si so, nao
+Detecção: validar ausência de BOM e ausência de caracteres fora de Latin-1 no blob final,
+considerando a conversão definida em `.gitattributes`. Worktree UTF-8, por si só, não
 caracteriza achado.
 
 ---
 
-## V09: Exposicao de stacktrace
+## V09: Exposição de stacktrace
 
-**Severidade**: ALTA | **Estado sem gate bloqueante especifico**: `WARN`
+**Severidade**: ALTA | **Estado sem gate bloqueante específico**: `WARN`
 
-Excecao com `getMessage()` ou stack exibido na resposta HTTP expoe paths, classes e queries.
+Exceção com `getMessage()` ou stack exibido na resposta HTTP expõe paths, classes e queries.
 
 ```php
-// VULNERAVEL
+// VULNERÁVEL
 catch (Exception $e) { echo $e->getTraceAsString(); }
 
 // SEGURO
 catch (Exception $e) {
     InfraLog::registrarLog(InfraLog::$TIPO_ERRO, __METHOD__, $e->getMessage());
-    throw new InfraException('Erro ao processar operacao.');
+    throw new InfraException('Erro ao processar operação.');
 }
 ```
 
@@ -178,22 +180,22 @@ catch (Exception $e) {
 PII (CPF, email) ou segredos (tokens, senhas) em logs viola LGPD e cria vetor persistente.
 
 ```php
-// VULNERAVEL
-LogSEI::getInstance()->gravar('Usuario ' . $strCpf . ' token ' . $strToken, InfraLog::$INFORMACAO);
+// VULNERÁVEL
+LogSEI::getInstance()->gravar('Usuário ' . $strCpf . ' token ' . $strToken, InfraLog::$INFORMACAO);
 
 // SEGURO
-LogSEI::getInstance()->gravar('Operacao realizada. ID: ' . $numIdInterno, InfraLog::$INFORMACAO);
+LogSEI::getInstance()->gravar('Operação realizada. ID: ' . $numIdInterno, InfraLog::$INFORMACAO);
 ```
 
 ---
 
-## Indice por Severidade
+## Índice por Severidade
 
 | BLOQUEANTE | ALTA |
 |---|---|
 | V01 Sem validarLink | V04 XSS sem escape |
 | V02 Sem validarPermissao | V06 $_REQUEST |
-| V03 AJAX sem autorizacao | V07 Efeito colateral em transacao |
+| V03 AJAX ou WS sem autorização no caminho | V07 Efeito colateral em transação |
 | V05 SQL Injection | V09 Stacktrace exposto |
-| V08 Encoding incompativel com Latin-1 | |
+| V08 Encoding incompatível com Latin-1 | |
 | V10 Log com PII/segredos | |
