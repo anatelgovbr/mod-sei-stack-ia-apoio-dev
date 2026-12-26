@@ -49,6 +49,18 @@ echo "Situacao dos conteineres do e2e e fim do log do banco e do httpd:"
 $(E2E) ps -a
 $(E2E) logs --no-color --tail 40 database httpd
 endef
+# O seed compartilha a rede do httpd. Remover em paralelo falha no Podman.
+define E2E_RESET
+echo "Resetando o banco do e2e para a proxima rodada..."
+if $(E2E) rm -s -f -v seed && $(E2E) rm -s -f -v httpd && $(E2E) rm -s -f -v database memcached && $(E2E) up -d --wait httpd; then
+  echo "Banco do e2e pronto para a proxima rodada."
+else
+  echo "Falha no reset do banco do e2e. Rode make parar_ambiente_e2e e make iniciar_ambiente_e2e."
+  $(E2E_DIAGNOSTICO)
+  exit 1
+fi
+endef
+
 # Imagens e SEI do e2e, na pasta docker-e2e: pelo iniciar_ambiente_e2e e pelo executar_testes_e2e, quando o SEI do e2e esta parado.
 define E2E_SOBE
 $(ENV_EXISTE)
@@ -260,16 +272,7 @@ executar_testes_e2e: ## Roda os testes e2e e volta o banco ao estado inicial. Se
 	  $(E2E) logs --no-color --no-log-prefix seed
 	  echo "Testes funcionais: houve falha. Retrato e passo a passo em tests/e2e/test-results"
 	fi
-	# Banco de volta ao estado inicial: apaga seed, banco, memcached e httpd, com os volumes, e sobe
-	# de novo. O /command.sh do httpd aponta o SIP do banco novo para o endereco do e2e.
-	echo "Resetando o banco do e2e para a proxima rodada..."
-	$(E2E) rm -s -f -v seed database memcached httpd >/dev/null 2>&1 || true
-	if $(E2E) up -d --wait httpd >/dev/null 2>&1; then
-	  echo "Banco do e2e pronto para a proxima rodada."
-	else
-	  echo "Falha no reset do banco do e2e. Rode make parar_ambiente_e2e e make iniciar_ambiente_e2e."
-	  $(E2E_DIAGNOSTICO)
-	fi
+	$(E2E_RESET)
 	exit $$FALHA
 
 assistir_testes_e2e: ## Roda os testes e2e com o navegador na tela, pelo WSLg, devagar e com a janela dos e-mails aberta. Opcoes em OPCOES="..."
@@ -302,14 +305,9 @@ executar_testes_integracao: ## Roda os testes de integracao, com banco e e-mail 
 	if [ $$FALHA -ne 0 ]; then
 	  $(E2E) logs --no-color --no-log-prefix seed
 	fi
-	# Banco de volta ao estado inicial: apaga seed, banco, memcached e httpd, com os volumes, e sobe
-	# de novo. O /command.sh do httpd aponta o SIP do banco novo para o endereco do e2e.
-	echo "Resetando o banco do e2e para a proxima rodada..."
-	$(E2E) rm -s -f -v seed database memcached httpd >/dev/null 2>&1 || true
-	if $(E2E) up -d --wait httpd >/dev/null 2>&1; then
-	  echo "Banco do e2e pronto para a proxima rodada."
-	else
-	  echo "Falha no reset do banco do e2e. Rode make parar_ambiente_e2e e make iniciar_ambiente_e2e."
-	  $(E2E_DIAGNOSTICO)
-	fi
+	$(E2E_RESET)
 	exit $$FALHA
+
+.PHONY: verificar_cloudflare
+verificar_cloudflare: ## Confere a origem e os requisitos locais da auditoria complementar
+	python3 -B "$(OPS)/cloudflare-security-audit/verificar.py"

@@ -29,12 +29,12 @@ Skill autônoma de code review para modelagem de dados SEI/SIP.
 | ID | Regra | Sev | Base |
 |----|-------|-----|------|
 | DB01 | Nome tabela `md_<sigla>_<entidade>` | Erro | §Tabela |
-| DB02 | N:N: `md_<sigla>_rel_<a>_<b>` | Erro | §Tabela |
-| DB03 | Tamanho: tabela/coluna ≤ 26 chars; índice/FK/constraint/sequence ≤ 30 chars | Erro | §Regras Gerais |
+| DB02 | N:N tradicional ou conceito comprovado conforme a seção DB02 de `references/padroes-manual-md.md` | E002 ou W009 | §Tabelas |
+| DB03 | Tabela funcional e coluna até 26 caracteres. Cada identificador físico até 30 bytes | Erro | §Regras Gerais |
 | DB04 | PK simples com geração automática usa exatamente `id_<tabela>` | Erro | §Colunas |
 | DB05 | Constraint FK em snake_case identifica proprietária e referência | Erro | §Chave Estrangeira |
 | DB06 | `sin_ativo` em exclusão lógica | Erro | §Colunas |
-| DB07 | PK constraint `pk_<nome>` | Erro | §Chave Primária |
+| DB07 | Restrição de PK `pk_<tabela>` na linha da declaração | Erro | §Chave Primária |
 | DB08 | Tipos SQL-99 e nomes SQL relacionados em snake_case | Erro | §Tipos de Dados |
 | DB09 | Índice em FK | Aviso | §Índices |
 | DB10 | Sequence `seq_<nome>` | Aviso | §Sequências |
@@ -153,6 +153,14 @@ O parser extrai de BDs:
 - `ak_md_...` → constraints AK/unique
 - `InfraSequencia` → uso de sequences
 
+Nome de classe BD é pista. Confirme a tabela no DTO correspondente ou em declaração física. BD isolada sem evidência suficiente mantém o bloqueio por falta de leitura. Para DB09, confira também as FKs declaradas por `REFERENCES` na própria coluna. Compare o vínculo completo e o prefixo ordenado do índice na proprietária. No módulo mapeado, consulte `relacoes_db09` e os avisos `W001` no JSON. Destino fora do inventário não comprova associação exclusivamente lógica. Confronte o resultado com o catálogo quando disponível.
+
+## Rastreabilidade de DB03, DB07 e DB09
+
+Mantenha `audit.py` obrigatório e estrito nos quatro modos. Criação e renomeação de tabelas funcionais e colunas exigem até 26 caracteres, inclusive em módulo antigo. Confira também os 30 bytes de cada identificador, mesmo derivado de nome curto. O auditor usa UTF-8 como triagem fora do ASCII. Confirme a codificação do destino. Nenhum modo concede ressalva.
+
+Na revisão de módulo ou release com banco, siga `references/rastreabilidade.md`. Execute `rastrear.py` adicionalmente para cada lado aplicável. Confira ocorrências históricas, versão instalada, estado pretendido, vínculos e lacunas. A segunda passada da revisão decide por evidência. Nenhum comando da skill se conecta ao banco ou executa os scripts de instalação.
+
 ## Integration
 
 Skill agnóstica, pode ser chamada por:
@@ -168,7 +176,7 @@ Skill agnóstica, pode ser chamada por:
 | Modo | Uso |
 |------|-----|
 | `adhoc` | Default, qualquer verificação pontual |
-| `pre_generate` | Antes de gerar CRUD (validar контракт) |
+| `pre_generate` | Antes de gerar CRUD, valide arquivos de modelagem. Para o contrato JSON, use `db02_contrato` conforme DB02. |
 | `audit` | Auditoria de módulo existente |
 | `release_check` | Verificação somente da modelagem presente nos scripts de release |
 
@@ -182,21 +190,10 @@ Essas dimensões pertencem à coordenação de release.
 ## Testes
 
 ```bash
-cd .agents/skills/sei-verificacao-banco-dados && python3 -m unittest test_audit
+cd .agents/skills/sei-verificacao-banco-dados && python3 -m unittest discover
 ```
 
-15 testes sobre `audit.py`. O arquivo e independente de proposito: nao importa helper de
-outra skill nem de pasta compartilhada. A duplicacao de andaime e o preco de a skill
-poder ser levada inteira para outro lugar.
-
-Dois deles garantem **fail closed**: entrada inexistente, incompativel, vazia, ou
-elegivel da qual o parser nada extraiu, tem de devolver BLOCK. Detector falha verde, e
-sem essa garantia o auditor passa por cima do que nao conseguiu ler e ninguem percebe.
-
-O resto se divide em dois grupos. Um fixa que cada regra realmente barra, com o codigo
-de saida e a linha certa. O outro impede falso positivo, e cada um desses e um caso que
-ja aconteceu. Falso positivo importa porque auditor que grita a toa e desligado pela
-equipe, e ai o gate para de proteger tudo, nao so o caso barulhento.
+Os testes exercitam o auditor, os percursos e exemplos de catálogos e dumps sem conexão ao banco. Entrada ausente, incompatível, vazia ou sem extração suficiente deve manter o bloqueio do auditor.
 
 ## SQL proprio na BD (revisao manual)
 

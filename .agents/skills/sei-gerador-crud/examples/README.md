@@ -56,7 +56,7 @@ Chaves opcionais:
 - N:N: `regrasGeracao.campoSinAtivo` deve ser `null`; o nome `md_<sigla>_rel_<a>_<b>` e preferido e gera alerta quando ausente.
 - FK que nao repete o nome da PK de origem e aceita (papeis distintos como origem e destino) e gera alerta; duas FKs para a mesma tabela recebem alias SQL no DTO.
 - O helper `<Classe>INT::montarSelect<CampoExibicao>` de cada FK precisa existir em `web/int/` (tabela do core) ou no `int/` do modulo; classe encontrada sem o metodo falha com mensagem, classe ausente gera alerta.
-- `teclaAtalho` (em `ui.campos`, uma unica letra ou digito) nao pode ser `C`, `D`, `E` ou `F` (o navegador as consome) nem `S` ou `A` (botoes do cadastro); em coluna FK e em N:N, tambem nao pode ser `N`, `X`, `T` ou `R` (botoes da lista). Em `relacionamentosNn[]`, sem `teclaAtalho`, vale a primeira letra do `rotulo`, sob a mesma regra.
+- `teclaAtalho` deve ser uma letra de A a Z fora da lista de exclusão de `.agents/references/padrao-interacao-telas-sei.md`. Use uma letra por campo no cadastro, incluindo os campos de `relacionamentosNn[]`. Reserve `S` e `A` para o cadastro e, em FK e N:N, também `N`, `X`, `T` e `R` para a lista. Em N:N, a primeira letra do rótulo segue as mesmas regras quando a tecla estiver ausente.
 - `sta_*` (status multivalorado) e rejeitado.
 - `timestamp` exige prefixo `dth_`; `date` nao pode usar `dth_`.
 - Entidades com `sin_ativo` geram INT filtrando ativos por padrao e incluindo o item selecionado mesmo inativo.

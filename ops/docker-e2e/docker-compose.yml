@@ -5,16 +5,23 @@
 # As variaveis vem do .env do ambiente: docker compose --env-file ../docker-sei-localhost/.env
 name: sei-e2e
 
+# O banco novo da imagem usa sei e sip, independentemente dos nomes usados no localhost.
+x-banco-e2e: &banco-e2e
+  HOST_URL: http://localhost:8000
+  DATABASE_HOST: database
+  SEI_DATABASE_NAME: sei
+  SIP_DATABASE_NAME: sip
+
+# Estes dois servicos nao sobem no e2e. Evite a espera por DNS externo.
+x-servicos-ausentes: &servicos-ausentes
+  - "solr:127.0.0.1"
+  - "jod:127.0.0.1"
+
 services:
   # Banco da mesma imagem do ambiente, que ja traz os dados iniciais do SEI e do SIP. Sem volume
   # nomeado: o reset do executar_testes_e2e.bat e o parar_ambiente_e2e.bat apagam o banco junto com o container.
   database:
     image: ${DOCKER_REGISTRY}/${DATABASE_IMAGE}:${ENVIRONMENT_VERSION}
-    networks:
-      default:
-        # Mesmo nome de host do ambiente: a ConfiguracaoSEI.php e a ConfiguracaoSip.php leem DATABASE_HOST.
-        aliases:
-          - ${DATABASE_HOST}
     # A porta so abre quando o banco aceita conexao. Sem espaco no comando: o Podman 4.9 quebra o
     # argumento nos espacos, e o bash rodaria so o echo, que sempre passa.
     healthcheck:
@@ -34,11 +41,11 @@ services:
 
   # SEI do e2e: mesma imagem do httpd do ambiente, sem porta publicada. O pw usa a rede deste servico.
   httpd:
+    extra_hosts: *servicos-ausentes
     image: ops_sei-docker-httpd
     pull_policy: never
     env_file: ../docker-sei-localhost/.env
-    environment:
-      HOST_URL: http://localhost:8000
+    environment: *banco-e2e
     volumes:
       # Leitura e escrita: o /command.sh da imagem escreve em /opt ao subir, como no ambiente.
       - ../../fontes/sei/src/main/php:/opt
@@ -71,8 +78,7 @@ services:
     pull_policy: never
     entrypoint: ["php", "/testes/e2e/seed.php"]
     env_file: ../docker-sei-localhost/.env
-    environment:
-      HOST_URL: http://localhost:8000
+    environment: *banco-e2e
     volumes:
       - ../../fontes/sei/src/main/php:/opt:ro
       - ../../tests/e2e/sei/config:/opt/sei/config:ro
@@ -90,12 +96,12 @@ services:
   # Testes de integracao: PHPUnit do qa, que parte da imagem do httpd, com o banco e o servidor de e-mail do e2e, para
   # provar com banco real o que o teste unitario nao alcanca. O make executar_testes_integracao constroi a imagem do qa.
   integracao:
+    extra_hosts: *servicos-ausentes
     image: sei-qa:local
     pull_policy: never
     entrypoint: ["php", "/usr/local/qa/vendor/bin/phpunit", "-c", "/testes/integracao/phpunit.xml"]
     env_file: ../docker-sei-localhost/.env
-    environment:
-      HOST_URL: http://localhost:8000
+    environment: *banco-e2e
     volumes:
       - ../../fontes/sei/src/main/php:/opt:ro
       - ../../tests/e2e/sei/config:/opt/sei/config:ro

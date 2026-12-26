@@ -4,14 +4,16 @@ description: >
   Skill padrao de validacao para paginas PHP SEI/SIP. Audita controles de
   pagina documentados no manual do SEI e guardrails locais do projeto:
   `validarLink`, `validarPermissao`, `assinarLink`, `verificarPermissao`,
-  `PaginaSEI::tratarHTML`, compatibilidade de encoding com `.gitattributes` e
-  heuristicas complementares de entrada/saida HTTP. Gate obrigatorio para
-  qualquer pagina `*_lista.php` ou `*_cadastro.php`.
+  `PaginaSEI::tratarHTML`, compatibilidade de encoding com `.gitattributes`,
+  heuristicas complementares de entrada/saida HTTP e teclas de atalho
+  (`accesskey`). Gate obrigatorio para qualquer pagina `*_lista.php` ou
+  `*_cadastro.php`.
 
   Use quando:
   - nova pagina PHP criada ou alterada no modulo
   - code review de paginas existentes
   - gate automatico disparado por `sei-guardrails-modulo`
+  - levantamento ou correcao das teclas de atalho de um modulo
 ---
 
 # sei-verificacao-pagina
@@ -30,7 +32,7 @@ description: >
 | P1 | `validarLink()` presente na entrada da pagina | **Erro** | `references/padroes-seguranca.md` |
 | P2 | `validarPermissao()` presente na entrada da pagina | **Erro** | `references/padroes-seguranca.md` |
 | P3 | arquivo sem BOM e compativel com conversao Latin-1 | **Erro** | `AGENTS.md` + `.gitattributes` |
-| P4 | links de acao em HTML/JS usam `assinarLink()` | **Erro** | `references/padroes-seguranca.md` |
+| P4 | links de ação em HTML/JS e `<form action="...?acao=...">` usam `assinarLink()` | **Erro** | `references/padroes-seguranca.md` |
 
 ## Guardrails Locais do Projeto
 
@@ -58,11 +60,30 @@ do `switch` cobre todas as acoes; quando ela nao existe, o auditor verifica cada
 P7 permanece contextual. Em P9, um sink sem fluxo dinamico confirmado gera
 `WARN`; fonte dinamica ligada ao sink gera `BLOCK`.
 
+## Teclas de atalho
+
+A regra vem de `.agents/references/padrao-interacao-telas-sei.md`, seções "Teclas de atalho" e "Barras de comandos". O auditor lê cada `<button>`, `<label>` e `<input>` de tipo `button`, `submit` ou `reset` do arquivo, inclusive HTML montado em string PHP ou JS, e ignora os que estão em comentário.
+
+| ID | Regra | Severidade |
+|---|---|---|
+| P11 | `accesskey` fora das letras testadas de A a Z ou presente na lista de exclusão de teclas de atalho de botões | **Erro** em pagina nova, **Aviso** em preexistente |
+| P12 | `accesskey` com mais de um caractere, que o navegador ignora | **Erro** em pagina nova, **Aviso** em preexistente |
+| P13 | letra do `accesskey` diferente da letra em `<span class="infraTeclaAtalho">`, inclusive na caixa, ou um sem o outro; texto montado em PHP sem letra destacada e `<input>`, que não aceita destaque, ficam fora | **Erro** em pagina nova, **Aviso** em preexistente |
+| P14 | botão da tabela de comandos com letra diferente da padrão (Cancelar e Fechar `a`, Excluir `x`, Gerar Planilha `G`, Validar `V` e as demais da referência) | **Erro** em pagina nova, **Aviso** em preexistente |
+| P15 | `montarBarraComandosInferior($arrComandos)` sem `preg_replace` que retire o `accesskey` | **Erro** em pagina nova, **Aviso** em preexistente |
+| P16 | Mesma letra, sem distinção de caixa, em elementos que podem estar visíveis e habilitados ao mesmo tempo no mesmo modo. Vale para botões de mesmo texto, de textos diferentes e rótulos. | **Aviso** |
+
+Dois `if` independentes podem executar juntos. Compare as condições de cada botão, inclusive os ramos externos, e confira o conteúdo final de `$arrComandos`. A P16 reconhece alternativas de `if/elseif/else`, condições booleanas opostas, ações distintas comparadas à mesma variável ou a `PaginaSEI::GET('acao')`, e `case` separados por saída do ramo. Sem `break`, dois `case` podem executar em sequência. A análise considera atribuições booleanas literais, a reconstrução da barra com `[]` ou `array()` e os atributos estáticos `hidden`, `disabled`, `display: none` e `visibility: hidden` no próprio elemento.
+
+Confirme a colisão quando dois elementos acionáveis compartilham a letra no mesmo estado da tela. Para cada modo, registre a ação, as permissões, as condições simultaneamente verdadeiras, os botões e os rótulos visíveis e habilitados. Confira também os estados alterados por JavaScript e CSS. Quando a visibilidade ou a habilitação depender da execução, verifique no navegador e registre a pendência se faltar acesso.
+
+Rótulo de campo sem tecla, sem o atributo ou com `accesskey=""`, não gera achado: o core faz assim na maioria dos rótulos, e a tecla no rótulo é opcional. Compare os botões fora da tabela com os de mesmo texto nos demais módulos. Confira também os botões sem tecla e registre a exceção que justifica a ausência. O auditor só aplica P14 a botões com tecla declarada.
+
 ## Verificação visual complementar
 
 Quando a página tiver apresentação visual criada ou alterada, aplique `.agents/references/padrao-acessibilidade-cores-sei.md`. O `audit.py` não mede contraste nem verifica esquemas no navegador; seu `PASS` não cobre essa verificação.
 
-Quando a página tiver filtro, formulário, barra de comandos ou grid criado ou alterado, aplique também `.agents/references/padrao-interacao-telas-sei.md` e registre o resultado da seção "Verificação" dessa referência. O `audit.py` não verifica foco inicial, botão padrão do Enter, barras de comandos, teclas de atalho nem ordenação de grid.
+Quando a página tiver filtro, formulário, barra de comandos ou grid criado ou alterado, aplique também `.agents/references/padrao-interacao-telas-sei.md` e registre o resultado da seção "Verificação" dessa referência. O `audit.py` não verifica foco inicial, botão padrão do Enter, presença da barra inferior, ordenação de grid nem o acionamento real das teclas no navegador.
 
 ## Referencias Autoritativas
 
@@ -101,6 +122,10 @@ python3 audit.py --input md_abc_item_lista.php,md_abc_item_cadastro.php --pagina
 
 # retrato de um modulo inteiro, quando a demanda for revisao e nao alteracao
 python3 audit.py --input fontes/sei/src/main/php/sei/web/modulos/<inst>/<modulo>/ --pagina existente
+
+# teclas de atalho de um modulo inteiro: o modo diretorio le so *_lista e *_cadastro
+# da raiz, entao passe todo PHP do modulo que monta botao ou rotulo
+python3 audit.py --input "$(grep -a -rl -i -E 'accesskey|infraTeclaAtalho|montarBarraComandos|<label' <pasta do modulo> --include=*.php | paste -sd, -)" --format json
 ```
 
 Para o retrato de cobertura, rode o auditor no escopo que interessa e leia o resumo.
@@ -122,7 +147,7 @@ Nao gravar contagem nesta skill.
 cd .agents/skills/sei-verificacao-pagina && python3 -m unittest test_audit
 ```
 
-10 testes sobre `audit.py`. O arquivo e independente de proposito: nao importa helper de
+15 testes sobre `audit.py`. O arquivo e independente de proposito: nao importa helper de
 outra skill nem de pasta compartilhada. A duplicacao de andaime e o preco de a skill
 poder ser levada inteira para outro lugar.
 
@@ -146,11 +171,22 @@ e o marcador sai junto.
 `test_page_p6_and_p8_severity_follows_action_context` fixa as duas severidades de P6 e
 P8 e o padrao aplicado quando a flag nao vem.
 
+O teste `test_p16_confronta_condicoes_e_botoes_acionaveis` verifica a linha do aviso e os casos de coexistência, exclusão, reconstrução da barra, alteração de condições e visibilidade.
+
+O teste `test_shortcut_catalog_matches_reference` confere as duas listas da referência com o auditor. Os três testes `test_page_shortcut_*` fixam P11 a P15 pelo contexto da acao, P16
+sempre em aviso e a pagina no padrao sem achado de atalho. A pagina no padrao guarda os
+falsos positivos ja vistos: Fechar e Cancelar com o mesmo `a`, o mesmo botao repetido por
+modo, rotulo quebrado em varias linhas, rotulo sem tecla ou com `accesskey=""`, como no
+core, e `<?= ?>` dentro da tag. O caso `p14_onclick_php` guarda o `->` de PHP
+dentro do `onclick`, que antes encerrava a tag e escondia o texto do botao.
+
 ## Contrato da pagina e da InfraPagina
 
 **Parametro `acao`.** A URL de uma pagina contem pelo menos o parametro obrigatorio `acao`, e o valor segue o formato `<entidade>_<acao>`, correspondente ao recurso cadastrado no SIP. Entrar sempre por `controlador.php?acao=`.
 
-**Nome do arquivo.** `<nome da entidade>_lista.php` para listagem ou pesquisa, e `<nome da entidade>_cadastro.php` para cadastro e alteracao.
+**Submissão de `<form>`.** Todo `<form>` submete para a própria página ou para `controlador.php?acao=...` com a URL assinada por `SessaoSEI::getInstance()->assinarLink(...)`. Essa assinatura evita links de ação sem hash válido, que são rejeitados ou contornam `validarLink()`.
+
+**Nome do arquivo.** `<nome da entidade>_lista.php` para listagem ou pesquisa, `<nome da entidade>_cadastro.php` para cadastro, alteração e consulta, e `int/<Entidade>INT.php` (`InfraINT`) para elementos compartilhados de interface.
 
 **Classes CSS.** A montagem da interface usa as classes CSS do proprio SEI, com prefixo `infra`. Nao criar classe equivalente no CSS do modulo quando a do core existir; ver o `AGENTS.md` sobre nao criar `css/` novo quando ja houver.
 

@@ -34,6 +34,18 @@ Se o usuário externo salvar o formulário do Documento Principal com um campo d
 
 - Verificação: teste automatizado, `tests/unit/sei/web/modulos/peticionamento/rn/MdPetProcessoRNTest.php`.
 
+### RF-PET-071: Manter o Documento Principal de cada peticionamento independente
+
+O usuário pode abrir vários peticionamentos em abas ou janelas distintas na mesma sessão, inclusive do mesmo serviço. Ao reabrir o formulário ou editor do Documento Principal, o sistema deve exibir o último conteúdo salvo naquele peticionamento até a conclusão ou o fim da sessão. Abrir, salvar ou concluir um peticionamento não deve alterar os documentos nem impedir a assinatura dos demais.
+
+Cada assinatura deve usar somente o Documento Principal do respectivo peticionamento. Após a conclusão, o sistema deve descartar apenas o conteúdo temporário desse peticionamento e recusar novo salvamento ou nova conclusão da mesma tentativa.
+
+Ao sair da tela do peticionamento, o sistema deve fechar a janela vinculada do formulário ou editor do Documento Principal, se estiver aberta. A janela deve permanecer aberta se a saída ocorrer pelo redirecionamento para o recibo após a efetivação do peticionamento. Trocar de aba, focar a janela do documento ou cancelar a assinatura não encerra a tela do peticionamento.
+
+Depois da primeira alteração feita pelo usuário, inclusive no formulário ou editor do Documento Principal, o sistema deve solicitar ao navegador uma confirmação de saída com aviso de perda de dados. Apenas abrir o Documento Principal não aciona o aviso. Se o usuário cancelar a saída, a tela deve preservar os dados preenchidos e manter a janela vinculada aberta. O redirecionamento para o recibo após a efetivação não solicita confirmação.
+
+- Verificação: teste automatizado, `tests/e2e/sei/web/modulos/peticionamento/test_peticionamento_processo_novo.py`.
+
 ## Conclusão
 
 ### RF-PET-008: Abrir o processo e registrar o recibo

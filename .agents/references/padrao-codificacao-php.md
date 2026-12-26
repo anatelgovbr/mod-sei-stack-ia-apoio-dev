@@ -281,7 +281,7 @@ txtNomeParte
 
 Antes de mexer no conteudo do arquivo, conferir as duas causas possiveis, nesta ordem:
 
-1. **Codificacao do arquivo.** O arquivo PHP e ISO-8859-1, sem BOM, sem caractere fora de Latin-1.
+1. **Codificacao do arquivo.** Arquivos PHP e assets textuais proprios de modulo (`.js` e `.css` sob `modulos/**`) sao ISO-8859-1, sem BOM e sem caractere fora de Latin-1: `InfraPagina::adicionarJavaScript()` emite `charset="iso-8859-1"` e `adicionarStyle()` herda `iso-8859-1` da pagina HTML. Bibliotecas de terceiros vendored em UTF-8 (ex.: `*/ws/swagger-ui/*`, carregadas com `charset="UTF-8"`) permanecem em UTF-8 e nao devem ser convertidas para Latin-1.
 2. **`default_charset` do PHP.** O runtime precisa estar coerente com `ISO-8859-1`. Arquivo correto com `default_charset` divergente produz acento quebrado do mesmo jeito.
 
 Nao assumir `UTF-8` como padrao implicito do projeto. O erro mais comum e corrigir o arquivo quando o defeito esta no runtime, ou o contrario.
@@ -295,15 +295,20 @@ Nao assumir `UTF-8` como padrao implicito do projeto. O erro mais comum e corrig
 | Indentacao | De dois a quatro espacos por nivel. **Nunca tabulacao** |
 | Nome de classe | Substantivo no singular, prefixo `Md` mais a sigla da instituicao e do modulo, em PascalCase |
 | Sem preposicoes | Nao usar preposicao nos nomes |
-| Constantes | Todas as letras em maiusculo |
-| Metodos | Verbo no infinitivo, apenas letras minusculas |
-| Atributos e variaveis | Prefixo mais qualificador |
-| Elementos HTML | Prefixo mais qualificador |
+| Constantes | Todas as letras em maiúsculo; termos compostos separados pelo caractere sublinhado (ex.: `MD_ABC_CONSUMO_MINIMO`) |
+| Metodos | Verbo no infinitivo em camelCase (primeira palavra em minúsculas, segunda em diante com inicial maiúscula; sem sublinhado; ex.: cadastrar, calcularJuros) |
+| Atributos e variaveis | Prefixo mais qualificador com a primeira letra em maiúscula e as demais em minúsculas; em termos compostos, primeira letra de cada termo em maiúscula e as demais em minúsculas (**não deve utilizar o caractere sublinhado**) |
+| Elementos HTML | Prefixo mais qualificador com a primeira letra em maiúscula e as demais em minúsculas; em termos compostos, primeira letra de cada termo em maiúscula e as demais em minúsculas (**não deve utilizar o caractere sublinhado**) |
 
-O prefixo `md` seguido da sigla vale para todos os artefatos, nao so para classes: recursos, tabelas, parametros, chaves de cache e atributos de sessao.
+O prefixo `md` seguido da sigla vale para classes, recursos e tabelas; para parâmetros (`MODULO_<NOME_DO_MODULO>_`) e cache/configuração (`MD_<instituicao/modulo>`), siga `.agents/references/padrao-classes-sistema-sei.md`; para atributos de sessão (`MD_<SIGLA>_`), siga a seção "Atributos de Sessão" acima.
 
 ## InfraException
 
 **`try/catch` obrigatorio.** Para que o tratamento de erro ocorra de forma adequada, todo o codigo e implementado com blocos `try ... catch`, encadeando a excecao original. Ver a regra T5 em `.agents/skills/sei-verificacao-rn/references/padroes-transacao.md`.
 
-**Validacao imediata.** A `InfraException` oferece o lancamento imediato de uma excecao contendo a validacao passada como parametro. Usar para regra de negocio violada, em vez de montar mensagem solta e interromper o fluxo por outro caminho.
+**Validação de negócio (métodos de instância).** Use uma instância (`$objInfraException = new InfraException();`) para regras de negócio violadas, pois em `InfraPagina::processarExcecao` as validações exibem alerta amigável ao usuário em vez de registrar erro inesperado como `throw new InfraException('...', $e)`:
+
+- `$objInfraException->lancarValidacao($strDescricao)`: lança imediatamente uma única crítica.
+- `$objInfraException->adicionarValidacao($strDescricao)`: acumula uma crítica sem interromper o fluxo.
+- `$objInfraException->contemValidacoes()`: indica se há críticas acumuladas.
+- `$objInfraException->lancarValidacoes()`: lança todas as críticas acumuladas de uma vez.

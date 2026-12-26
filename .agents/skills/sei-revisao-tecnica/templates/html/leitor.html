@@ -1,0 +1,63 @@
+<div id="root">
+  <div class="bar"><div class="tools">
+    <button class="tool mobile" id="menu" title="Sumário" aria-expanded="false" aria-controls="rail">@Menu</button>
+    <button class="tool desktop" id="lateral" title="Alternar sumário" aria-expanded="true" aria-controls="rail"><span class="collapse-icon">@PanelLeftClose</span><span class="expand-icon">@PanelLeftOpen</span></button>
+    <button class="search" data-tab="0">@Search Buscar no relatório <kbd>Ctrl K</kbd></button>
+    <div class="stretch"></div>
+    <button class="tool desktop" data-zoom="-1" title="Diminuir texto">A−</button>
+    <button class="tool desktop" data-zoom="1" title="Aumentar texto">A+</button>
+    <span class="divide desktop"></span>
+    <button class="tool" id="tema" title="Alternar tema"><span class="moon">@Moon</span><span class="sun">@Sun</span></button>
+    <button class="tool desktop" data-print title="Imprimir relatório">@Printer</button>
+    <button class="tool mobile" data-tab="3" title="Marcadores">@Bookmark</button>
+  </div></div>
+  <button class="shade" hidden aria-label="Fechar sumário"></button>
+  <div class="float" hidden>
+    <button class="tool" id="anterior" title="Capítulo anterior">@ChevronLeft</button>
+    <span></span>
+    <button class="tool" id="proximo" title="Próximo capítulo">@ChevronRight</button>
+    <button class="tool" id="topo" title="Voltar ao início">@ArrowUp</button>
+  </div>
+  <div class="notice" role="status"></div>
+  <dialog aria-label="Buscar no relatório">
+    <div class="box">
+      <div class="query">@Search<input aria-label="Termo de busca" placeholder="Buscar por texto, achado ou issue" autofocus>
+        <button class="tool" title="Fechar">@X</button>
+      </div>
+      <div class="tabs">
+        <button data-tab="0">Tudo</button><button data-tab="1">Achados</button>
+        <button data-tab="2">Issues</button><button data-tab="3">Marcadores</button>
+      </div>
+      <div class="filters" hidden>
+        <select aria-label="Dimensão"><option value="">Todas as dimensões</option></select>
+        <select aria-label="Severidade"><option value="">Todas as severidades</option></select>
+        <b aria-live="polite"></b>
+      </div>
+      <div class="list"></div>
+    </div>
+  </dialog>
+  <template id="marcador"><button class="save">@Bookmark</button></template>
+  <template id="item"><button><div><small></small><b></b><span></span></div>@ArrowRight</button></template>
+</div>
+<div class="layout">
+  <aside id="rail">
+    <a href="#inicio" id="brand"><svg viewBox="0 0 36 36" width="35" height="35" aria-hidden="true"><path d="M2 9L18 1l16 8-16 8z" fill="#2469de"/><path d="M2 15l16 8 16-8v6l-16 8-16-8z" fill="#f5b816"/><path d="M2 24l16 8 16-8v4l-16 8-16-8z" fill="#2469de"/></svg>Revisão técnica</a>
+    <nav aria-label="Sumário"><strong>Sumário</strong>$sumario</nav>
+    <div id="shortcuts">
+      <strong>Acesso rápido</strong>
+      <button data-tab="1">@ScanSearch Localizar achado</button>
+      <button data-tab="2">@Files Abrir issue</button>
+      <button data-tab="3">@Bookmark Marcadores <b>0</b></button>
+      <div class="mobile">
+        <button class="tool" data-zoom="-1" title="Diminuir texto">A−</button>
+        <button class="tool" data-zoom="1" title="Aumentar texto">A+</button>
+        <button class="tool" data-print title="Imprimir relatório">@Printer</button>
+      </div>
+    </div>
+    <div id="progress"><div>@BookOpen Progresso de leitura <b>0%</b></div><div class="meter"><i></i></div></div>
+  </aside>
+  <main id="inicio" data-revisao="$id">
+    <header><div id="cover"><h1>$alvo</h1><p class="tipo">$tipo</p><p class="parecer $estado">$resultado</p></div><dl id="info">$ficha</dl><div id="details"><button aria-expanded="false" aria-controls="info"><span>Detalhes da execução</span>@ChevronDown</button></div><div class="totais">$indicadores</div></header>
+    $conteudo
+  </main>
+</div>

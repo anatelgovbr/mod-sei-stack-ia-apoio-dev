@@ -9,7 +9,7 @@ class MdExemploRestauranteDTO extends InfraDTO {
         return "md_exemplo_restaurante";
     }
 
-    public function montarDTO() {
+    public function montar() {
 
         $this->adicionarAtributoTabela(InfraDTO::$PREFIXO_NUM, "IdRestaurante", "id_md_exemplo_restaurante");
         $this->adicionarAtributoTabela(InfraDTO::$PREFIXO_STR, "Nome", "nome");

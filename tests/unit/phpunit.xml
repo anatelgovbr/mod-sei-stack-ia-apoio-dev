@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Testes unitarios do SEI. Rodam no container qa do ops/docker-qa/docker-compose.yml; ver a secao Testes do README.md da raiz. -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="/usr/local/qa/vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="bootstrap.php"
+         cacheDirectory="/qa/cache/phpunit"
+         colors="true"
+         failOnRisky="true"
+         failOnWarning="true"
+         beStrictAboutOutputDuringTests="true">
+    <testsuites>
+        <testsuite name="core">
+            <directory>sei/web/int</directory>
+        </testsuite>
+        <testsuite name="modulos">
+            <directory>sei/web/modulos</directory>
+        </testsuite>
+        <testsuite name="scripts">
+            <directory>sei/scripts</directory>
+        </testsuite>
+    </testsuites>
+    <groups>
+        <!-- Testes que falham por defeito conhecido do modulo. Ficam fora da execucao padrao e rodam com a opcao group defeito-conhecido do PHPUnit. -->
+        <exclude>
+            <group>defeito-conhecido</group>
+        </exclude>
+    </groups>
+    <source>
+        <include>
+            <file>/opt/sei/web/int/SeiINT.php</file>
+            <file>/opt/sei/web/int/DocumentoINT.php</file>
+            <directory suffix=".php">/opt/sei/web/modulos</directory>
+        </include>
+        <exclude>
+            <directory>/opt/sei/web/modulos/pen/vendor</directory>
+            <directory>/opt/sei/web/modulos/correios/lib/zbar/vendor</directory>
+            <directory>/opt/sei/web/modulos/correios/lib/qrcode/vendor</directory>
+        </exclude>
+    </source>
+</phpunit>

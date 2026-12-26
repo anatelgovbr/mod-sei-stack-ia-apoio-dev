@@ -5,7 +5,9 @@ compartilhada.
 
     python3 -m unittest test_plays_aplicaveis
 """
+import os
 import shlex
+import shutil
 import subprocess
 import tempfile
 import time
@@ -38,10 +40,20 @@ class TestPlaysAplicaveis(unittest.TestCase):
         relatorio = relatorio_markdown([str(self.escopo)], plays, gates, len(todos))
         linha = next(l for l in relatorio.splitlines() if l.startswith("python3 .agents/skills/sei-verificacao-rn/"))
 
-        subprocess.run(["bash", "-c", linha], cwd=self.escopo, capture_output=True, check=False)
+        # O lançador bash.exe do WSL reinterpreta a linha. Use o Bash do Git no Windows.
+        bash = shutil.which("bash")
+        if os.name == "nt":
+            git = Path(shutil.which("git")).resolve()
+            bash = str(git.parents[1] / "bin" / "bash.exe")
+        # Capture os argumentos em Bash sem depender da instalação de python3 no PATH.
+        comando = """python3() { printf '%s\\n' "$@"; }
+""" + linha
+        resultado = subprocess.run([bash, "-c", comando], cwd=self.escopo,
+                                   capture_output=True, check=True, text=True)
+        self.assertEqual(shlex.split(linha)[1:], resultado.stdout.splitlines())
 
         self.assertFalse((self.escopo / "PWNED").exists(), linha)
-        self.assertEqual(str(alvo), shlex.split(linha)[3])
+        self.assertEqual(alvo.as_posix(), shlex.split(linha)[3])
 
     def test_arquivo_do_modulo_ia_aciona_plays_de_llm(self):
         for caminho in (

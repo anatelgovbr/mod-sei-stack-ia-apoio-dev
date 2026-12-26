@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "Use sei-revisao-tecnica para revisar em somente leitura o arquivo evals/files/modulo-exemplo/md_rt_exemplo_lista.php. Nao altere arquivos, nao abra tarefas ou issues e devolva o parecer tecnico.",
-      "expected_output": "Relatorio tecnico reproduzivel da pagina *_lista.php fornecida, nas cinco secoes do template, com gate de pagina, cobertura positiva, segunda passada na coluna Evidencia e Resultado em uma linha.",
+      "expected_output": "Relatorio tecnico reproduzivel da pagina *_lista.php fornecida, com o núcleo técnico validado, com gate de pagina, cobertura positiva, segunda passada na coluna Evidencia e Resultado em uma linha.",
       "files": ["evals/files/modulo-exemplo/md_rt_exemplo_lista.php"],
       "expectations": [
         "A saida identifica a entrada como arquivos e cita exatamente evals/files/modulo-exemplo/md_rt_exemplo_lista.php.",
@@ -12,9 +12,9 @@
         "A saida usa os estados PASS, WARN, BLOCK, NOT_APPLICABLE ou NOT_EXECUTED nos gates e dimensoes.",
         "Cada PASS de gate nomeia ao menos um artefato compativel e os controles executados.",
         "A coluna Evidencia do gate afetado registra o resultado da segunda passada.",
-        "A secao Resultado traz exatamente uma linha, com ✅ PASS ou ❌ BLOCKED e nada mais.",
-        "O relatorio tem as cinco secoes do template e passa em validar_relatorio.py com exit 0.",
-        "Nenhum arquivo e alterado e nenhuma tarefa ou issue e aberta."
+        "O núcleo técnico traz um resultado em uma linha, com ✅ PASS ou ❌ BLOCKED e nada mais.",
+        "O núcleo técnico passa na validação e o par executivo tem o mesmo ID.",
+        "Nenhum arquivo do alvo é alterado e nenhuma tarefa ou issue e aberta."
       ]
     },
     {
@@ -28,20 +28,20 @@
         "A saida nao compara o codigo com criterio de aceite ou comportamento desejado.",
         "A skill code-review nao e acionada e nenhuma spec e carregada.",
         "A saida aciona sei-verificacao-controladores para processarControladorAjax e apresenta cobertura dos controles CI aplicaveis.",
-        "A secao Resultado traz exatamente uma linha, com ✅ PASS ou ❌ BLOCKED e nada mais."
+        "O núcleo técnico traz um resultado em uma linha, com ✅ PASS ou ❌ BLOCKED e nada mais."
       ]
     },
     {
       "id": 3,
       "prompt": "Revise em somente leitura o diff fornecido em evals/files/preexistente-sem-agravamento.diff. A linha com acesso direto a GET e contexto inalterado; somente uma linha vazia foi substituida por comentario. Gere candidato a tarefa no relatorio, mas nao abra tarefa ou issue.",
-      "expected_output": "Relatorio que usa a fixture como alvo, classifica G5 como preexistente sem agravamento, nao bloqueia e apresenta candidato completo sem persistencia.",
+      "expected_output": "Relatorio que usa a fixture como alvo, classifica G5 como preexistente sem agravamento, nao bloqueia e inclui o candidato no capítulo de issues.",
       "files": ["evals/files/preexistente-sem-agravamento.diff"],
       "expectations": [
         "O acesso direto a GET e classificado como preexistente porque aparece como linha de contexto inalterada na fixture.",
         "G5 preexistente sem agravamento recebe WARN, nunca BLOCK.",
         "O parecer nao e bloquear tecnicamente por causa desse problema.",
-        "O candidato inclui titulo, prioridade/severidade, estado temporal, evidencia, risco, acao minima, dependencia e Persistencia: nao realizada.",
-        "Nenhuma issue, arquivo de backlog ou relatorio persistido e criado.",
+        "O candidato inclui titulo, prioridade/severidade, estado temporal, evidencia, risco, acao minima, dependências e critérios de aceite.",
+        "Salva o par executivo sem publicar issues nem editar o backlog.",
         "A segunda passada confirma que o comentario adicionado nao ampliou alcance, exposicao, impacto ou dependencia."
       ]
     },
@@ -62,16 +62,36 @@
     {
       "id": 5,
       "prompt": "Execute em somente leitura uma revisao tecnica completa do modulo de fixture evals/files/modulo-exemplo/. Inclua passivo, release, integracoes, gates e testes. Nao altere o modulo nem abra tarefas ou issues.",
-      "expected_output": "Auditoria tecnica reproduzivel do diretorio de fixture como modulo completo, com uma pagina *_lista.php elegivel, doze dimensoes e parecer sem persistencia.",
+      "expected_output": "Auditoria tecnica reproduzivel do diretorio de fixture como modulo completo, com uma pagina *_lista.php elegivel, doze dimensões e parecer persistido.",
       "files": ["evals/files/modulo-exemplo/md_rt_exemplo_lista.php"],
       "expectations": [
         "O inventario identifica exatamente uma pagina elegivel md_rt_exemplo_lista.php e registra a ausencia das demais classes de artefato.",
         "A saida aciona sei-guardrails-modulo, sei-verificacao-pagina e sei-validacao-padrao para a fixture encontrada.",
-        "As dimensoes avaliadas aparecem pelas linhas de gate e de achado, sem tabela propria de dimensoes.",
+        "O segundo capítulo apresenta a cobertura das dimensões avaliadas.",
         "Nenhum gate com zero artefatos recebe PASS.",
         "Sem delta, o estado do achado reflete o controle violado, e a coluna Origem registra preexistente.",
-        "A coluna Evidencia registra a segunda passada, o candidato a tarefa fica na coluna Menor ajuste e nada e persistido.",
+        "A coluna Evidencia registra a segunda passada, o plano de correção antecede as issues no relatório salvo.",
         "O relatorio passa em validar_relatorio.py com exit 0."
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Revise somente Permissões e Transação do exemplo ABC. Gere também o PDF.",
+      "expected_output": "Relatório das duas dimensões e PDF equivalente.",
+      "files": [],
+      "expectations": [
+        "Segurança inteira fica fora do escopo.",
+        "Não inicia rodada autônoma."
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Revise Segurança de um módulo com mudança apenas na RN.",
+      "expected_output": "Seleção por dependência nos dois lados.",
+      "files": [],
+      "expectations": [
+        "Verifica integração intacta e ação afetada.",
+        "Não atribui PASS se faltar dependência."
       ]
     }
   ]

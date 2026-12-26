@@ -28,10 +28,10 @@ Em script de instalação/atualização é importante conhecer cada função dis
   - `md_ri_tipo_controle_de_demanda` -> `md_ri_tp_ctrl_demanda`
 
 - Para tabelas que implementam relacionamentos (n x n) utilizar o prefixo `MD_<instituição/módulo>`_rel seguido dos nomes das tabelas envolvidas (sem o prefixo `MD_<instituição/módulo>`) e separados por sublinhado:
-
   - `md_abc_rel_pedido_item`
-- Se o relacionamento expressar um **conceito forte do sistema**, então o nome desse conceito pode ser utilizado:
-  - `md_abc_administrador_sistema` (e não `md_abc_rel_usuario_sistema`)
+  - Se o relacionamento expressar um **conceito forte do sistema**, então o nome desse conceito pode ser utilizado:
+    - `md_abc_administrador_sistema` (e não `md_abc_rel_usuario_sistema`)
+
 - Tabelas que representam **conjuntos de valores relacionados** a uma determinada entidade, devem conter um prefixo **indicativo do tipo do conjunto** seguido do nome da entidade:
   - `md_abc_tipo_pedido`
 

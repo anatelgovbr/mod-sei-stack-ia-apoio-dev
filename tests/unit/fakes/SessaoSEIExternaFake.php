@@ -1,0 +1,25 @@
+<?php
+
+/**
+ * Test double da SessaoSEIExterna para testes unitários.
+ *
+ * Não lê a sessão PHP nem valida o login. Os atributos ficam em $_SESSION, como na sessão real, e o BaseTest limpa
+ * $_SESSION depois de cada teste.
+ */
+class SessaoSEIExternaFake extends SessaoSEIExterna
+{
+    /** Não chama o construtor da SessaoSEIExterna, que lê a configuração SessaoSEI, ausente nos testes. */
+    public function __construct()
+    {
+    }
+
+    public function getStrSiglaOrgaoSistema()
+    {
+        return 'ABC';
+    }
+
+    public function getStrSiglaSistema()
+    {
+        return 'SEI';
+    }
+}

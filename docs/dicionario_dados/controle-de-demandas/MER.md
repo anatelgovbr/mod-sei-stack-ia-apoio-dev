@@ -1,52 +1,19 @@
 # Modelo de Dados do Controle de Demandas
 
-Este documento mostra como o módulo Controle de Demandas do SEI guarda as informações no banco de dados: quais tabelas existem, quais dados cada uma guarda e como elas se ligam. O retrato é da versão 3.0.0 do módulo, em 4 de novembro de 2026.
+Este documento mostra como o módulo Controle de Demandas do SEI guarda as informações no banco de dados: quais tabelas existem, quais dados cada uma guarda e como elas se ligam. O retrato é da versão 3.1.0 do módulo, em 27 de novembro de 2026.
 
-O módulo tem 45 tabelas próprias e usa 10 tabelas do SEI, como processo, documento, unidade e usuário. Ficam fora deste documento 8 tabelas legadas que ainda existem no banco e serão removidas na versão 3.1.0, conforme a seção seguinte.
+O módulo tem 45 tabelas próprias e usa 10 tabelas do SEI, como processo, documento, unidade e usuário.
 
-## Tabelas legadas pendentes de sanitização
-
-Este modelo não mostra as tabelas abaixo. Elas ainda existem no banco, mas pertencem ao modelo anterior à versão 3.0.0: nenhuma tela do módulo grava nelas, e a migração para a versão 3.0.0 transfere o conteúdo delas para o Tipo de Controle de Demandas e para a localização da demanda. A remoção está prevista para a versão 3.1.0.
-
-- `md_ri_crit_cad`
-- `md_ri_rel_cad_cidade`
-- `md_ri_rel_cad_localidade`
-- `md_ri_rel_cad_uf`
-- `md_ri_rel_crit_cad_cont`
-- `md_ri_rel_crit_cad_proc`
-- `md_ri_rel_crit_cad_serie`
-- `md_ri_rel_crit_cad_unid`
-
-### Pendências na camada de dados do módulo
-
-Os DTOs abaixo ainda mapeiam as tabelas legadas e continuam no módulo, cada um com as classes de regra de negócio (RN) e de acesso ao banco (BD) correspondentes. Eles precisam sair junto com as tabelas:
-
-- `MdRiCriterioCadastroDTO`: `md_ri_crit_cad`
-- `MdRiRelCadastroCidadeDTO`: `md_ri_rel_cad_cidade`
-- `MdRiRelCadastroLocalidadeDTO`: `md_ri_rel_cad_localidade`
-- `MdRiRelCadastroUfDTO`: `md_ri_rel_cad_uf`
-- `MdRiRelCriterioCadastroTipoContatoDTO`: `md_ri_rel_crit_cad_cont`
-- `MdRiRelCriterioCadastroTipoProcessoDTO`: `md_ri_rel_crit_cad_proc`
-- `MdRiRelCriterioCadastroSerieDTO`: `md_ri_rel_crit_cad_serie`
-- `MdRiRelCriterioCadastroUnidadeDTO`: `md_ri_rel_crit_cad_unid`
-
-Até a remoção, o módulo ainda lê parte dessas tabelas. A sanitização precisa retirar essas leituras junto com as tabelas e os DTOs:
-
-- `md_ri_rel_crit_cad_cont` ainda é lida na seleção de contatos sem Grupo de Parametrização e na montagem da lista de tipos de contato.
-- `md_ri_rel_crit_cad_unid` ainda é lida na seleção e no autocompletar de unidades e impede desativar ou excluir uma unidade vinculada a critério.
-- `md_ri_crit_cad`, `md_ri_rel_crit_cad_proc` e `md_ri_rel_crit_cad_serie` só aparecem na gravação de critérios, que nenhuma tela aciona desde a versão 3.0.0.
-- `md_ri_rel_cad_uf`, `md_ri_rel_cad_cidade` e `md_ri_rel_cad_localidade` só são lidas para apagar os vínculos antigos quando uma demanda é excluída.
-
-Há ainda o DTO `MdRiRelTipoControleDemandaGrupoParamRegraDTO`, que aponta para a tabela `md_ri_rel_tp_ctrl_dmd_gp_param_regra`. Nenhum script de instalação cria essa tabela, e nenhuma classe usa esse DTO. Ele não corresponde a uma tabela do banco e também deve ser removido na versão 3.1.0.
+Quatro dessas tabelas guardam as Solicitações registradas até a versão 3.0.0: `md_ri_tipo_reiteracao`, `md_ri_rel_reit_doc`, `md_ri_rel_reit_unid` e `md_ri_resposta_reiteracao`. Na versão 3.1.0, elas ficam no banco sem tela e aparecem só no diagrama completo e no glossário. `md_ri_tipo_reiteracao` fica sem chave estrangeira. As outras três mantêm as chaves estrangeiras, e o módulo só apaga as linhas delas na exclusão de Demanda e de Controle sobre a Demanda (ADR-RI-005). TODO: as quatro tabelas serão removidas na versão 3.2.0.
 
 ## As quatro áreas do modelo
 
 | Área | O que guarda | Tabela principal |
 |---|---|---|
-| Configuração | Tipo de Controle de Demandas e os cadastros de apoio: tipos de demanda, de resposta, de solicitação e de referência, temas, subtemas, serviços e situações. | Tipo de Controle de Demandas |
+| Configuração | Tipo de Controle de Demandas e os cadastros de apoio: tipos de demanda, de resposta e de referência, temas, subtemas, serviços e situações. | Tipo de Controle de Demandas |
 | Parametrização | Grupos que definem, para cada Tipo de Controle de Demandas, quais campos aparecem no cadastro, quais são obrigatórios e quais campos adicionais o formulário tem. | Grupo de Parametrização |
 | Cadastro | A demanda registrada no processo e o que se informa nela: documentos, unidades responsáveis, contatos, temas, serviços, localidades, referências e informações adicionais. | Cadastro da Demanda |
-| Acompanhamento | Controles sobre a demanda, respostas, solicitações ou reiterações e respostas a essas solicitações. | Controle da Demanda |
+| Acompanhamento | Controles sobre a demanda e respostas. | Controle da Demanda |
 
 ## Como ler os diagramas
 
@@ -96,6 +63,8 @@ erDiagram
     datetime dth_criacao
     datetime dth_atualizacao
     char(1) sin_exibir_pendencia
+    char(1) sin_ocultar_referencias
+    char(1) sin_parcial_mesmo_doc
   }
   md_ri_rel_tp_ctrl_dmd_gestor["Gestor do Tipo de Controle (md_ri_rel_tp_ctrl_dmd_gestor)"] {
     int id_md_ri_tp_ctrl_demanda PK, FK
@@ -124,6 +93,7 @@ erDiagram
     varchar(2000) descricao "opcional"
     int ordem
     char(1) sin_conclui_fluxo
+    char(1) sin_resposta_automatica
     char(1) sin_ativo
   }
   md_ri_tipo_demanda["Tipo de Demanda (md_ri_tipo_demanda)"] {
@@ -143,12 +113,6 @@ erDiagram
     varchar(255) tipo_resposta
     char(1) sin_ativo
     char(1) sin_merito
-    int id_md_ri_tp_ctrl_demanda FK "opcional"
-  }
-  md_ri_tipo_reiteracao["Tipo de Solicitação ou Reiteração (md_ri_tipo_reiteracao)"] {
-    int id_md_ri_tipo_reiteracao PK
-    varchar(255) tipo_reiteracao
-    char(1) sin_ativo
     int id_md_ri_tp_ctrl_demanda FK "opcional"
   }
   md_ri_classificacao_tema["Tema (md_ri_classificacao_tema)"] {
@@ -363,6 +327,12 @@ erDiagram
     datetime dta_insercao
     int id_md_ri_ctrl_demanda FK "opcional"
   }
+  md_ri_tipo_reiteracao["Tipo de Solicitação ou Reiteração (md_ri_tipo_reiteracao)"] {
+    int id_md_ri_tipo_reiteracao PK
+    varchar(255) tipo_reiteracao
+    char(1) sin_ativo
+    int id_md_ri_tp_ctrl_demanda "opcional"
+  }
   md_ri_rel_reit_doc["Solicitação ou Reiteração (md_ri_rel_reit_doc)"] {
     int id_md_ri_rel_reit_doc PK
     int id_md_ri_tipo_reiteracao FK
@@ -436,10 +406,6 @@ erDiagram
   md_ri_gp_param_regra ||--o{ md_ri_rel_gp_regra_tp_cont : ""
   md_ri_gp_param_regra ||--o{ md_ri_rel_gp_regra_tp_proc : ""
   md_ri_tipo_processo ||--o{ md_ri_rel_gp_regra_tp_proc : ""
-  md_ri_cadastro ||--o{ md_ri_rel_reit_doc : ""
-  md_ri_tipo_reiteracao ||--o{ md_ri_rel_reit_doc : ""
-  md_ri_ctrl_demanda o|--o{ md_ri_rel_reit_doc : ""
-  md_ri_rel_reit_doc ||--o{ md_ri_rel_reit_unid : ""
   md_ri_tp_ctrl_demanda ||--o{ md_ri_rel_tp_ctrl_dmd_cont : ""
   md_ri_tp_ctrl_demanda ||--o{ md_ri_rel_tp_ctrl_dmd_gestor : ""
   md_ri_tp_ctrl_demanda ||--o{ md_ri_rel_tp_ctrl_dmd_proc : ""
@@ -448,22 +414,25 @@ erDiagram
   md_ri_cadastro ||--o{ md_ri_resposta : ""
   md_ri_tipo_resposta ||--o{ md_ri_resposta : ""
   md_ri_ctrl_demanda o|--o{ md_ri_resposta : ""
-  md_ri_ctrl_demanda o|--o{ md_ri_resposta_reiteracao : ""
-  md_ri_cadastro ||--o{ md_ri_resposta_reiteracao : ""
-  md_ri_tipo_resposta ||--o{ md_ri_resposta_reiteracao : ""
-  md_ri_rel_reit_doc ||--o{ md_ri_resposta_reiteracao : ""
   md_ri_tp_ctrl_demanda o|--o{ md_ri_subtema : ""
   md_ri_tp_ctrl_demanda o|--o{ md_ri_tipo_controle : ""
   md_ri_tp_ctrl_demanda ||--o{ md_ri_tipo_demanda : ""
-  md_ri_tp_ctrl_demanda o|--o{ md_ri_tipo_reiteracao : ""
   md_ri_tp_ctrl_demanda o|--o{ md_ri_tipo_resposta : ""
   md_ri_classificacao_tema ||..o{ md_ri_rel_cad_classif : ""
   md_ri_subtema o|..o{ md_ri_rel_cad_classif : ""
+  md_ri_tipo_reiteracao ||--o{ md_ri_rel_reit_doc : ""
+  md_ri_cadastro ||--o{ md_ri_rel_reit_doc : ""
+  md_ri_ctrl_demanda o|--o{ md_ri_rel_reit_doc : ""
+  md_ri_rel_reit_doc ||--o{ md_ri_rel_reit_unid : ""
+  md_ri_rel_reit_doc ||--o{ md_ri_resposta_reiteracao : ""
+  md_ri_cadastro ||--o{ md_ri_resposta_reiteracao : ""
+  md_ri_tipo_resposta ||--o{ md_ri_resposta_reiteracao : ""
+  md_ri_ctrl_demanda o|--o{ md_ri_resposta_reiteracao : ""
 ```
 
 ## Diagrama da área Configuração
 
-O Tipo de Controle de Demandas é o ponto de partida. Ele define as unidades, os gestores, os tipos de processo, os tipos de documento e os tipos de contato aos quais se aplica, e reúne os próprios tipos de demanda, de resposta, de solicitação e de referência, os temas, os subtemas e as situações do controle. Tipo de Processo Demandante e Serviço são listas comuns a todos os Tipos de Controle de Demandas.
+O Tipo de Controle de Demandas é o ponto de partida. Ele define as unidades, os gestores, os tipos de processo, os tipos de documento e os tipos de contato aos quais se aplica, e reúne os próprios tipos de demanda, de resposta e de referência, os temas, os subtemas e as situações do controle. Tipo de Processo Demandante e Serviço são listas comuns a todos os Tipos de Controle de Demandas.
 
 ```mermaid
 erDiagram
@@ -477,6 +446,8 @@ erDiagram
     datetime dth_criacao
     datetime dth_atualizacao
     char(1) sin_exibir_pendencia
+    char(1) sin_ocultar_referencias
+    char(1) sin_parcial_mesmo_doc
   }
   md_ri_rel_tp_ctrl_dmd_gestor["Gestor do Tipo de Controle (md_ri_rel_tp_ctrl_dmd_gestor)"] {
     int id_md_ri_tp_ctrl_demanda PK, FK
@@ -505,6 +476,7 @@ erDiagram
     varchar(2000) descricao "opcional"
     int ordem
     char(1) sin_conclui_fluxo
+    char(1) sin_resposta_automatica
     char(1) sin_ativo
   }
   md_ri_tipo_demanda["Tipo de Demanda (md_ri_tipo_demanda)"] {
@@ -524,12 +496,6 @@ erDiagram
     varchar(255) tipo_resposta
     char(1) sin_ativo
     char(1) sin_merito
-    int id_md_ri_tp_ctrl_demanda FK "opcional"
-  }
-  md_ri_tipo_reiteracao["Tipo de Solicitação ou Reiteração (md_ri_tipo_reiteracao)"] {
-    int id_md_ri_tipo_reiteracao PK
-    varchar(255) tipo_reiteracao
-    char(1) sin_ativo
     int id_md_ri_tp_ctrl_demanda FK "opcional"
   }
   md_ri_classificacao_tema["Tema (md_ri_classificacao_tema)"] {
@@ -590,7 +556,6 @@ erDiagram
   md_ri_tp_ctrl_demanda o|--o{ md_ri_subtema : ""
   md_ri_tp_ctrl_demanda o|--o{ md_ri_tipo_controle : ""
   md_ri_tp_ctrl_demanda ||--o{ md_ri_tipo_demanda : ""
-  md_ri_tp_ctrl_demanda o|--o{ md_ri_tipo_reiteracao : ""
   md_ri_tp_ctrl_demanda o|--o{ md_ri_tipo_resposta : ""
 ```
 
@@ -890,7 +855,7 @@ erDiagram
 
 ## Diagrama da área Acompanhamento
 
-Cada Cadastro da Demanda pode ter vários Controles da Demanda, cada um com prazo, situação e unidade coordenadora da resposta. Respostas e solicitações ficam sempre ligadas ao Cadastro da Demanda e, quando se referem a um controle específico, também ao Controle da Demanda.
+Cada Cadastro da Demanda pode ter vários Controles da Demanda, cada um com prazo, situação e unidade coordenadora da resposta. Respostas ficam sempre ligadas ao Cadastro da Demanda e, quando se referem a um controle específico, também ao Controle da Demanda.
 
 ```mermaid
 erDiagram
@@ -928,35 +893,6 @@ erDiagram
     datetime dta_insercao
     int id_md_ri_ctrl_demanda FK "opcional"
   }
-  md_ri_rel_reit_doc["Solicitação ou Reiteração (md_ri_rel_reit_doc)"] {
-    int id_md_ri_rel_reit_doc PK
-    int id_md_ri_tipo_reiteracao FK
-    bigint id_documento FK
-    varchar(1) sin_respondida
-    datetime dta_operacao
-    int id_usuario FK
-    int id_unidade FK
-    datetime dta_certa "opcional"
-    int id_md_ri_cadastro FK
-    int id_md_ri_ctrl_demanda FK "opcional"
-    char(1) sin_prazo_resposta
-  }
-  md_ri_rel_reit_unid["Unidade da Solicitação ou Reiteração (md_ri_rel_reit_unid)"] {
-    int id_md_ri_rel_reit_unid PK
-    int id_unidade FK
-    int id_md_ri_rel_reit_doc FK
-  }
-  md_ri_resposta_reiteracao["Resposta à Solicitação ou Reiteração (md_ri_resposta_reiteracao)"] {
-    int id_md_ri_resposta_reiteracao PK
-    int id_md_ri_cadastro FK
-    bigint id_documento FK
-    int id_unidade FK
-    int id_md_ri_tipo_resposta FK
-    int id_usuario FK
-    int id_md_ri_rel_reit_doc FK
-    datetime dta_insercao
-    int id_md_ri_ctrl_demanda FK "opcional"
-  }
   documento["Documento do SEI (documento)"] {
     bigint id_documento PK
   }
@@ -968,9 +904,6 @@ erDiagram
   }
   md_ri_tipo_demanda["Tipo de Demanda (md_ri_tipo_demanda)"] {
     int id_md_ri_tipo_demanda PK
-  }
-  md_ri_tipo_reiteracao["Tipo de Solicitação ou Reiteração (md_ri_tipo_reiteracao)"] {
-    int id_md_ri_tipo_reiteracao PK
   }
   md_ri_tipo_resposta["Tipo de Resposta (md_ri_tipo_resposta)"] {
     int id_md_ri_tipo_resposta PK
@@ -989,27 +922,12 @@ erDiagram
   usuario o|--o{ md_ri_ctrl_demanda : ""
   md_ri_ctrl_demanda ||--o{ md_ri_rel_ctrl_dem_unid : ""
   unidade ||--o{ md_ri_rel_ctrl_dem_unid : ""
-  documento ||--o{ md_ri_rel_reit_doc : ""
-  md_ri_cadastro ||--o{ md_ri_rel_reit_doc : ""
-  md_ri_tipo_reiteracao ||--o{ md_ri_rel_reit_doc : ""
-  md_ri_ctrl_demanda o|--o{ md_ri_rel_reit_doc : ""
-  unidade ||--o{ md_ri_rel_reit_doc : ""
-  usuario ||--o{ md_ri_rel_reit_doc : ""
-  unidade ||--o{ md_ri_rel_reit_unid : ""
-  md_ri_rel_reit_doc ||--o{ md_ri_rel_reit_unid : ""
   md_ri_cadastro ||--o{ md_ri_resposta : ""
   unidade ||--o{ md_ri_resposta : ""
   usuario ||--o{ md_ri_resposta : ""
   documento ||--o{ md_ri_resposta : ""
   md_ri_tipo_resposta ||--o{ md_ri_resposta : ""
   md_ri_ctrl_demanda o|--o{ md_ri_resposta : ""
-  md_ri_ctrl_demanda o|--o{ md_ri_resposta_reiteracao : ""
-  md_ri_cadastro ||--o{ md_ri_resposta_reiteracao : ""
-  unidade ||--o{ md_ri_resposta_reiteracao : ""
-  usuario ||--o{ md_ri_resposta_reiteracao : ""
-  documento ||--o{ md_ri_resposta_reiteracao : ""
-  md_ri_tipo_resposta ||--o{ md_ri_resposta_reiteracao : ""
-  md_ri_rel_reit_doc ||--o{ md_ri_resposta_reiteracao : ""
 ```
 
 ## Glossário das tabelas
@@ -1027,8 +945,8 @@ A descrição de cada tabela vem do dicionário de dados do módulo.
 | Situação do Controle | Configuração | `md_ri_ctrl_dem_situacao` | Representa situação configurável de um controle sobre a demanda, com uma linha para cada situação pertencente a um Tipo de Controle de Demandas. |
 | Tipo de Demanda | Configuração | `md_ri_tipo_demanda` | Representa tipo de demanda disponível para controles, com uma linha para cada classificação de demanda pertencente a um Tipo de Controle de Demandas. |
 | Tipo de Referência | Configuração | `md_ri_tipo_controle` | Representa tipo de referência disponível para demandas, com uma linha para cada tipo de referência cadastrado no contexto de um Tipo de Controle de Demandas. |
-| Tipo de Resposta | Configuração | `md_ri_tipo_resposta` | Representa tipo de resposta disponível para demandas e solicitações, com uma linha para cada classificação de resposta cadastrada no contexto de um Tipo de Controle de Demandas. |
-| Tipo de Solicitação ou Reiteração | Configuração | `md_ri_tipo_reiteracao` | Representa tipo de solicitação ou reiteração disponível para demandas, com uma linha para cada tipo cadastrado no contexto de um Tipo de Controle de Demandas. |
+| Tipo de Resposta | Configuração | `md_ri_tipo_resposta` | Representa tipo de resposta disponível para demandas, com uma linha para cada classificação de resposta cadastrada no contexto de um Tipo de Controle de Demandas. |
+| Tipo de Solicitação ou Reiteração | Configuração | `md_ri_tipo_reiteracao` | Representa tipo de solicitação ou reiteração disponível para demandas, com uma linha para cada tipo cadastrado no contexto de um Tipo de Controle de Demandas. TODO: tabela sem uso pelo módulo desde a versão 3.1.0, será removida na versão 3.2.0. |
 | Tema | Configuração | `md_ri_classificacao_tema` | Representa classificação temática disponível para demandas, com uma linha para cada tema cadastrado. |
 | Subtema | Configuração | `md_ri_subtema` | Representa subtema disponível no catálogo de classificações, com uma linha para cada subtema cadastrado. |
 | Subtema do Tema | Configuração | `md_ri_rel_class_tema_subtema` | Associa classificação temática a subtema, com uma linha para cada combinação de tema e subtema disponibilizada no catálogo. |
@@ -1060,6 +978,6 @@ A descrição de cada tabela vem do dicionário de dados do módulo.
 | Controle da Demanda | Acompanhamento | `md_ri_ctrl_demanda` | Representa controle individual sobre uma demanda cadastrada, com uma linha para cada controle associado a um cadastro de demanda. |
 | Unidade do Controle | Acompanhamento | `md_ri_rel_ctrl_dem_unid` | Associa controle sobre a demanda a unidade responsável, com uma linha para cada combinação de controle e unidade. |
 | Resposta | Acompanhamento | `md_ri_resposta` | Representa resposta a uma demanda, com uma linha para cada documento de resposta registrado. |
-| Solicitação ou Reiteração | Acompanhamento | `md_ri_rel_reit_doc` | Representa solicitação ou reiteração vinculada a uma demanda, com uma linha para cada documento de solicitação registrado. |
-| Unidade da Solicitação ou Reiteração | Acompanhamento | `md_ri_rel_reit_unid` | Associa solicitação ou reiteração a unidade destinatária, com uma linha para cada combinação de solicitação e unidade. |
-| Resposta à Solicitação ou Reiteração | Acompanhamento | `md_ri_resposta_reiteracao` | Representa resposta a uma solicitação ou reiteração, com uma linha para cada documento de resposta registrado para uma solicitação. |
+| Solicitação ou Reiteração | Acompanhamento | `md_ri_rel_reit_doc` | Representa solicitação ou reiteração vinculada a uma demanda, com uma linha para cada documento de solicitação registrado. TODO: desde a versão 3.1.0, o módulo só apaga as linhas desta tabela na exclusão de Demanda e de Controle sobre a Demanda; será removida na versão 3.2.0. |
+| Unidade da Solicitação ou Reiteração | Acompanhamento | `md_ri_rel_reit_unid` | Associa solicitação ou reiteração a unidade destinatária, com uma linha para cada combinação de solicitação e unidade. TODO: desde a versão 3.1.0, o módulo só apaga as linhas desta tabela na exclusão de Demanda e de Controle sobre a Demanda; será removida na versão 3.2.0. |
+| Resposta à Solicitação ou Reiteração | Acompanhamento | `md_ri_resposta_reiteracao` | Representa resposta a uma solicitação ou reiteração, com uma linha para cada documento de resposta registrado para uma solicitação. TODO: desde a versão 3.1.0, o módulo só apaga as linhas desta tabela na exclusão de Demanda e de Controle sobre a Demanda; será removida na versão 3.2.0. |

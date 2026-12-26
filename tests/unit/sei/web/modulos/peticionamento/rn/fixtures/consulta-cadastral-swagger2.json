@@ -1,0 +1,84 @@
+{
+  "swagger": "2.0",
+  "info": {"title": "Consulta cadastral sint&eacute;tica", "version": "1.0"},
+  "basePath": "/Consulta_API/rest/consulta",
+  "schemes": ["https"],
+  "paths": {
+    "/obterPessoaJuridica": {
+      "get": {
+        "produces": ["application/json"],
+        "parameters": [
+          {"name": "cnpj", "in": "query", "type": "string"},
+          {"name": "cpfUsuario", "in": "query", "type": "string"},
+          {"name": "origem", "in": "query", "type": "string"},
+          {"name": "mesesExpiraCache", "in": "query", "type": "integer"}
+        ],
+        "responses": {"200": {"description": "ok", "schema": {"$ref": "#/definitions/PessoaJuridica"}}}
+      }
+    },
+    "/obterPessoaFisica": {
+      "get": {
+        "produces": ["application/json"],
+        "parameters": [
+          {"name": "cpf", "in": "query", "type": "string"},
+          {"name": "cpfUsuario", "in": "query", "type": "string"},
+          {"name": "origem", "in": "query", "type": "string"},
+          {"name": "mesesExpiraCache", "in": "query", "type": "integer"}
+        ],
+        "responses": {"200": {"description": "ok", "schema": {"$ref": "#/definitions/PessoaFisica"}}}
+      }
+    }
+  },
+  "definitions": {
+    "PessoaJuridica": {
+      "type": "object",
+      "properties": {
+        "cnpj": {"type": "string"},
+        "nomeEmpresarial": {"type": "string"},
+        "situacaoCadastral": {"$ref": "#/definitions/SituacaoCadastral"},
+        "cnaeSecundario": {"type": "array", "items": {"type": "string"}},
+        "endereco": {"$ref": "#/definitions/Endereco"},
+        "responsavel": {"$ref": "#/definitions/Responsavel"},
+        "sociedade": {"type": "array", "items": {"$ref": "#/definitions/Socio"}},
+        "resultado": {"type": "string"},
+        "erro": {"type": "string"}
+      }
+    },
+    "PessoaFisica": {
+      "type": "object",
+      "properties": {
+        "cpf": {"type": "string"},
+        "nome": {"type": "string"},
+        "situacaoCadastral": {"$ref": "#/definitions/SituacaoCadastral"},
+        "resultado": {"type": "string"},
+        "erro": {"type": "string"}
+      }
+    },
+    "SituacaoCadastral": {
+      "type": "object",
+      "properties": {
+        "codigo": {"type": "string"},
+        "valor": {"type": "string"},
+        "dataAlteracao": {"type": "string", "format": "date-time"}
+      }
+    },
+    "Endereco": {
+      "type": "object",
+      "properties": {
+        "logradouro": {"type": "string"},
+        "numero": {"type": "string"},
+        "cep": {"type": "string"},
+        "codigoMunicipio": {"type": "integer"},
+        "uf": {"type": "string"}
+      }
+    },
+    "Responsavel": {
+      "type": "object",
+      "properties": {"cpf": {"type": "string"}, "nome": {"type": "string"}}
+    },
+    "Socio": {
+      "type": "object",
+      "properties": {"nome": {"type": "string"}, "numero": {"type": "string"}}
+    }
+  }
+}

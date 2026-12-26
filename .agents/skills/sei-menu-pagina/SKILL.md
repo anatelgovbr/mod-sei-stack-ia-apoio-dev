@@ -23,6 +23,7 @@ description: Cria ou ajusta paginas e acoes de modulo e menus internos via SIP, 
 3) **Página/Ação**
 - Entrar sempre por `controlador.php?acao=...` (ou padrão equivalente do módulo).
 - No início: `validarLink()` e `validarPermissao()`.
+- Submeta todo `<form>` para a própria página ou para `controlador.php?acao=...` com a URL assinada via `assinarLink()`, evitando rejeição ou contorno de `validarLink()` (detalhes em `sei-verificacao-pagina`).
 - Parâmetros: normalizar tipos e aplicar whitelist/regex (negar por padrão).
 - Se a apresentação visual for criada ou alterada, aplicar `.agents/references/padrao-acessibilidade-cores-sei.md` e validar os esquemas afetados.
 - Em tela com filtro, formulário, barra de comandos ou grid, aplicar `.agents/references/padrao-interacao-telas-sei.md`: foco inicial, botão padrão do Enter, barra inferior, teclas de atalho e ordenação padrão do grid.

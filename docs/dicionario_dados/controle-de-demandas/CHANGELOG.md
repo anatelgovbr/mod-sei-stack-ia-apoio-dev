@@ -1,5 +1,35 @@
 # Changelog do Módulo SEI Controle de Demandas
 
+## [3.1.0]
+
+### Observações
+
+As tabelas `md_ri_rel_reit_doc`, `md_ri_rel_reit_unid` e `md_ri_resposta_reiteracao` ficam até a versão 3.2.0 com os dados e as chaves estrangeiras, porque excluir essas chaves trava `documento`, `unidade` e `usuario` (ADR-RI-005). Sem tela, o módulo só apaga as linhas delas na exclusão de Demanda e de Controle sobre a Demanda.
+
+### Alterado
+
+- **Tabela `md_ri_ctrl_dem_situacao`**
+  - **Colunas**
+    - **Nova `sin_resposta_automatica`**: adicionada como `tipoTextoFixo(1) DEFAULT 'N' NOT NULL`.
+- **Tabela `md_ri_tp_ctrl_demanda`**
+  - **Colunas**
+    - **Nova `sin_ocultar_referencias`**: adicionada como `tipoTextoFixo(1) DEFAULT 'N' NOT NULL`.
+    - **Nova `sin_parcial_mesmo_doc`**: adicionada como `tipoTextoFixo(1) DEFAULT 'N' NOT NULL`.
+
+### Excluído
+
+- **Tabela `md_ri_crit_cad`**
+- **Tabela `md_ri_rel_cad_cidade`**
+- **Tabela `md_ri_rel_cad_localidade`**
+- **Tabela `md_ri_rel_cad_uf`**
+- **Tabela `md_ri_rel_crit_cad_cont`**
+- **Tabela `md_ri_rel_crit_cad_proc`**
+- **Tabela `md_ri_rel_crit_cad_serie`**
+- **Tabela `md_ri_rel_crit_cad_unid`**
+- **Tabela `md_ri_tipo_reiteracao`**
+  - **Chaves estrangeiras**
+    - **Excluída `fk_ri_reit_ctrl`**: `id_md_ri_tp_ctrl_demanda` para `md_ri_tp_ctrl_demanda`.
+
 ## [3.0.0]
 
 ### Observações

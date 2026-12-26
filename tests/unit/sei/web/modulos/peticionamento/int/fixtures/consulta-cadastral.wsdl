@@ -1,0 +1,140 @@
+<definitions name='ConsultaCadastralService' targetNamespace='http://exemplo.gov.br/consulta/' xmlns='http://schemas.xmlsoap.org/wsdl/' xmlns:soap='http://schemas.xmlsoap.org/wsdl/soap/' xmlns:tns='http://exemplo.gov.br/consulta/' xmlns:xsd='http://www.w3.org/2001/XMLSchema'>
+ <!-- WSDL sintético no formato do serviço interno de consulta à Receita usado pelo Peticionamento, com menos campos e sem endereço interno. -->
+ <types>
+  <xs:schema targetNamespace='http://exemplo.gov.br/consulta/' version='1.0' xmlns:tns='http://exemplo.gov.br/consulta/' xmlns:xs='http://www.w3.org/2001/XMLSchema'>
+   <xs:element name='obterPessoaFisica' type='tns:obterPessoaFisica'/>
+   <xs:element name='obterPessoaFisicaResponse' type='tns:obterPessoaFisicaResponse'/>
+   <xs:element name='obterPessoaJuridica' type='tns:obterPessoaJuridica'/>
+   <xs:element name='obterPessoaJuridicaResponse' type='tns:obterPessoaJuridicaResponse'/>
+   <xs:complexType name='obterPessoaFisica'>
+    <xs:sequence>
+     <xs:element form='qualified' minOccurs='0' name='cpf' type='xs:string'/>
+     <xs:element form='qualified' minOccurs='0' name='cpfUsuario' type='xs:string'/>
+     <xs:element form='qualified' minOccurs='0' name='origem' type='xs:string'/>
+     <xs:element form='qualified' minOccurs='0' name='mesesExpiraCache' type='xs:int'/>
+    </xs:sequence>
+   </xs:complexType>
+   <xs:complexType name='obterPessoaFisicaResponse'>
+    <xs:sequence>
+     <xs:element minOccurs='0' name='PessoaFisica' type='tns:pessoaFisica'/>
+    </xs:sequence>
+   </xs:complexType>
+   <xs:complexType name='pessoaFisica'>
+    <xs:sequence>
+     <xs:element name='cpf' type='xs:string'/>
+     <xs:element name='nome' type='xs:string'/>
+     <xs:element name='situacaoCadastral' type='tns:situacaoCadastralPF'/>
+     <xs:element name='dataNascimento' type='xs:date'/>
+     <xs:element minOccurs='0' name='resultado' type='xs:string'/>
+     <xs:element minOccurs='0' name='erro' type='xs:string'/>
+    </xs:sequence>
+   </xs:complexType>
+   <xs:complexType name='situacaoCadastralPF'>
+    <xs:sequence>
+     <xs:element name='codigo' type='tns:situacaoCadastralPFCodigo'/>
+     <xs:element name='valor' type='xs:string'/>
+    </xs:sequence>
+   </xs:complexType>
+   <xs:complexType name='obterPessoaJuridica'>
+    <xs:sequence>
+     <xs:element form='qualified' minOccurs='0' name='cnpj' type='xs:string'/>
+     <xs:element form='qualified' minOccurs='0' name='cpfUsuario' type='xs:string'/>
+     <xs:element form='qualified' minOccurs='0' name='origem' type='xs:string'/>
+     <xs:element form='qualified' minOccurs='0' name='mesesExpiraCache' type='xs:int'/>
+    </xs:sequence>
+   </xs:complexType>
+   <xs:complexType name='obterPessoaJuridicaResponse'>
+    <xs:sequence>
+     <xs:element minOccurs='0' name='PessoaJuridica' type='tns:pessoaJuridica'/>
+    </xs:sequence>
+   </xs:complexType>
+   <xs:complexType name='pessoaJuridica'>
+    <xs:sequence>
+     <xs:element name='cnpj' type='xs:string'/>
+     <xs:element name='nomeEmpresarial' type='xs:string'/>
+     <xs:element name='situacaoCadastral' type='tns:situacaoCadastralPJ'/>
+     <xs:element name='dataAbertura' type='xs:date'/>
+     <xs:element maxOccurs='unbounded' minOccurs='0' name='cnaeSecundario' nillable='true' type='xs:string'/>
+     <xs:element name='endereco' type='tns:endereco'/>
+     <xs:element name='responsavel' type='tns:responsavelPJ'/>
+     <xs:element minOccurs='0' name='resultado' type='xs:string'/>
+     <xs:element minOccurs='0' name='erro' type='xs:string'/>
+    </xs:sequence>
+   </xs:complexType>
+   <xs:complexType name='situacaoCadastralPJ'>
+    <xs:sequence>
+     <xs:element name='codigo' type='tns:situacaoCadastralPJCodigo'/>
+     <xs:element name='valor' type='xs:string'/>
+     <xs:element minOccurs='0' name='dataAlteracao' type='xs:dateTime'/>
+    </xs:sequence>
+   </xs:complexType>
+   <xs:complexType name='endereco'>
+    <xs:sequence>
+     <xs:element name='logradouro' type='xs:string'/>
+     <xs:element name='numero' type='xs:string'/>
+     <xs:element name='cep' type='xs:string'/>
+     <xs:element name='codigoMunicipio' type='xs:int'/>
+     <xs:element name='uf' type='xs:string'/>
+    </xs:sequence>
+   </xs:complexType>
+   <xs:complexType name='responsavelPJ'>
+    <xs:sequence>
+     <xs:element name='cpf' type='xs:string'/>
+     <xs:element name='nome' type='xs:string'/>
+    </xs:sequence>
+   </xs:complexType>
+   <xs:simpleType name='situacaoCadastralPFCodigo'>
+    <xs:restriction base='xs:int'>
+     <xs:enumeration value='0'/>
+     <xs:enumeration value='3'/>
+    </xs:restriction>
+   </xs:simpleType>
+   <xs:simpleType name='situacaoCadastralPJCodigo'>
+    <xs:restriction base='xs:string'>
+     <xs:enumeration value='02'/>
+     <xs:enumeration value='03'/>
+    </xs:restriction>
+   </xs:simpleType>
+  </xs:schema>
+ </types>
+ <message name='ConsultaCadastralService_obterPessoaJuridica'>
+  <part element='tns:obterPessoaJuridica' name='obterPessoaJuridica'></part>
+ </message>
+ <message name='ConsultaCadastralService_obterPessoaJuridicaResponse'>
+  <part element='tns:obterPessoaJuridicaResponse' name='obterPessoaJuridicaResponse'></part>
+ </message>
+ <message name='ConsultaCadastralService_obterPessoaFisica'>
+  <part element='tns:obterPessoaFisica' name='obterPessoaFisica'></part>
+ </message>
+ <message name='ConsultaCadastralService_obterPessoaFisicaResponse'>
+  <part element='tns:obterPessoaFisicaResponse' name='obterPessoaFisicaResponse'></part>
+ </message>
+ <portType name='ConsultaCadastralService'>
+  <operation name='obterPessoaJuridica' parameterOrder='obterPessoaJuridica'>
+   <input message='tns:ConsultaCadastralService_obterPessoaJuridica'></input>
+   <output message='tns:ConsultaCadastralService_obterPessoaJuridicaResponse'></output>
+  </operation>
+  <operation name='obterPessoaFisica' parameterOrder='obterPessoaFisica'>
+   <input message='tns:ConsultaCadastralService_obterPessoaFisica'></input>
+   <output message='tns:ConsultaCadastralService_obterPessoaFisicaResponse'></output>
+  </operation>
+ </portType>
+ <binding name='ConsultaCadastralServiceBinding' type='tns:ConsultaCadastralService'>
+  <soap:binding style='document' transport='http://schemas.xmlsoap.org/soap/http'/>
+  <operation name='obterPessoaJuridica'>
+   <soap:operation soapAction='http://exemplo.gov.br/consulta/obterPessoaJuridica'/>
+   <input><soap:body use='literal'/></input>
+   <output><soap:body use='literal'/></output>
+  </operation>
+  <operation name='obterPessoaFisica'>
+   <soap:operation soapAction='http://exemplo.gov.br/consulta/obterPessoaFisica'/>
+   <input><soap:body use='literal'/></input>
+   <output><soap:body use='literal'/></output>
+  </operation>
+ </binding>
+ <service name='ConsultaCadastralServiceService'>
+  <port binding='tns:ConsultaCadastralServiceBinding' name='ConsultaCadastralServicePort'>
+   <soap:address location='http://localhost/consulta-cadastral'/>
+  </port>
+ </service>
+</definitions>

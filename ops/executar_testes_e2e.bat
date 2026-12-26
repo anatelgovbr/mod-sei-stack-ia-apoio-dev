@@ -53,9 +53,10 @@ if "%FALHA%"=="0" (
 :: de novo. O /command.sh do httpd aponta o SIP do banco novo para o endereco do e2e.
 echo.
 echo Resetando o banco do e2e para a proxima rodada...
-%DC% rm -s -f -v seed database memcached httpd >nul 2>&1
-%DC% up -d --wait httpd >nul 2>&1
+:: No Podman, o seed compartilha a rede do httpd e precisa sair primeiro.
+%DC% rm -s -f -v seed && %DC% rm -s -f -v httpd && %DC% rm -s -f -v database memcached && %DC% up -d --wait httpd
 if errorlevel 1 (
+  set FALHA=1
   echo Falha no reset do banco do e2e. Rode o parar_ambiente_e2e.bat e o iniciar_ambiente_e2e.bat, em ops\docker-e2e.
   echo Situacao dos conteineres e fim do log do banco e do httpd:
   %DC% ps -a

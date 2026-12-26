@@ -21,7 +21,7 @@ Checklist operacional para revisar `*DTO.php` em modulos SEI/SIP.
 | 1 | `getStrNomeTabela()` reflete o nome real da tabela e respeita naming e tamanho | `DB01`, `DB03`, `DB15` | BLOQUEANTE |
 | 2 | `configurarPK()` usa a PK correta e o tipo coerente com a estrategia de sequence | `DB04`, `DB10` | BLOQUEANTE/AVISO |
 | 3 | Toda relacao local relevante tem `configurarFK()` explicito | `B5` | MEDIA |
-| 4 | `adicionarAtributoTabelaRelacionada(...)` vem acompanhado da FK correspondente quando a relacao depende de join declarado pelo DTO | `B5` | MEDIA |
+| 4 | `adicionarAtributoTabelaRelacionada(...)` vem acompanhado da FK correspondente quando a relacao depende de join declarado pelo DTO, com `strNome` no formato `<campo><tabela relacionada>` (ex.: `NomeSerie`, `SiglaOrgao`) | `B5`, manual cap. 4 | MEDIA |
 | 5 | `InfraDTO::$TIPO_FK_OBRIGATORIA` e `InfraDTO::$TIPO_FK_OPCIONAL` refletem a nulabilidade real | `padrao-modelagem-dados.md` secao `DTO, PK e FK` | MEDIA |
 | 6 | DTO com exclusao logica declara `sin_ativo` de forma coerente | `DB06` | BLOQUEANTE |
 | 7 | Docblock com `@table` e `@column` traz a descricao negocial da tabela e de cada coluna, com as opcoes de cada coluna de status | manual cap. 5 `Regras Gerais`, `DB12` | AVISO |
@@ -38,10 +38,10 @@ Checklist operacional para revisar `*DTO.php` em modulos SEI/SIP.
 ## Contrato do InfraDTO
 
 - [ ] O DTO herda de `InfraDTO`.
-- [ ] `montarDTO()` implementado: metodo abstrato onde os atributos do DTO sao adicionados e configurados.
-- [ ] `getStrNomeTabela()` implementado, refletindo o nome real da tabela.
+- [ ] `montar()` implementado: método abstrato onde os atributos do DTO são adicionados e configurados (divergência consciente: o manual Cap. 4 cita `montarDTO()`, mas o core em `InfraDTO.php` declara `abstract public function montar()`).
+- [ ] `getStrNomeTabela()` implementado, refletindo o nome real da tabela (ou retornando `null` quando o DTO não é persistido em tabela).
 - [ ] Atributo nao persistido adicionado por `adicionarAtributo`, e nao por `adicionarAtributoTabela`.
-- [ ] Constantes de prefixo de tipo usadas em vez de string literal.
+- [ ] Constantes de prefixo de tipo usadas em vez de string literal, respeitando os formatos obrigatórios de `DTA`, `DTH`, `DIN` e `DBL` — ver [padrao-modelagem-dados.md#dto-pk-e-fk](../references/padrao-modelagem-dados.md#dto-pk-e-fk).
 - [ ] Filtro com segundo parametro quando a pesquisa exigir criterio diferente de igualdade.
 
 ### Metodos gerados automaticamente

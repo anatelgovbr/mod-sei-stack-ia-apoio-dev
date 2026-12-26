@@ -1,0 +1,1 @@
+upstream/** -text -working-tree-encoding -filter -ident

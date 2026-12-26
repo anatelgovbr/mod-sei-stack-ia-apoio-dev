@@ -10,7 +10,7 @@ Repositório de customizações e módulos do SEI com release versionada e padr�
 ## Dependências Técnicas do Projeto
 
 - **Servidor**: Linux
-- **PHP 8.2**: encoding ISO-8859-1 (Latin-1)
+- **PHP 8.2**: encoding ISO-8859-1 (Latin-1), aplicado também a arquivos `.js` e `.css` próprios de módulos sob `modulos/**`
 - Módulos SEI / SIP
 - InfraPHP (DTO, RN, BD, páginas)
 - Bootstrap 5.3.1
@@ -183,7 +183,7 @@ Os padrões abaixo são obrigatórios no SEI/InfraPHP. Não substituir por equiv
 
 - **Ler antes de editar**: sempre ler o arquivo completo antes de qualquer edição. Nunca editar com base em suposição sobre o conteúdo atual.
 - **Gate obrigatório**: `php -l <arquivo>` antes de qualquer resposta com PHP alterado. Todo PHP novo ou alterado abre com `<?php`; arquivo legado que abre com `<?` recebe a troca da abertura antes do lint, porque com `short_open_tag=Off` o `php -l` passa sem analisar. Lint com falha: corrigir antes de prosseguir.
-- **Encoding**: PHP em ISO-8859-1 (Latin-1); qualquer `.md` do repositório é UTF-8. `Edit` e `Write` corrompem acentos em ISO-8859-1 (U+FFFD): nunca usar em PHP com caractere fora de ASCII; em `.md` podem ser usados. Antes de editar PHP, conferir o encoding real com `file <arquivo>`, porque há `.php` isentos do filtro do Git tanto em Latin-1 quanto em UTF-8; editar com `python3` no encoding que o arquivo tem (`latin-1` ou `utf-8`) ou com `sed`. Validar Latin-1 sem BOM e sem caractere fora de Latin-1; nunca salvar o blob manualmente em ISO-8859-1 quando a worktree estiver em UTF-8 sob o Git.
+- **Encoding**: PHP e arquivos textuais próprios de módulo (`.js` e `.css` sob `modulos/**`) em ISO-8859-1 (Latin-1); bibliotecas de terceiros já versionadas em UTF-8 (ex.: `*/ws/swagger-ui/*`) permanecem em UTF-8; qualquer `.md` do repositório é UTF-8. `Edit` e `Write` corrompem acentos em ISO-8859-1 (U+FFFD): nunca usar em `.php`, `.js` ou `.css` próprios com caractere fora de ASCII; em `.md` podem ser usados. Antes de editar, conferir o encoding real com `file <arquivo>`, porque há `.php` isentos do filtro do Git tanto em Latin-1 quanto em UTF-8; editar com `python3` no encoding que o arquivo tem (`latin-1` ou `utf-8`) ou com `sed`. Validar Latin-1 sem BOM e sem caractere fora de Latin-1; nunca salvar o blob manualmente em ISO-8859-1 quando a worktree estiver em UTF-8 sob o Git.
 - **Busca em arquivo Latin-1**: usar sempre `grep -a` em `.php`; sem `-a`, o `grep` (inclusive ugrep, mesmo com `LC_ALL=C`) trata o arquivo como binário e devolve vazio em silêncio. Resultado vazio sem `-a` é falso-negativo, nunca ausência.
 - **Sanitização**: saída HTML por `PaginaSEI::tratarHTML`, atributos e URLs por `formatarXHTML` e `assinarLink`, SQL só por DTO e classe BD; nunca concatenar entrada do usuário em HTML, JS, SQL ou URL
 - **PHP moderno**: em código PHP novo e nas linhas que a demanda já altera, usar `[]` em vez de `array()`
@@ -277,6 +277,7 @@ Link relativo em Markdown aponta só para arquivo versionado: antes de criar o l
 - **Spec Kit**: invocação `/speckit-<fase>`, com hífen; fonte única em `.agents/skills/speckit-<fase>/SKILL.md`, 10 fases lado a lado com as demais skills; regra de manutenção em `.agents/references/speckit.md`.
 - **skill `napkin` e `.agents/memory/runbook.md`**: runbook operacional do desenvolvedor, local e fora do versionamento (`.gitignore`). Skill sempre ativa, sem gatilho: ler e curar o runbook no início de cada sessão, antes do trabalho. Lição que vale para todo o repositório sobe para este `AGENTS.md` ou para `.agents/references/`.
 - **Problema técnico crítico durante a implementação**: `.agents/references/gates-de-implementacao.md`, gates de bloqueio.
+- **skill `cloudflare-security-audit`**: por pedido explícito ou na etapa 7 de `sei-revisao-tecnica` com Segurança no escopo. Em homologação, compare evidências sem mudar o parecer. Formatos de saída não acionam auditoria. Consulte `.agents/security/mapa-cloudflare-sei.md` e preserve a cópia de origem em `.agents/security/cloudflare/upstream/`.
 - **skill `owasp-playbook`**: segurança por procedimento do OWASP Secure Agent Playbook, opt-in: só por pedido explícito do desenvolvedor ou por chamada de `sei-revisao-tecnica`, que nomeia os plays. Ponte do projeto em `.agents/security/mapa-seguranca-cwe-sei.md`. Nunca editar `upstream/`: cópia literal, substituída inteira na atualização (`docs/stack_ai/manutencao-da-stack.md`).
 - **Tabela ou coluna existente citada na demanda, ou entidade de módulo mapeado alterada**: `docs/dicionario_dados/<modulo>/dicionario_tabelas.md` e `dicionario_colunas.md`, contexto semântico já modelado (regra de classificação 8 em `roteamento-de-skills.md`).
 - **Regra detalhada de codificação, classes do sistema, métodos CRUD, ambiente de módulo, modelagem de dados ou scripts de release**: `.agents/references/padrao-*.md`.

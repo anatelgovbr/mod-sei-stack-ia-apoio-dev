@@ -1,0 +1,30 @@
+[
+  {
+    "query": "Use cloudflare-security-audit para explicar o modelo de ameaças do módulo ABC.",
+    "should_trigger": true
+  },
+  {
+    "query": "Na etapa 7 de sei-revisao-tecnica, compare a garantia de autorização de uma RN alterada com integração intacta.",
+    "should_trigger": true
+  },
+  {
+    "query": "Quero uma auditoria completa por unidades da cloudflare-security-audit, com PDF.",
+    "should_trigger": true
+  },
+  {
+    "query": "Use owasp-playbook diretamente no exemplo.",
+    "should_trigger": false
+  },
+  {
+    "query": "Reemita em PDF a revisão já entregue.",
+    "should_trigger": false
+  },
+  {
+    "query": "Revise apenas Permissões e Transação.",
+    "should_trigger": false
+  },
+  {
+    "query": "Explique segurança em termos gerais.",
+    "should_trigger": false
+  }
+]

@@ -135,7 +135,7 @@ INFRA = ROOT / "fontes" / "sei" / "src" / "main" / "php" / "infra" / "infra_php"
 SEI_STUB = """<?php
 define('INFRA_TAM_MAX_LOG_SQL', '8192');
 if (!class_exists('mysqli')) { class mysqli { public function __construct() {} } }
-foreach (['InfraException', 'InfraValidacaoDTO', 'InfraString', 'InfraDTO', 'InfraIBanco', 'InfraMySql', 'InfraMySqli', 'InfraBD', 'InfraUtil', 'InfraData', 'InfraArray'] as $classe) {
+foreach (['InfraException', 'InfraValidacaoDTO', 'InfraString', 'InfraDTO', 'InfraIBanco', 'InfraMySql', 'InfraMySqli', 'InfraIBD', 'InfraBD', 'InfraUtil', 'InfraData', 'InfraArray'] as $classe) {
   require_once '%s/' . $classe . '.php';
 }
 """
@@ -255,6 +255,13 @@ class GeradorCrudTest(unittest.TestCase):
         self.assertNotEqual(2, process.returncode, payload)
         process, payload = self.run_auditor("banco", output, "--mode", "audit", "--type", "php")
         self.assertNotEqual(2, process.returncode, payload)
+
+    def test_browser_exclusions_match_reference(self):
+        from generate_from_contrato import RESERVED_ACCESSKEYS_NAVEGADOR
+
+        reference = (ROOT / ".agents/references/padrao-interacao-telas-sei.md").read_text(encoding="utf-8")
+        excluded = reference.split("### Lista de exclusão de teclas de atalho de botões")[1].split("###")[0]
+        self.assertEqual(set(re.findall(r"`([A-Z])`", excluded)), {k.upper() for k in RESERVED_ACCESSKEYS_NAVEGADOR})
 
     def assert_teclas_de_atalho(self, output):
         """Letras e barra inferior conforme .agents/references/padrao-interacao-telas-sei.md."""
@@ -443,7 +450,7 @@ class GeradorCrudTest(unittest.TestCase):
         self.assertIn("setNumIdUnidadeDestino(PaginaSEI::POST('selUnidadeDestino'));", cadastro)
         self.assertIn("alert('Selecione uma Unidade de Origem.');", cadastro)
         self.assertNotIn("alert('Selecione uma Unidade de Destino.');", cadastro)
-        self.assertIn('id="lblUnidadeDestino" for="selUnidadeDestino" accesskey="u" class="infraLabelOpcional"', cadastro)
+        self.assertIn('id="lblUnidadeDestino" for="selUnidadeDestino" accesskey="U" class="infraLabelOpcional"', cadastro)
 
         lista = self.read(output / "md_abc_sonda_lista.php")
         self.assertIn("setNumIdUnidadeOrigem((int)$numIdUnidadeOrigem);", lista)
@@ -483,6 +490,11 @@ class GeradorCrudTest(unittest.TestCase):
         c = copy.deepcopy(base); c["entidade"]["artigo"] = "x"; casos.append(("artigo", c, "entidade.artigo"))
         c = copy.deepcopy(base); del c["entidade"]["plural"]; casos.append(("sem plural", c, "entidade.plural"))
         c = copy.deepcopy(base); c["ui"]["ordemFormulario"] = ["identificacao"]; casos.append(("ordemFormulario", c, "faltam: descricao, dta_cadastramento"))
+        c = copy.deepcopy(base); c["ui"]["campos"]["descricao"]["teclaAtalho"] = "7"; casos.append(("digito", c, "uma unica letra"))
+        c = copy.deepcopy(base); c["ui"]["campos"]["descricao"]["teclaAtalho"] = "i"; casos.append(("tecla repetida", c, "tecla repetida"))
+        c = contrato_rel(); c["relacionamentosNn"][1]["teclaAtalho"] = "o"; casos.append(("tecla N:N repetida", c, "tecla repetida"))
+        c = contrato_rel(); c["ui"]["campos"]["dta_associacao"]["teclaAtalho"] = "O"; casos.append(("tecla N:N e campo", c, "tecla repetida"))
+        c = contrato_rel(); c["relacionamentosNn"][1]["teclaAtalho"] = "PM"; casos.append(("tecla N:N longa", c, "uma unica letra"))
         c = copy.deepcopy(base); c["ui"]["campos"]["descricao"]["teclaAtalho"] = "S"; casos.append(("tecla reservada", c, "colide com tecla reservada"))
         c = copy.deepcopy(base); c["ui"]["campos"]["descricao"]["teclaAtalho"] = "E"; casos.append(("tecla do navegador", c, "colide com tecla reservada"))
         c = copy.deepcopy(contrato_rel()); del c["relacionamentosNn"][0]["teclaAtalho"]; casos.append(("tecla N:N pela primeira letra", c, "relacionamentosNn.md_abc_contrato.teclaAtalho 'c' colide"))
@@ -494,9 +506,9 @@ class GeradorCrudTest(unittest.TestCase):
         c = copy.deepcopy(base); c["entidade"]["tabela"] = "projeto"; c["colunas"][0]["nome"] = "id_projeto"; casos.append(("sem md_", c, "md_<sigla>_<entidade>"))
         c = copy.deepcopy(contrato_aquisicao()); c["relacionamentos"][0]["tipoFk"] = "opcional"; casos.append(("tipoFk x obrigatorio", c, "tipoFk opcional mas a coluna e obrigatoria"))
         c = copy.deepcopy(contrato_aquisicao()); c["relacionamentos"][0]["tabelaReferencia"] = "usuario"; c["relacionamentos"][0]["campoExibicao"] = "nome"; casos.append(("helper INT inexistente no core", c, "UsuarioINT::montarSelectNome nao existe"))
-        c = copy.deepcopy(base); c["ui"]["campos"]["descricao"]["teclaAtalho"] = "<?php system('id'); ?>"; casos.append(("tecla com codigo PHP", c, "ui.campos.descricao.teclaAtalho deve ser uma unica letra ou digito"))
-        c = copy.deepcopy(base); c["ui"]["campos"]["descricao"]["teclaAtalho"] = 'r" onfocus="alert(1)'; casos.append(("tecla com atributo HTML", c, "uma unica letra ou digito"))
-        c = copy.deepcopy(base); c["ui"]["campos"]["descricao"]["teclaAtalho"] = 7; casos.append(("tecla que nao e texto", c, "uma unica letra ou digito: 7"))
+        c = copy.deepcopy(base); c["ui"]["campos"]["descricao"]["teclaAtalho"] = "<?php system('id'); ?>"; casos.append(("tecla com codigo PHP", c, "ui.campos.descricao.teclaAtalho deve ser uma unica letra de A a Z"))
+        c = copy.deepcopy(base); c["ui"]["campos"]["descricao"]["teclaAtalho"] = 'r" onfocus="alert(1)'; casos.append(("tecla com atributo HTML", c, "uma unica letra de A a Z"))
+        c = copy.deepcopy(base); c["ui"]["campos"]["descricao"]["teclaAtalho"] = 7; casos.append(("tecla que nao e texto", c, "uma unica letra de A a Z: 7"))
         c = copy.deepcopy(base); c["colunas"][2]["tamanho"] = '255 || system("id")'; casos.append(("tamanho com codigo PHP", c, "'tamanho' que nao e inteiro positivo: descricao"))
         c = copy.deepcopy(base); c["colunas"][4]["tamanho"] = True; casos.append(("tamanho booleano", c, "'tamanho' que nao e inteiro positivo: sin_ativo"))
         c = copy.deepcopy(base); c["colunas"][1]["tamanho"] = 0; casos.append(("tamanho zero", c, "'tamanho' que nao e inteiro positivo: identificacao"))
@@ -639,11 +651,24 @@ class GeradorCrudTest(unittest.TestCase):
         self.assertIn("u2.sigla AS siglaunidadedestino", sonda)
         self.assertIn("'2026-01-01 10:00:00'", sonda)
 
-    def test_nn_sem_rel_gera_com_alerta(self):
+    def test_nn_delega_nome_ao_auditor(self):
         contract = contrato_rel()
         contract["entidade"]["tabela"] = "md_abc_contrato_projeto"
-        _, report = self.generate(contract, "nn_sem_rel")
-        self.assertTrue(any("md_<sigla>_rel_" in alert for alert in report["developer_alerts"]))
+        import importlib.util
+        path = ROOT / ".agents/skills/sei-verificacao-banco-dados/audit.py"
+        spec = importlib.util.spec_from_file_location("banco", path)
+        banco = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(banco)
+        escopo = ("abc", "sei", "1")
+        tabela = contract["entidade"]["tabela"]
+        prova = dict(papeis={r["coluna"]: r["tabelaReferencia"] for r in contract["relacionamentos"]},
+                     fonte="Contrato §entidade", simples=contract["entidade"]["comentario"])
+        self.assertEqual("desvio", banco.db02_contrato(contract, escopo, {(*escopo, tabela): prova})["classe"])
+        output, report = self.generate(contract, "nn_sem_rel")
+        resultados = banco.run_audit(str(output), mode="audit", escopo=escopo,
+                                     provas={(*escopo, tabela): prova})[0]
+        self.assertIn("E002", [e["codigo"] for x in resultados for e in x["erros"]])
+        self.assertFalse(any("md_<sigla>_rel_" in alert for alert in report["developer_alerts"]))
 
 
 if __name__ == "__main__":

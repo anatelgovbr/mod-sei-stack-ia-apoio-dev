@@ -12,6 +12,7 @@ Sempre crie uma branch dedicada e abra um Pull Request para revisão antes de in
 - [Mapa de atualização](#mapa-de-atualização)
 - [Como atualizar o SpecKit](#como-atualizar-o-speckit)
 - [Como atualizar o OWASP Secure Agent Playbook](#como-atualizar-o-owasp-secure-agent-playbook)
+- [Como manter o relatório executivo](#como-manter-o-relatório-executivo)
 - [Como atualizar os demais arquivos da stack](#como-atualizar-os-demais-arquivos-da-stack)
 
 ---
@@ -76,6 +77,8 @@ Os arquivos de configuração pessoal do SpecKit ficam no `.gitignore` e não s�
 
 ## Mapa de atualização
 
+Ao incluir, remover ou renomear uma skill ou mudar seu acionamento, sincronize as tabelas “Skills Disponíveis” do [README da raiz](../../README.md#skills-disponíveis) e do [README da stack](README.md#skills-disponíveis). Para skills de terceiros, confira também a origem, a revisão e a licença em `THIRD_PARTY_NOTICES.md` na raiz. Ao atualizar as skills de apoio, preserve os metadados de acionamento da [regra 6](../../.agents/references/roteamento-de-skills.md#regras-de-classificacao).
+
 ### SpecKit
 
 | Grupo de arquivo | Ao atualizar o SpecKit | Ao evoluir o projeto |
@@ -96,7 +99,7 @@ Os arquivos de configuração pessoal do SpecKit ficam no `.gitignore` e não s�
 | Pasta `.agents/skills/owasp-playbook/upstream/` | Substituição da pasta inteira pela versão nova do projeto de origem, pela seção [Como atualizar o OWASP Secure Agent Playbook](#como-atualizar-o-owasp-secure-agent-playbook) | Nunca editar o conteúdo; melhoria vira Pull Request no projeto de origem |
 | Arquivo `.agents/skills/owasp-playbook/SKILL.md` | Conferir a tabela de plays disponíveis contra os plays da versão nova | Nunca receber ajuste do projeto; o que é do SEI vai para a ponte |
 | Arquivo `.agents/security/mapa-seguranca-cwe-sei.md` | Conferir a tabela OpenCRE contra `upstream/data/opencre/` | Ciclo normal do projeto |
-| Pasta `docs/stack_ai/` | Atualizar versão, commit e data na seção [Como atualizar o OWASP Secure Agent Playbook](#como-atualizar-o-owasp-secure-agent-playbook) e a versão na tabela de skills de terceiros do `README.md` | Ciclo normal do projeto |
+| Pasta `docs/stack_ai/` | Atualizar versão, commit e data na seção [Como atualizar o OWASP Secure Agent Playbook](#como-atualizar-o-owasp-secure-agent-playbook) e a versão em `THIRD_PARTY_NOTICES.md` na raiz | Ciclo normal do projeto |
 
 ---
 
@@ -108,9 +111,17 @@ Os arquivos de configuração pessoal do SpecKit ficam no `.gitignore` e não s�
 4. Compare os templates de artefato em `.specify/templates/` com os da nova versão e aplique o merge manualmente, preservando as seções do SEI: eles são copiados pelos scripts para `specs/<feature>/` em tempo de execução.
 5. Mantenha `.specify/memory/constitution.md` vazio. As regras do projeto ficam no `AGENTS.md`, carregado em toda sessão, então não incorpore o conteúdo do novo `constitution-template.md`.
 6. Teste o fluxo ponta a ponta (`specify`, `plan`, `tasks`, `implement`) em uma funcionalidade de exemplo.
-7. Atualize a versão registrada na nota de [`speckit.md`](speckit.md) e na tabela de skills de terceiros do [`README.md`](README.md), e abra um Pull Request descrevendo o que mudou.
+7. Atualize a versão registrada na nota de [`speckit.md`](speckit.md) e em `THIRD_PARTY_NOTICES.md` na raiz, e abra um Pull Request descrevendo o que mudou.
 
 ---
+
+## Como atualizar a contribuição da Cloudflare
+
+1. Consulte `.agents/skills/cloudflare-security-audit/UPSTREAM.md` e a ADR-SEI-012. Use a referência aprovada. Compare instruções, dependências externas, permissões, rede, esquemas e saídas. Não atualize durante uma revisão.
+2. Em uma área de manutenção separada, substitua a cópia literal em `.agents/security/cloudflare/upstream/` pelos objetos Git de `LICENSE`, `README.md` e `skills/security-audit/`. Preserve a licença, os caminhos e os bytes. Mantenha o adaptador, os atributos e o manifesto fora da cópia.
+3. Atualize a revisão fixa, o manifesto com modo, blob Git e SHA-256 de cada arquivo, o catálogo e a documentação juntos. Confira `python -B ops/cloudflare-security-audit/verificar.py --git <clone-local>`. Rejeite links e divergências, inclusive após checkout no Windows.
+4. Repita a matriz em `docs/stack_ai/auditoria-complementar.md`. Verifique a descoberta de uma única entrada pública em cada cliente e marketplace. Mantenha a origem fora de `.agents/skills/` e preserve a exclusão de código de terceiros dos controles comuns. A seleção de dependências e a integridade permanecem obrigatórias.
+5. Só promova a versão após avaliação do piloto. Para reverter, suspenda a chamada complementar nas novas revisões e restaure o conjunto anterior de origem, manifesto e adaptador. Preserve a situação das execuções abertas, o OWASP e as correções independentes.
 
 ## Como atualizar o OWASP Secure Agent Playbook
 
@@ -175,12 +186,18 @@ rm -rf "$ORIGEM"
 
 O script copia tudo e depois remove a lista de exclusão. Pasta nova que o upstream criar aparece no `git status` e é avaliada no Pull Request: ou entra na lista de exclusão, ou fica.
 
-3. Registre o commit e a data que o script imprimiu na tabela desta seção, e atualize a versão na tabela de skills de terceiros do [`README.md`](README.md).
+3. Registre o commit e a data que o script imprimiu na tabela desta seção, e atualize a versão em `THIRD_PARTY_NOTICES.md` na raiz.
 4. Confira a tabela de plays disponíveis do `SKILL.md` da skill contra `ls upstream/plugins/*/plays/`. Play novo, removido ou renomeado exige ajuste na tabela e na contagem de plays citada em `AGENTS.md` e no `README.md`.
 5. Confira a tabela OpenCRE de `.agents/security/mapa-seguranca-cwe-sei.md` contra `ls upstream/data/opencre/`. Ficha nova pode cobrir CWE que hoje está fora do mapa.
 6. Abra o Pull Request descrevendo o que mudou.
 
 ---
+
+## Como manter o relatório executivo
+
+A ADR-SEI-013 registra a persistência local da revisão. Mantenha o contrato, a validação, os modelos e os exemplos de `sei-revisao-tecnica` em conjunto. Preserve os leitores de arquivos antigos. Em alteração incompatível, versione o contrato. Não edite as skills de terceiros para mudar a apresentação.
+
+Na raiz, rode `python -B -X utf8 -m unittest discover -s .agents/skills/sei-revisao-tecnica`. Repita no ambiente de PDF e rode `python -B -X utf8 ops/cloudflare-security-audit/verificar.py --pdf`. A preparação consta de `docs/stack_ai/auditoria-complementar.md`. O Markdown, o JSON e o HTML dispensam bibliotecas gráficas. A referência `references/formatacao-pdf.md` da skill detalha como conferir todos os formatos. Use dados sintéticos fora do repositório. Confira a reemissão com somente o JSON e os módulos de apresentação, sem o alvo ou os auditores.
 
 ## Como atualizar os demais arquivos da stack
 

@@ -1,0 +1,5 @@
+# Instalacao e saida sao de cada maquina, nao vao para o repositorio.
+.pacotes/
+test-results/
+__pycache__/
+.pytest_cache/

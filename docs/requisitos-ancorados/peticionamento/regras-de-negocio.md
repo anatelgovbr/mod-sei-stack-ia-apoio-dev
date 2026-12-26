@@ -23,3 +23,11 @@ Quando a situação cadastral do CNPJ na Receita Federal está entre os códigos
 ### RN-PET-005: Responsável legal divergente da Receita Federal
 
 Quando a situação cadastral do CNPJ não é de suspensão e o CPF do responsável pela pessoa jurídica na Receita Federal difere do CPF do responsável legal ativo da vinculação, só esse responsável legal é suspenso, sem as procurações. Sem o CPF do responsável no retorno da Receita Federal, nada é suspenso.
+
+## Desativação de unidades
+
+### RN-PET-006: Intimações em curso impedem a desativação da unidade no SEI
+
+O módulo impede a desativação da unidade que expediu a intimação enquanto algum destinatário ativo ainda não a tiver cumprido ou puder apresentar uma resposta obrigatória ou facultativa de um tipo disponível que ainda não tenha respondido. A resposta de um destinatário não encerra a pendência de outro nem a de outro tipo de resposta.
+
+O prazo inclui o dia do vencimento. A prorrogação substitui o prazo original. Sem data limite nem prorrogação, a resposta pendente continua a impedir a desativação. Na desativação em lote, a pendência de uma unidade impede a operação inteira e o aviso identifica apenas as unidades com pendências.

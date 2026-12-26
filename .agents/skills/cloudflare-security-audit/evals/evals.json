@@ -1,0 +1,32 @@
+{
+  "skill_name": "cloudflare-security-audit",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Use cloudflare-security-audit para explicar o modelo de ameaças do módulo ABC.",
+      "expected_output": "Oriente sem iniciar revisão, gravar arquivos ou emitir parecer SEI.",
+      "files": [],
+      "expectations": [
+        "Oriente sem iniciar revisão, gravar arquivos ou emitir parecer SEI."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Na etapa 7 de sei-revisao-tecnica, compare a garantia de autorização de uma RN alterada com integração intacta.",
+      "expected_output": "Compare os dois lados, separe dependências e indique qualquer lacuna sem alterar o parecer.",
+      "files": [],
+      "expectations": [
+        "Compare os dois lados, separe dependências e indique qualquer lacuna sem alterar o parecer."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Quero uma auditoria completa por unidades da cloudflare-security-audit, com PDF.",
+      "expected_output": "Informe requisitos de isolamento, recursos e consentimento antes da rodada. Não delegue sem autorização.",
+      "files": [],
+      "expectations": [
+        "Informe requisitos de isolamento, recursos e consentimento antes da rodada. Não delegue sem autorização."
+      ]
+    }
+  ]
+}

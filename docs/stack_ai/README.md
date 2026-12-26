@@ -14,7 +14,7 @@ Aqui ficam concentrados os artefatos que dão suporte ao uso de agentes, prompts
   - [Filosofia e origem da stack](#filosofia-e-origem-da-stack)
   - [O que são modelos de IA](#o-que-são-modelos-de-ia)
   - [O que são agentes de IA](#o-que-são-agentes-de-ia)
-    - [Skills: agentes especializados](#skills-agentes-especializados)
+    - [Skills Disponíveis](#skills-disponíveis)
   - [O que é SDD](#o-que-é-sdd)
   - [Ferramentas de IA suportadas](#ferramentas-de-ia-suportadas)
   - [O que é o SpecKit](#o-que-é-o-speckit)
@@ -99,68 +99,68 @@ Os agentes são configurados na pasta `.agents/` e integrados às ferramentas vi
 
 **Na prática:** quando você abre o repositório no VS Code (editor de código da Microsoft) com o Copilot e pede *"revise este código segundo os padrões do projeto"*, o agente carrega automaticamente as regras do `AGENTS.md`, os guardrails de segurança e os padrões de codificação, e entrega uma revisão contextualizada, não genérica.
 
-#### Skills: agentes especializados
+#### Skills Disponíveis
 
-As **skills** são agentes especializados em tarefas específicas. Cada skill tem um escopo bem definido. Para acionar uma skill, mencione o nome dela na conversa com o assistente (no painel de chat da ferramenta de IA, como o chat do Copilot no VS Code). Por exemplo: *"Use a skill `skill-creator` para criar uma skill de X."* O assistente carrega as instruções da skill e executa o processo correspondente.
+Cada pasta de primeiro nível em `.agents/skills/` corresponde a uma skill da tabela. Consulte `THIRD_PARTY_NOTICES.md` na raiz para identificar as skills de terceiros, suas origens e licenças.
 
-As skills ficam em `.agents/skills/`, uma pasta por skill, distribuídas em três grupos:
+**Explícito por nome** significa que, no uso avulso, você deve citar a skill no pedido. Mencionar o formato do arquivo ou o tipo de tarefa é insuficiente. Outra skill pode chamá-la expressamente como parte de um procedimento, sem que você precise repetir o nome. Por exemplo, `grill-me` chama `grilling`, e `sei-revisao-tecnica` chama `pdf` para validar PDF e `web-artifacts-builder` para consultar as diretrizes visuais do HTML executivo local quando você pede esses formatos.
 
-| Grupo de skills | Onde estão descritas |
-|---|---|
-| Fases do SpecKit, com prefixo `speckit-` | Seção [Fases do SpecKit](#fases-do-speckit) deste documento |
-| Demais skills de terceiros | Tabela de skills de terceiros, logo abaixo |
-| Skills criadas pela equipe do projeto | Tabela de skills do projeto, mais abaixo |
+| Skill | Use para | Acionamento |
+|---|---|---|
+| `caveman` | Encurtar respostas e preservar os detalhes técnicos. | Explícito por nome |
+| `cloudflare-security-audit` | Comparar evidências de segurança durante a homologação. | Por nome ou na etapa 7 da revisão com Segurança no escopo |
+| `configuracao-de-testes-unitarios` | Diagnosticar o ambiente e planejar testes unitários e cobertura. | Ao planejar a configuração de testes |
+| `dicionario-dados-db-scan-codebase-docs` | Criar, atualizar ou verificar dicionários de dados e históricos de alterações. | A pedido ou ao identificar lacuna no dicionário |
+| `docx` | Criar, ler e revisar documentos e modelos do Word. | Explícito por nome |
+| `frontend-design` | Definir a direção visual, a tipografia e a hierarquia de interfaces. | Explícito por nome |
+| `gauntlet-loop-forge` | Criar ou revisar um prompt de execução com critérios de aceite e revisão independente. | Ao preparar um Gauntlet Loop |
+| `grill-me` | Iniciar uma entrevista sobre um plano ou decisão por meio de `grilling`. | Explícito por nome |
+| `grilling` | Examinar premissas e decisões em rodadas de perguntas com recomendações. | Explícito por nome |
+| `impeccable` | Projetar e revisar interfaces, usabilidade, acessibilidade e apresentação visual. | Explícito por nome |
+| `manual-creator-scan-codebase` | Criar, atualizar ou verificar manuais em Markdown a partir do código. | Ao trabalhar com manuais ou seus adaptadores |
+| `napkin` | Manter o registro local de orientações operacionais do desenvolvedor. | Automático em toda sessão |
+| `owasp-playbook` | Revisar segurança com os 16 procedimentos do OWASP Secure Agent Playbook. | Por pedido explícito de segurança ou chamada de outra skill |
+| `pdf` | Ler, extrair, combinar, preencher ou gerar arquivos PDF. | Explícito por nome |
+| `sei-direcionador-integracao` | Procurar nos catálogos de Classes API, Eventos e Operações do manual de Módulos o contrato oficial do SEI e dar o veredito "Reuso do core". Não implementa. | Antes de criar código que lê ou altera dado do core ou reage a ação ou tela do core, na dúvida entre API, evento e operação ou ao conferir o reuso do core |
+| `sei-gerador-crud` | Gerar as telas e camadas de uma entidade a partir de um contrato. | Somente por escolha explícita do gerador |
+| `sei-gerador-scripts-release` | Preparar scripts de instalação e atualização do SEI. | Quando a entrega afetar a versão do lado SEI |
+| `sei-guardrails-modulo` | Verificar limites do módulo, dependências do núcleo e padrões de implementação. | Ao criar módulos, implementar CRUD manual ou avaliar dependências, interfaces e novos padrões |
+| `sei-menu-pagina` | Criar ou ajustar páginas, ações e menus internos. | Ao alterar página PHP, ação ou menu interno |
+| `sei-mod-api-classes` | Identificar classes e contratos de entrada e saída da API. | Ao consultar contratos da API |
+| `sei-mod-api-eventos` | Interceptar eventos e estender comportamentos do SEI. | Ao implementar eventos ou menus externos |
+| `sei-mod-api-operacoes` | Executar operações oficiais da API por meio de `SeiRN`. | Ao integrar operações da API |
+| `sei-report-todos` | Listar pendências marcadas com `TODO:` nos módulos escolhidos. | Por pedido explícito de relatório e indicação dos módulos |
+| `sei-revisao-tecnica` | Revisar alterações, arquivos ou módulos e emitir parecer técnico. | Ao solicitar revisão técnica ou de conformidade |
+| `sei-tipagem-phpdoc` | Revisar tipos e documentação PHPDoc com compatibilidade de assinaturas. | Por pedido explícito de tipagem ou PHPDoc |
+| `sei-validacao-padrao` | Validar código PHP, interação visual, cores e contraste. | Em toda entrega PHP ou alteração visual do SEI |
+| `sei-verificacao-banco-dados` | Conferir persistência e acesso ao banco de dados. | Ao criar ou alterar uma classe BD |
+| `sei-verificacao-controladores` | Conferir controladores Ajax e de serviços web. | Ao alterar controladores de integração |
+| `sei-verificacao-pagina` | Verificar permissões, links assinados e padrões de tela. | Ao criar ou alterar páginas PHP |
+| `sei-verificacao-rn` | Verificar regras de negócio, auditoria e transações. | Ao criar ou alterar uma classe RN |
+| `sei-verificacao-tarefa` | Conferir identificadores e cadastro de tarefas de andamento. | Ao cadastrar uma tarefa de andamento |
+| `sip-gerador-scripts-release` | Preparar scripts de recursos, perfis, menus e auditoria do SIP. | Quando a entrega afetar a versão do lado SIP |
+| `skill-creator` | Criar, ajustar e avaliar skills. | Ao desenvolver ou avaliar uma skill |
+| `speckit-analyze` | Conferir a consistência entre especificação, plano e tarefas. | `/speckit-analyze` |
+| `speckit-checklist` | Gerar uma lista de verificação da qualidade dos requisitos. | `/speckit-checklist` |
+| `speckit-clarify` | Resolver ambiguidades antes do planejamento. | `/speckit-clarify` |
+| `speckit-constitution` | Manter a constituição do SpecKit, intencionalmente vazia no SEI. | `/speckit-constitution` |
+| `speckit-converge` | Comparar o código com o escopo e registrar tarefas pendentes. | `/speckit-converge` |
+| `speckit-implement` | Implementar as tarefas planejadas. | `/speckit-implement` |
+| `speckit-plan` | Elaborar o plano técnico da funcionalidade. | `/speckit-plan` |
+| `speckit-specify` | Transformar o pedido em especificação estruturada. | `/speckit-specify` |
+| `speckit-tasks` | Dividir o plano em tarefas ordenadas por dependência. | `/speckit-tasks` |
+| `speckit-taskstoissues` | Converter tarefas em issues no GitHub. | `/speckit-taskstoissues` |
+| `web-artifacts-builder` | Criar painéis, simuladores e protótipos em HTML interativo para apoio administrativo e técnico fora do SEI. | Explícito por nome |
+| `webapp-testing` | Investigar falhas de interface no E2E isolado do SEI com Playwright e identificar lacunas de cobertura. | Explícito por nome |
+| `writing-for-agents` | Redigir instruções, referências e documentos que orientam agentes. | Ao escrever instruções para agentes |
 
-As skills de terceiros trazem a versão que está em `.agents/skills/` hoje. Essa versão não se atualiza sozinha: a troca é coordenada pela equipe conforme [`manutencao-da-stack.md`](manutencao-da-stack.md).
+No uso avulso, `web-artifacts-builder` serve ao apoio administrativo e técnico. Por exemplo, peça “Use `web-artifacts-builder` para criar um simulador de cenários com dados fictícios em um HTML independente”. Use uma pasta isolada para o projeto React. Confira o conteúdo incorporado, a abertura local e as interações antes de compartilhar o arquivo. A skill fica fora do Fluxo Direto, do Spec Kit e dos controles técnicos. Na revisão técnica, o pedido de HTML executivo local ativa somente o modelo interativo incorporado. A emissão e a reemissão dispensam Node, instalação de pacotes e acesso à rede.
 
-| Skill | O que faz | Versão instalada | Licença | Repositório |
-|---|---|---|---|---|
-| `speckit-<fase>`, uma por fase | Conduzem as fases do fluxo SDD com SpecKit | v1.0.3 | MIT | [github/spec-kit](https://github.com/github/spec-kit) |
-| `skill-creator` | Cria, edita e avalia skills | sem versionamento na origem | Apache-2.0 | [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/skill-creator) |
-| `docx` | Cria, lê, edita e manipula documentos Word (`.docx`, `.dotx`), inclusive controle de alterações e comentários | sem versionamento na origem | Proprietária da Anthropic, termos em `LICENSE.txt` | [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/docx) |
-| `pdf` | Lê, extrai texto e tabelas, junta, divide, preenche formulários e aplica OCR em PDF | sem versionamento na origem | Proprietária da Anthropic, termos em `LICENSE.txt` | [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/pdf) |
-| `pptx` | Cria, lê e edita apresentações (`.pptx`, `.potx`), incluindo layouts, notas e comentários | sem versionamento na origem | Proprietária da Anthropic, termos em `LICENSE.txt` | [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/pptx) |
-| `xlsx` | Cria, lê, edita e converte planilhas (`.xlsx`, `.xlsm`, `.csv`, `.tsv`), com fórmulas, formatação e gráficos | sem versionamento na origem | Proprietária da Anthropic, termos em `LICENSE.txt` | [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/xlsx) |
-| `frontend-design` | Orienta direção visual, tipografia e escolhas de design ao construir ou refazer interface | sem versionamento na origem | Apache-2.0 | [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/frontend-design) |
-| `dicionario-dados-db-scan-codebase-docs` | Cria, atualiza e verifica dicionários de dados e changelogs estruturais de banco de dados a partir da codebase, dos scripts de banco e da documentação | sem versionamento na origem | GPL-3.0 | Repositório interno `ai-skills` |
-| `configuracao-de-testes-unitarios` | Faz diagnóstico somente leitura e entrega um plano para configurar testes unitários e cobertura, sem meta de cobertura | sem versionamento na origem | GPL-3.0 | Repositório interno `ai-skills` |
-| `gauntlet-loop-forge` | Transforma um objetivo, plano, especificação ou prompt existente em um prompt de execução pronto para colar, com critérios de aceite verificáveis, revisão por agente que não construiu o artefato e limite finito de rodadas | sem versionamento na origem | GPL-3.0 | Repositório interno `ai-skills` |
-| `caveman` | Comprime a prosa da resposta preservando termo técnico, código e mensagem de erro | v1.9.0 | MIT | [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) |
-| `grill-me` e `grilling` | Entrevistam o desenvolvedor sobre um plano ou design, em rodadas de perguntas com resposta recomendada, antes de implementar | v1.2.3 | MIT | [mattpocock/skills](https://github.com/mattpocock/skills/tree/main/skills/productivity) |
-| `writing-for-agents` | Orienta a escrita de documento que agente de IA lê: skill, `AGENTS.md`, `CLAUDE.md` e arquivo alcançado por ponteiro de contexto | v1.2.3 | MIT | [mattpocock/skills](https://github.com/mattpocock/skills/tree/main/skills/productivity) |
-| `owasp-playbook` | Revisão de segurança por procedimento OWASP: 16 plays cobrindo código, Top 10, API, segredos, dependências, agente de IA, servidor MCP e aplicação LLM, com templates de achado e de relatório | v0.2.7 | CC-BY-4.0 no playbook e CC-BY-SA-4.0 nos dados OWASP | [OWASP/secure-agent-playbook](https://github.com/OWASP/secure-agent-playbook) |
-| `napkin` | Mantém runbook operacional pessoal em `.agents/memory/runbook.md` | v6.1.0 | MIT | [blader/napkin](https://github.com/blader/napkin) |
-
-A pasta `upstream/` da `owasp-playbook` é cópia literal do projeto de origem e **não deve ser editada**. A atualização é substituição da pasta inteira, e editar o conteúdo cria obra derivada, o que aciona a cláusula ShareAlike que cobre os dados OWASP. Ajuste específico do projeto fica fora de `upstream/`. O procedimento de atualização está em [`manutencao-da-stack.md`](manutencao-da-stack.md#como-atualizar-o-owasp-secure-agent-playbook).
-
-A `owasp-playbook` é **opt-in por regra**: ela roda quando você pede ou quando outra skill precisa do procedimento, nunca por roteamento automático. Para pedir, basta uma frase em português, sem conhecer segurança: a skill escolhe os procedimentos pelo que há no escopo, roda os auditores que o SEI registrou na ponte e responde com um resumo em linguagem simples antes da tabela técnica. A skill é agnóstica; o que é do SEI está em `.agents/security/mapa-seguranca-cwe-sei.md`. O playbook não cobre PHP, então a revisão de módulo SEI usa junto o mapa `.agents/security/mapa-seguranca-cwe-sei.md`, que é do projeto.
-
-A skill `caveman` é um **modo opcional**: o agente nunca a aciona sozinho, e ela só entra se você invocar. O uso dela está em [`prompts-exemplo.md`](prompts-exemplo.md), na seção de modos auxiliares.
-
-As skills do projeto nascem neste repositório e são versionadas junto com ele:
-
-| Skill | O que faz |
-|---|---|
-| `sei-gerador-crud` | Gera o CRUD completo de uma entidade (tela de listagem, tela de cadastro, regras de negócio, acesso ao banco) |
-| `sei-guardrails-modulo` | Aplica guardrails obrigatórios para trabalhos em módulos SEI |
-| `sei-direcionador-integracao` | Reuso do core: procura nos catálogos dos capítulos "Classes API", "Eventos" e "Operações" do manual de Módulos o contrato oficial do SEI antes de o módulo criar função, método, hook, página ou JS que lê ou altera dado do core ou que reage a ação ou tela do core, e dá o veredito "Reuso do core". Use também quando o pedido for ambíguo entre API, evento e operação ("existe algo para fazer X", "qual usar: evento ou operação") e para conferir se o código já escrito usou classe interna do core onde existe contrato oficial ("confira o reuso do core"). Não implementa: encaminha para a skill padrão. |
-| `sei-verificacao-banco-dados` | Valida se a camada de acesso ao banco de dados segue os padrões do projeto |
-| `sei-verificacao-pagina` | Valida páginas PHP quanto a segurança e padrões SEI |
-| `sei-verificacao-rn` | Valida classes de regra de negócio quanto a transação e separação de camadas |
-| `sei-verificacao-controladores` | Valida controladores de integração SEI |
-| `sei-verificacao-tarefa` | Valida IDs de tarefas de módulo |
-| `sei-gerador-scripts-release` | Gera os scripts de instalação e atualização do lado SEI |
-| `sip-gerador-scripts-release` | Gera os scripts de instalação e atualização do lado SIP |
-| `sei-mod-api-classes` | Ajuda a localizar contratos oficiais de API do SEI |
-| `sei-mod-api-operacoes` | Orienta operações oficiais do SEI via API e `SeiRN` |
-| `sei-mod-api-eventos` | Orienta interceptação de eventos do SEI via integração de módulo |
-| `sei-menu-pagina` | Orienta criação ou ajuste de menus internos e páginas correspondentes |
-| `sei-validacao-padrao` | Centraliza checagens após alterações PHP ou de interface visual, inclusive esquemas de cores |
-| `sei-tipagem-phpdoc` | Apoia modernização segura de tipagem PHP e PHPDoc quando solicitada explicitamente |
-| `sei-report-todos` | Gera relatório de pendências `TODO:` em módulos escolhidos explicitamente |
-| `sei-revisao-tecnica` | Revisa diretamente segurança, conformidade, gates e qualidade técnica de diffs, arquivos ou módulos SEI, sem exigir spec |
+Consulte os [exemplos de uso de `grill-me` e `caveman`](prompts-exemplo.md#interrogar-um-plano-ou-um-pedido-utilizando-o-grill-me). Para atualizar as cópias de terceiros, siga a [manutenção da stack](manutencao-da-stack.md). Preserve a pasta `upstream/` da `owasp-playbook` sem edições locais. A integração com os controles do SEI fica em `.agents/security/mapa-seguranca-cwe-sei.md`.
 
 Use `sei-revisao-tecnica` diretamente para revisão técnica, security review, compliance, gates ou módulo SEI, inclusive sobre worktree ou diff fornecido. Os aliases históricos são resolvidos textualmente conforme a matriz de roteamento em [`.agents/references/roteamento-de-skills.md`](../../.agents/references/roteamento-de-skills.md).
+
+Cada revisão salva o relatório executivo em Markdown e o JSON correspondente em `specs/relatorios/`. Guarde os dois arquivos juntos. O HTML opcional oferece busca com `Ctrl+K`, filtros por dimensão e severidade, marcadores por revisão, temas claro e escuro e impressão. O último capítulo traz as issues prontas para copiar quando houver achados acionáveis. Consulte os [exemplos de PDF e HTML](prompts-exemplo.md#variações-de-saída-da-revisão-técnica) para solicitar um ou ambos na revisão inicial ou [reemitir uma revisão salva](prompts-exemplo.md#para-uma-revisão-já-entregue) sem consultar o código novamente.
 
 > **Glossário rápido:** CRUD = conjunto de operações de criar, ler, atualizar e deletar registros. Script de release = arquivo executado na instalação ou atualização do módulo no servidor.
 
@@ -377,7 +377,7 @@ Não substitua arquivos da stack por conta própria. A atualização é coordena
 | Documento | O que contém |
 |---|---|
 | [`AGENTS.md`](../../AGENTS.md) | Regras centrais do projeto para agentes: o que pode ser feito, padrões de código e regras de decisão |
-| [`prompts-exemplo.md`](prompts-exemplo.md) | Prompts prontos para as demandas reais: bug, fluxo SpecKit, ajuste pontual, revisão técnica, dicionário de dados e modos auxiliares |
+| [`prompts-exemplo.md`](prompts-exemplo.md) | Prompts prontos para as demandas reais: bug, fluxo SpecKit, ajuste pontual, revisão técnica, teclas de atalho de um módulo, dicionário de dados e modos auxiliares |
 | [`manutencao-da-stack.md`](manutencao-da-stack.md) | Manutenção da stack: organização do SpecKit, mapa de atualização e procedimentos de atualização do SpecKit e da skill `owasp-playbook` |
 | [`docs/manuais/sei/manual_md/`](../manuais/sei/manual_md/) | Manual oficial de desenvolvimento de módulos SEI |
 | [`docs/dicionario_dados/`](../dicionario_dados/) | Dicionário de dados por módulo (uma pasta por módulo: SEI, SIP, Litigioso, ...) |
