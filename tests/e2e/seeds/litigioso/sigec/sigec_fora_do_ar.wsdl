@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SIGEC dos testes e2e do Controle Litigioso: a operação existe no WSDL, mas o endereço é uma porta fechada, e cada chamada falha na conexão. -->
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:tns="urn:e2e-sigec" xmlns:xsd="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:e2e-sigec" name="E2ESigec">
+  <message name="incluirLancamentoSIGECRequest"><part name="parametros" type="xsd:anyType"/></message>
+  <message name="incluirLancamentoSIGECResponse"><part name="return" type="xsd:anyType"/></message>
+  <portType name="E2ESigecPort">
+    <operation name="incluirLancamentoSIGEC"><input message="tns:incluirLancamentoSIGECRequest"/><output message="tns:incluirLancamentoSIGECResponse"/></operation>
+  </portType>
+  <binding name="E2ESigecBinding" type="tns:E2ESigecPort">
+    <soap:binding style="rpc" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <operation name="incluirLancamentoSIGEC">
+      <soap:operation soapAction="urn:e2e-sigec#incluirLancamentoSIGEC"/>
+      <input><soap:body use="encoded" namespace="urn:e2e-sigec" encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"/></input>
+      <output><soap:body use="encoded" namespace="urn:e2e-sigec" encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"/></output>
+    </operation>
+  </binding>
+  <service name="E2ESigecService">
+    <port name="E2ESigecPort" binding="tns:E2ESigecBinding"><soap:address location="http://127.0.0.1:9/"/></port>
+  </service>
+</definitions>

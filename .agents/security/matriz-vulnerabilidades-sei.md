@@ -34,15 +34,17 @@ $objDTO->setNumId(PaginaSEI::GET('id', 'int'));
 
 `validarLink()` sem `validarPermissao()` deixa o link válido executável por qualquer usuário.
 
+Métodos `*Controlado` são `protected` e chamados sem o sufixo via `InfraRN::__call`. `cadastrar`, `alterar` e `bloquear` recebem um único DTO; `excluir`, `desativar` e `reativar` recebem um array de DTOs.
+
 ```php
 // VULNERÁVEL
 SessaoSEI::getInstance()->validarLink();
-$objRN->excluirControlado($objDTO); // sem validarPermissao
+$objRN->excluir([$objDTO]); // sem validarPermissao
 
 // SEGURO
 SessaoSEI::getInstance()->validarLink();
 SessaoSEI::getInstance()->validarPermissao('md_ri_adm_excluir');
-$objRN->excluirControlado($objDTO);
+$objRN->excluir([$objDTO]);
 ```
 
 ---
@@ -164,11 +166,18 @@ Exceção com `getMessage()` ou stack exibido na resposta HTTP expõe paths, cla
 // VULNERÁVEL
 catch (Exception $e) { echo $e->getTraceAsString(); }
 
-// SEGURO
+// SEGURO: na RN/BD, encadear a exceção e tratá-la na camada 1 com processarExcecao($e)
 catch (Exception $e) {
-    InfraLog::registrarLog(InfraLog::$TIPO_ERRO, __METHOD__, $e->getMessage());
-    throw new InfraException('Erro ao processar operação.');
+    throw new InfraException('Erro ao processar operação.', $e);
 }
+
+// Na camada 1 (página), exibir erro tratado sem vazar stacktrace:
+catch (Exception $e) {
+    PaginaSEI::getInstance()->processarExcecao($e);
+}
+
+// Log explícito quando necessário (sem PII nem segredos):
+LogSEI::getInstance()->gravar('Erro ao processar operação.', InfraLog::$ERRO);
 ```
 
 ---

@@ -41,9 +41,19 @@ A `InfraPagina` decide se imprime a barra inferior (`InfraPaginaEsquema3::montar
 
 Botão da barra de comandos e rótulo de campo declaram a tecla em `accesskey` e destacam a mesma letra no texto com `<span class="infraTeclaAtalho">`, que a `InfraPagina` sublinha (manual cap. 4). O valor tem um caractere, igual à letra destacada e na caixa em que ela aparece no rótulo: `<button type="button" accesskey="x" id="btnExcluir" value="Excluir" onclick="acaoExclusaoMultipla();" class="infraButton">E<span class="infraTeclaAtalho">x</span>cluir</button>`. No core há desvios a não copiar: em `serie_lista.php`, "Novo Grupo" destaca G e declara `accesskey="N"`; em `tipo_procedimento_lista.php`, `accesskey="Fechar"` tem mais de um caractere e o navegador o ignora.
 
-O usuário aciona a tecla com `Alt` + letra no Chrome e no Edge e com `Alt` + `Shift` + letra no Firefox, em que `Alt` sem `Shift` abre o menu do navegador. As letras C, D, E e F ficam fora do padrão porque o navegador as consome antes da página: no Edge, `Alt+C` abre o Copilot; no Chrome e no Edge, `Alt+D` vai à barra de endereço e `Alt+E` e `Alt+F` abrem o menu. As demais letras acionam o elemento nos três navegadores, conforme teste de 2026-11 no Windows com Chrome 157, Edge 157 e Firefox 160 em perfil limpo.
+O usuário aciona a tecla com `Alt` + letra no Chrome e no Edge e com `Alt` + `Shift` + letra no Firefox, em que `Alt` sem `Shift` abre o menu do navegador. Use somente as letras de A a Z que passaram no teste de 2026-11 no Windows com Chrome 157, Edge 157 e Firefox 160 em perfil limpo, descontadas as exclusões abaixo. A regra vale para botões e rótulos em telas novas, alterações e revisões.
 
-| Comando | Letra | Letra no core e nos módulos |
+### Lista de exclusão de teclas de atalho de botões
+
+- `C` abre o Copilot no Edge.
+- `D` leva o foco à barra de endereço no Chrome e no Edge.
+- `E` e `F` abrem o menu no Chrome e no Edge.
+
+A exclusão vale nas duas caixas, inclusive quando o core usa a letra. A coluna de histórico abaixo registra o uso observado. A coluna de atalho dos módulos define a letra a aplicar.
+
+### Botões recorrentes e teclas de atalho predefinidas
+
+| Comando | Atalho dos módulos | Uso observado no core e nos módulos |
 |---|---|---|
 | Pesquisar | `P` | igual |
 | Novo, Nova | `N` | igual |
@@ -56,9 +66,17 @@ O usuário aciona a tecla com `Alt` + letra no Chrome e no Edge e com `Alt` + `S
 | Imprimir | `I` | igual |
 | Transportar | `T` | igual |
 | Voltar | `V` | igual |
+| Validar | `V` | `p` no core e `V` ou `v` na maioria dos módulos que usam atalho |
 | Limpar | `L` | igual |
+| Cadastrar | `s`, em `Cada<span class="infraTeclaAtalho">s</span>trar` | `C` |
+| Concluir | `u`, em `Concl<span class="infraTeclaAtalho">u</span>ir` | `C` no core; sem tecla nos módulos |
+| Remover | `m`, em `Re<span class="infraTeclaAtalho">m</span>over` | `S` ou sem tecla no core |
+| Gerar Planilha | `G` | `P`, a letra do Pesquisar |
+| Adicionar | `o`, em `Adici<span class="infraTeclaAtalho">o</span>nar` | `A` ou sem tecla |
 
-Cada letra aparece uma vez por página, entre botões e rótulos, sem distinção de maiúscula e minúscula. Fechar e Cancelar compartilham `a` porque não dividem a barra: Cancelar fica em `_cadastrar` e `_alterar`, e Fechar, em `_consultar` e na lista. Quando um rótulo de campo disputa a letra de um comando, o rótulo escolhe outra letra do próprio texto fora de C, D, E e F; a exceção é o Pesquisar, que, acionado também pelo Enter, cede a letra ao rótulo. Sem letra livre, o elemento sai sem `accesskey` e sem destaque.
+Use a mesma letra para o mesmo texto em todas as telas e módulos. Para botão fora da tabela, consulte os demais módulos e preserve a letra já adotada se ela for permitida e estiver livre nas telas em que o botão aparece. Se houver divergência ou nenhuma letra definida, escolha a primeira letra permitida do próprio texto que esteja livre em todas essas telas. Registre a escolha no mapa de atalhos da revisão.
+
+Cada letra aparece uma vez por página, entre botões e rótulos, sem distinção de maiúscula e minúscula. Fechar e Cancelar compartilham `a` porque não dividem a barra: Cancelar fica em `_cadastrar` e `_alterar`, e Fechar, em `_consultar` e na lista. Salvar e Cadastrar compartilham `s` pelo mesmo motivo: os dois gravam o formulário, e a tela tem um deles. Voltar e Validar usam `V`. Quando a mesma tela tiver os dois botões de um desses pares, ou dois botões com o mesmo texto, o primeiro leva a tecla e o outro sai sem `accesskey` e sem destaque. Quando um rótulo de campo disputa a letra de um comando, o rótulo escolhe outra letra permitida do próprio texto; a exceção é o Pesquisar, que, acionado também pelo Enter, cede a letra ao rótulo. Se um botão sem letra predefinida ficar sem letra livre, mantenha-o sem `accesskey` e sem destaque. Registre o motivo no mapa por modo. Rótulo de campo pode ficar sem tecla, sem o atributo ou com `accesskey=""`, como a maioria dos rótulos do core.
 
 ## Ordenação de grid
 
@@ -80,8 +98,8 @@ A verificação termina quando cada item abaixo tiver evidência ou estiver regi
 2. No navegador, em sessão do SEI com acesso à tela, em cada modo criado ou alterado:
    - depois do carregamento, `document.activeElement.id` é o elemento indicado em "Foco inicial";
    - Enter em campo de texto do filtro aciona o Pesquisar e aplica o filtro; no cadastro, aciona o Salvar e o servidor processa a gravação ou a validação. O navegador não envia o formulário pelo Enter em `select`: em filtro com foco em `select`, verifique a pesquisa pela troca de opção e pelo clique no Pesquisar;
-   - `[...document.querySelectorAll('[accesskey]')].filter(e => e.accessKey).map(e => e.accessKey.toLowerCase())` devolve letras sem repetição e sem `c`, `d`, `e` e `f`;
+   - `[...document.querySelectorAll('[accesskey]')].filter(e => e.accessKey).map(e => e.accessKey.toLowerCase())` devolve letras de A a Z sem repetição e fora da lista de exclusão. Compare cada botão com a tabela e confira as exceções registradas no mapa por modo;
    - com a barra inferior visível, a tecla de atalho de cada comando criado ou alterado aciona o botão do topo. No navegador controlado por Playwright, `page.keyboard.press('Alt+KeyP')` não aciona `accesskey` no Chromium; envie a tecla pelo CDP, com `modifiers: 1` (Alt), em três eventos `Input.dispatchKeyEvent`: `rawKeyDown`, `char` com `text` e `unmodifiedText` iguais à letra, e `keyUp`;
    - no primeiro acesso da ação na sessão, a coluna padrão exibe a seta selecionada na direção padrão: imagem `seta_acima_selecionada` ou `seta_abaixo_selecionada`, com título "Ordenar <Rótulo> Ascendente" ou "Descendente". O core guarda a última ordenação na sessão, por ação; uma ordenação anterior na mesma sessão muda o estado inicial;
    - a seta de outra coluna reordena os registros, move a seta selecionada e preserva os filtros; com paginação, a ordem vale entre as páginas.
-3. O `audit.py` de `sei-verificacao-pagina` não verifica foco, botão padrão, barras de comandos, teclas de atalho nem ordenação; seu `PASS` não cobre esta verificação. Sem navegador ou sem acesso à tela, registre o item 2 como pendente.
+3. O `audit.py` de `sei-verificacao-pagina` cobre no código as teclas de atalho e o `accesskey` da barra inferior (regras P11 a P16, seção "Teclas de atalho" da skill); a P16 avisa quando elementos podem compartilhar a letra no mesmo modo. Confirme no mapa por modo e no navegador se dois elementos estão visíveis e habilitados ao mesmo tempo. Compare as combinações de condições verdadeiras, inclusive em blocos `if` separados. Ele não verifica foco, botão padrão, presença da barra inferior, ordenação nem o acionamento da tecla no navegador; seu `PASS` não cobre o item 2. Sem navegador ou sem acesso à tela, registre o item 2 como pendente.

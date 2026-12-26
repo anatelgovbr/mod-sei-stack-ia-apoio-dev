@@ -126,7 +126,7 @@ def e_fixture(f):
     return "examples" in partes or "evals" in partes
 
 
-def detectar(todos, sem_dep):
+def detectar(todos, sem_dep, *, leitura=ler):
     plays = {}
     gates = {}
 
@@ -142,7 +142,7 @@ def detectar(todos, sem_dep):
         def corpo():
             nonlocal conteudo
             if conteudo is None:
-                conteudo = ler(f)
+                conteudo = leitura(f)
             return conteudo
 
         # agent-security-audit e o único que enxerga fixture, porque revisa a stack
@@ -198,6 +198,8 @@ def detectar(todos, sem_dep):
         if f.name in ("composer.json", "composer.lock", "package.json",
                       "package-lock.json", "requirements.txt", "go.mod",
                       "pom.xml", "Gemfile", "Cargo.toml"):
+            marca(plays, "sca-audit", f.as_posix())
+        elif "upstream" in f.parts and "cloudflare" in f.parts:
             marca(plays, "sca-audit", f.as_posix())
         elif "vendor" in f.parts:
             raiz = f.as_posix().split("/vendor/")[0]

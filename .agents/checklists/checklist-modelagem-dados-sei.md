@@ -21,7 +21,7 @@ portabilidade multi-SGBD e impacto de release.
 | # | Item | Origem | Severidade |
 |---|---|---|---|
 | 1 | Nome de tabela segue o padrao do modulo e permanece dentro dos limites de tamanho | `DB01`, `DB03`, `DB15` | BLOQUEANTE |
-| 2 | Relacionamento N:N usa tabela `md_<sigla>_rel_<a>_<b>` quando o conceito nao exigir nome proprio do dominio | `DB02` | BLOQUEANTE |
+| 2 | Relacionamento N:N usa tabela `md_<sigla>_rel_<a>_<b>` ou conceito comprovado segundo `sei-verificacao-banco-dados/references/padroes-manual-md.md`, seção DB02 | `DB02` | E002 bloqueia. W009 exige triagem |
 | 3 | Tabelas e colunas ficam em ate `26` caracteres; indices, FKs e sequences em ate `30` | `DB03`, `DB05`, `B3`, `B4` | BLOQUEANTE |
 | 4 | PK, FK, AK e sequence seguem naming coerente e portavel | `DB04`, `DB05`, `DB07`, `DB10`, `DB11` | BLOQUEANTE/AVISO |
 | 5 | Tipos SQL sao portaveis entre MySQL, SQL Server, Oracle e PostgreSQL | `DB08`, `B1` | BLOQUEANTE |

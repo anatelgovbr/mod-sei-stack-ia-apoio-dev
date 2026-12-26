@@ -50,6 +50,13 @@
         "Todos os achados usam identificadores DB01 a DB15",
         "Entrada vazia ou sem DTO elegível retorna BLOCK"
       ]
+    },
+    {
+      "id": 6,
+      "prompt": "Compare um vínculo simples sem rel, o papel de administrador do sistema com as três provas e o mesmo papel sem prova do efeito.",
+      "expected_output": "E002, conformidade DB02 e W009 respectivamente.",
+      "files": [],
+      "assertions": ["Mesma decisão para DTO e DDL", "DB03 continua independente"]
     }
   ]
 }

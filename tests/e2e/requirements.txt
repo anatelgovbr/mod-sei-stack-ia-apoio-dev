@@ -1,0 +1,4 @@
+# Versao do playwright igual a da imagem mcr.microsoft.com/playwright/python do ops/docker-e2e/Dockerfile.pw.
+playwright==1.60.0
+pytest==9.1.1
+pytest-playwright==0.9.0

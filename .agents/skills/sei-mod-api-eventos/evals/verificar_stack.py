@@ -361,5 +361,100 @@ class ReusoDoCoreTest(unittest.TestCase):
             self.assertGreaterEqual(len(caso['expectations']), 2)
 
 
+class CoerenciaManuaisCap1a6Test(unittest.TestCase):
+    def test_guardrails_aponta_arquitetura_modulos(self):
+        skill = (SKILLS / 'sei-guardrails-modulo/SKILL.md').read_text(encoding='utf-8')
+        destino = SKILLS / 'sei-guardrails-modulo/references/arquitetura-sei-modulos.md'
+        self.assertIn('references/arquitetura-sei-modulos.md', skill)
+        self.assertTrue(destino.is_file(), f'Arquivo ausente: {destino}')
+
+    def test_sem_assinaturas_inexistentes_na_stack(self):
+        proibidas = ['InfraLog::registrarLog', 'InfraLog::$TIPO_ERRO', 'InfraException::lancarValidacao']
+        ocorrencias = []
+        for arquivo in sorted((ROOT / '.agents').rglob('*')):
+            if not arquivo.is_file():
+                continue
+            if {'upstream', 'memory', 'evals'} & set(arquivo.parts):
+                continue
+            if arquivo.name.startswith('test_') and arquivo.suffix == '.py':
+                continue
+            if arquivo.suffix.lower() not in {'.md', '.py', '.php', '.txt', '.json', '.yaml', '.yml'}:
+                continue
+            texto = self._ler_texto(arquivo)
+            for assinatura in proibidas:
+                if assinatura in texto:
+                    ocorrencias.append(f'{arquivo.relative_to(ROOT)}: {assinatura}')
+        for arquivo in sorted((ROOT / '.agents/security').rglob('*')):
+            if arquivo.is_file() and 'excluirControlado(' in self._ler_texto(arquivo):
+                ocorrencias.append(f'{arquivo.relative_to(ROOT)}: excluirControlado(')
+        ocorrencias.extend(self._encontrar_montar_dto(ROOT / '.agents/checklists', SKILLS / 'sei-verificacao-banco-dados/examples'))
+        self.assertEqual([], ocorrencias)
+
+    def test_trava_montar_dto_detecta_checklist_e_exemplo(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            checklists = base / 'checklists'
+            exemplos = base / 'examples'
+            checklists.mkdir()
+            exemplos.mkdir()
+            (checklists / 'bad.md').write_text('- [ ] `montarDTO()` implementado.\n', encoding='utf-8')
+            (checklists / 'ok.md').write_text('- [ ] `montar()` implementado (divergência consciente: manual cita `montarDTO()`).\n', encoding='utf-8')
+            (exemplos / 'BadDTO.php').write_text('<?php class BadDTO { public function  &montarDTO() {} }\n', encoding='utf-8')
+            achados = self._encontrar_montar_dto(checklists, exemplos)
+            self.assertEqual(2, len(achados), achados)
+            self.assertTrue(any('bad.md' in a for a in achados), achados)
+            self.assertTrue(any('BadDTO.php' in a for a in achados), achados)
+            self.assertFalse(any('ok.md' in a for a in achados), achados)
+
+    @classmethod
+    def _encontrar_montar_dto(cls, pasta_checklists, pasta_exemplos):
+        achados = []
+        if pasta_checklists.is_dir():
+            for arquivo in sorted(pasta_checklists.rglob('*')):
+                if not arquivo.is_file():
+                    continue
+                for num, linha in enumerate(cls._ler_texto(arquivo).splitlines(), 1):
+                    if re.search(r'\bmontarDTO\s*\(', linha, re.IGNORECASE) and not re.search(r'diverg|manual', linha, re.IGNORECASE):
+                        achados.append(f'{arquivo.name}:{num}: montarDTO()')
+        if pasta_exemplos.is_dir():
+            for arquivo in sorted(pasta_exemplos.rglob('*')):
+                if not arquivo.is_file():
+                    continue
+                if re.search(r'\bfunction\s+&?\s*montarDTO\s*\(', cls._ler_texto(arquivo), re.IGNORECASE):
+                    achados.append(f'{arquivo.name}: function montarDTO(')
+        return achados
+
+    def test_ancora_prefixos_dto_existe(self):
+        checklist = (ROOT / '.agents/checklists/checklist-dto-infraphp-sei.md').read_text(encoding='utf-8')
+        referencia = (ROOT / '.agents/references/padrao-modelagem-dados.md').read_text(encoding='utf-8')
+        titulos = {ancora(t) for t in re.findall(r'^#{1,6} (.+?)\s*$', referencia, re.M)}
+        self.assertIn('padrao-modelagem-dados.md#dto-pk-e-fk', checklist)
+        self.assertIn('dto-pk-e-fk', titulos)
+
+    def test_db10_sem_instrucao_invertida(self):
+        manual_db = (SKILLS / 'sei-verificacao-banco-dados/references/padroes-manual-md.md').read_text(encoding='utf-8')
+        auditor_db = (SKILLS / 'sei-verificacao-banco-dados/audit.py').read_text(encoding='utf-8')
+        for nome, texto in [('padroes-manual-md.md', manual_db), ('audit.py', auditor_db)]:
+            self.assertNotIn('(sem prefixo md_)', texto, nome)
+            self.assertNotIn('**sem** prefixo `md_<sigla>`', texto, nome)
+        self.assertIn('seq_<tabela_funcional>', manual_db)
+
+    def test_encoding_assets_modulos_documentado(self):
+        agents = (ROOT / 'AGENTS.md').read_text(encoding='utf-8')
+        codificacao = (ROOT / '.agents/references/padrao-codificacao-php.md').read_text(encoding='utf-8')
+        for nome, texto in [('AGENTS.md', agents), ('padrao-codificacao-php.md', codificacao)]:
+            self.assertIn('.js', texto, nome)
+            self.assertIn('.css', texto, nome)
+            self.assertIn('swagger-ui', texto, nome)
+
+    @staticmethod
+    def _ler_texto(caminho):
+        try:
+            return caminho.read_text(encoding='utf-8')
+        except UnicodeDecodeError:
+            return caminho.read_text(encoding='latin-1', errors='replace')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

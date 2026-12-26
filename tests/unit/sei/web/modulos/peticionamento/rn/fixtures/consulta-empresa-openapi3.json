@@ -1,0 +1,43 @@
+{
+  "openapi": "3.0.1",
+  "info": {"title": "Consulta de empresa sintética", "version": "2.0"},
+  "servers": [{"url": "/consulta-empresa/v2"}],
+  "paths": {
+    "/empresa/{cnpj}": {
+      "parameters": [{"$ref": "#/components/parameters/CpfUsuario"}],
+      "get": {
+        "parameters": [{"name": "cnpj", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Empresa"}}}},
+          "404": {"description": "não encontrada"}
+        }
+      }
+    },
+    "/consulta": {
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Pedido"}}}},
+        "responses": {
+          "200": {"description": "ok", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Pessoa"}}}}}
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "CpfUsuario": {"name": "x-cpf-usuario", "in": "header", "required": true, "schema": {"type": "string"}}
+    },
+    "schemas": {
+      "Empresa": {
+        "allOf": [
+          {"$ref": "#/components/schemas/Identificacao"},
+          {"type": "object", "properties": {"situacao": {"$ref": "#/components/schemas/Situacao"}, "socios": {"type": "array", "items": {"$ref": "#/components/schemas/Socio"}}}}
+        ]
+      },
+      "Identificacao": {"type": "object", "properties": {"ni": {"type": "string"}, "nomeEmpresarial": {"type": "string"}}},
+      "Situacao": {"type": "object", "properties": {"codigo": {"type": "string"}, "data": {"type": "string", "format": "date"}}},
+      "Socio": {"type": "object", "properties": {"cpf": {"type": "string"}, "qualificacao": {"type": "string"}}},
+      "Pedido": {"type": "object", "properties": {"listaCpf": {"type": "array", "items": {"type": "string"}}, "tema": {"type": "string"}}},
+      "Pessoa": {"type": "object", "properties": {"cpf": {"type": "string"}, "nome": {"type": "string"}}}
+    }
+  }
+}

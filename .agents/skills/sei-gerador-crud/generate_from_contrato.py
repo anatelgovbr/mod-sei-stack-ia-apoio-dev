@@ -102,7 +102,10 @@ PAGE_LEVELS = DEFAULT_PAGE_LEVELS
 RESERVED_ACCESSKEYS_NAVEGADOR = {"c", "d", "e", "f"}
 RESERVED_ACCESSKEYS_CADASTRO = {"s", "a"}
 RESERVED_ACCESSKEYS_LISTA = {"n", "x", "a", "t", "r"}
-RESERVED_ACCESSKEYS_MSG = "(navegador: C, D, E, F; cadastro: S, A; lista: N, X, A, T, R)"
+RESERVED_ACCESSKEYS_MSG = (
+    f"(navegador: {', '.join(sorted(RESERVED_ACCESSKEYS_NAVEGADOR)).upper()}; "
+    "cadastro: S, A; lista: N, X, A, T, R)"
+)
 
 
 def set_page_levels(levels: int) -> None:
@@ -250,6 +253,7 @@ def validate_supported_input(data: dict) -> None:
                     "regrasGeracao.campoSinAtivo exige coluna sin_ativo do tipo char em colunas"
                 )
 
+    teclas_cadastro = set()
     if pk_count == 2:
         if data.get("regrasGeracao", {}).get("campoSinAtivo") is not None:
             raise ValueError(
@@ -279,6 +283,9 @@ def validate_supported_input(data: dict) -> None:
                     f"relacionamentosNn.{rel.get('tabelaOrigem')}.teclaAtalho '{tecla}' colide com tecla reservada da pagina "
                     + RESERVED_ACCESSKEYS_MSG
                 )
+            if tecla in teclas_cadastro:
+                raise ValueError(f"relacionamentosNn.{rel['tabelaOrigem']}.teclaAtalho: tecla repetida '{tecla}'")
+            teclas_cadastro.add(tecla)
 
     for relation in data.get("relacionamentos", []):
         if relation.get("coluna") not in field_names:
@@ -356,8 +363,8 @@ def validate_supported_input(data: dict) -> None:
         tecla = (campo_ui or {}).get("teclaAtalho")
         if tecla is None or tecla == "":
             continue
-        if not isinstance(tecla, str) or not re.fullmatch(r"[A-Za-z0-9]", tecla):
-            raise ValueError(f"ui.campos.{name}.teclaAtalho deve ser uma unica letra ou digito: {tecla!r}")
+        if not isinstance(tecla, str) or not re.fullmatch(r"[A-Za-z]", tecla):
+            raise ValueError(f"ui.campos.{name}.teclaAtalho deve ser uma unica letra de A a Z: {tecla!r}")
         reserved = RESERVED_ACCESSKEYS_NAVEGADOR | RESERVED_ACCESSKEYS_CADASTRO
         if name in relation_columns or pk_count == 2:
             reserved |= RESERVED_ACCESSKEYS_LISTA
@@ -366,6 +373,9 @@ def validate_supported_input(data: dict) -> None:
                 f"ui.campos.{name}.teclaAtalho '{tecla}' colide com tecla reservada da pagina "
                 + RESERVED_ACCESSKEYS_MSG
             )
+        if tecla.lower() in teclas_cadastro:
+            raise ValueError(f"ui.campos.{name}.teclaAtalho: tecla repetida '{tecla}' no cadastro")
+        teclas_cadastro.add(tecla.lower())
 
 
 def is_nn(data: dict) -> bool:
@@ -536,11 +546,6 @@ def developer_alerts(data: dict) -> list[str]:
         "O gerador corrige apenas textos padrão universais do CRUD; acentuação e termos de negócio devem vir revisados no contrato JSON.",
         f"Entidade no contrato: singular='{entity.get('singular', '')}', plural='{entity.get('plural', '')}', campoPrincipal='{entity.get('campoPrincipal', '')}'.",
     ]
-    table_name = entity.get("tabela", "")
-    if is_nn(data) and "_rel_" not in table_name:
-        alerts.append(
-            f"Tabela N:N '{table_name}' sem o padrão md_<sigla>_rel_<a>_<b>; o padrão de modelagem admite nome de conceito forte, confirme a escolha."
-        )
     for relation in data.get("relacionamentos", []):
         if relation["coluna"] != physical_pk_name(relation["tabelaReferencia"]):
             alerts.append(
@@ -1083,7 +1088,7 @@ def render_lista_nn(data: dict) -> str:
         rel_base = class_base(rel["tabelaOrigem"])
         rel_var = f"$numId{rel_base}"
         label = rel.get("rotulo", rel_base)
-        ak = nn_accesskey(rel)
+        ak_attr, label_html = _label_with_accesskey(label, nn_accesskey(rel))
         filter_apply += (
             f"  {rel_var} = PaginaSEI::getInstance()->recuperarCampo('sel{rel_base}');\n"
             f"  if ({rel_var}!=='') {{\n"
@@ -1093,8 +1098,8 @@ def render_lista_nn(data: dict) -> str:
         filter_selects += f"  $strItensSel{rel_base} = {rel['classeInt']}::{rel['metodoInt']}('', 'Todos', {rel_var});\n"
         filter_form += (
             f"  <?php\n  PaginaSEI::getInstance()->abrirAreaDados('5em');\n  ?>\n"
-            f'  <label id="lbl{rel_base}" for="sel{rel_base}" accesskey="{ak}" class="infraLabelOpcional">'
-            f"{_label_with_accesskey(label, ak)}:</label>\n"
+            f'  <label id="lbl{rel_base}" for="sel{rel_base}"{ak_attr} class="infraLabelOpcional">'
+            f"{label_html}:</label>\n"
             f'  <select id="sel{rel_base}" name="sel{rel_base}" onchange="this.form.submit();" '
             f'class="infraSelect" tabindex="<?=PaginaSEI::getInstance()->getProxTabDados()?>" >\n'
             f"  <?=$strItensSel{rel_base}??false?>\n  </select>\n"
@@ -1335,7 +1340,7 @@ def render_cadastro_nn(data: dict) -> str:
         rel_base = class_base(rel["tabelaOrigem"])
         pk_attr_here = pk1_attr if rel == nn_rels[0] else pk2_attr
         label = rel.get("rotulo", rel_base)
-        ak = nn_accesskey(rel)
+        ak_attr, label_html = _label_with_accesskey(label, nn_accesskey(rel))
         select_vars += (
             f"  $numId{rel_base} = PaginaSEI::getInstance()->recuperarCampo('sel{rel_base}');\n"
             f"  if ($numId{rel_base} !=='') {{\n"
@@ -1355,7 +1360,7 @@ def render_cadastro_nn(data: dict) -> str:
         )
         select_form_blocks += (
             f"<?php\nPaginaSEI::getInstance()->abrirAreaDados('5em');\n?>\n"
-            f'  <label id="lbl{rel_base}" for="sel{rel_base}" accesskey="{ak}" class="infraLabelObrigatorio">{_label_with_accesskey(label, ak)}:</label>\n'
+            f'  <label id="lbl{rel_base}" for="sel{rel_base}"{ak_attr} class="infraLabelObrigatorio">{label_html}:</label>\n'
             f'  <select id="sel{rel_base}" name="sel{rel_base}" class="infraSelect" '
             f'tabindex="<?=PaginaSEI::getInstance()->getProxTabDados()?>" <?=$strDesabilitar?>>\n'
             f"  <?=$strItensSel{rel_base}??false?>\n  </select>\n"
@@ -1379,7 +1384,6 @@ def render_cadastro_nn(data: dict) -> str:
         extra_ids.append(html_name)
         col_ui = col.get("_ui") or {}
         ak = (col_ui.get("teclaAtalho") or "").lower()
-        ak_attr = f' accesskey="{ak}"' if ak else ""
         artigo = column_article(col)
         extra_post_block += (
             f"      $obj{base}DTO->set{col_attr}(PaginaSEI::POST('{html_name}'));\n"
@@ -1390,7 +1394,7 @@ def render_cadastro_nn(data: dict) -> str:
         )
         col_is_required = col.get("obrigatorio", False)
         col_label_class = "infraLabelObrigatorio" if col_is_required else "infraLabelOpcional"
-        label_html = _label_with_accesskey(col_label, ak)
+        ak_attr, label_html = _label_with_accesskey(col_label, ak)
         if col["tipoBanco"] in {"datetime", "date", "timestamp"}:
             is_datetime = col_attr.startswith("Dth")
             mascara = "infraMascaraDataHora" if is_datetime else "infraMascaraData"
@@ -1608,7 +1612,12 @@ def render_cadastro_nn(data: dict) -> str:
 
 def nn_accesskey(rel: dict) -> str:
     """Tecla do rotulo de uma entrada de relacionamentosNn: teclaAtalho ou primeira letra do rotulo."""
-    return (rel.get("teclaAtalho") or rel.get("rotulo") or class_base(rel["tabelaOrigem"]))[0].lower()
+    tecla = rel.get("teclaAtalho")
+    if tecla is None or tecla == "":
+        tecla = (rel.get("rotulo") or class_base(rel["tabelaOrigem"]))[0]
+    if not isinstance(tecla, str) or not re.fullmatch(r"[A-Za-z]", tecla):
+        raise ValueError(f"relacionamentosNn.{rel['tabelaOrigem']}.teclaAtalho deve ser uma unica letra de A a Z")
+    return tecla.lower()
 
 
 def list_search_command(filter_accesskeys) -> str:
@@ -1767,8 +1776,7 @@ def render_lista(data: dict) -> str:
             filter_select_parts.append(
                 f"$strItensSel{sel_key} = {rel_base}INT::{rel_helper}('', 'Todos', {rel_var});"
             )
-            label_html = _label_with_accesskey(rel_label, rel_accesskey)
-            accesskey_attr = f' accesskey="{rel_accesskey.lower()}"' if rel_accesskey else ""
+            accesskey_attr, label_html = _label_with_accesskey(rel_label, rel_accesskey)
             filter_form_parts.append(
                 "PaginaSEI::getInstance()->abrirAreaDados('5em');\n"
                 "?>\n"
@@ -2273,9 +2281,7 @@ def render_cadastro(data: dict) -> str:
             label_class = (
                 "infraLabelObrigatorio" if f["required"] else "infraLabelOpcional"
             )
-            label_html = _label_with_accesskey(f["label"], f["accesskey"])
-
-            accesskey_attr = f' accesskey="{f["accesskey"].lower()}"' if f["accesskey"] else ""
+            accesskey_attr, label_html = _label_with_accesskey(f["label"], f["accesskey"])
             if f["is_fk"]:
                 sel_id = f"sel{f['sel_key']}"
                 block = (
@@ -2546,19 +2552,17 @@ def _html_id(field: dict) -> str:
     return f"txt{field['suffix']}"
 
 
-def _label_with_accesskey(label: str, accesskey: str) -> str:
-    """Wrap the access key character in the label with infraTeclaAtalho span."""
+def _label_with_accesskey(label: str, accesskey: str) -> tuple[str, str]:
+    """Monta o atributo e o destaque com a mesma letra e caixa do rotulo."""
     if not accesskey:
-        return label
-    lower = accesskey.lower()
-    idx = label.lower().find(lower)
-    if idx >= 0:
-        return (
-            label[:idx]
-            + f'<span class="infraTeclaAtalho">{label[idx]}</span>'
-            + label[idx + 1 :]
-        )
-    return f'<span class="infraTeclaAtalho">{accesskey}</span>{label}'
+        return "", label
+    idx = label.lower().find(accesskey.lower())
+    if idx < 0:
+        label = accesskey + label
+        idx = 0
+    letter = label[idx]
+    highlighted = label[:idx] + f'<span class="infraTeclaAtalho">{letter}</span>' + label[idx + 1:]
+    return f' accesskey="{letter}"', highlighted
 
 
 def scope_filter_line(data: dict, base: str, indent_text: str = "    ") -> str:

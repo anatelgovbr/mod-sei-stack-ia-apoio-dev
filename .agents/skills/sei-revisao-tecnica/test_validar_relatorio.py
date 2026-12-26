@@ -104,6 +104,22 @@ class TestValidarRelatorio(unittest.TestCase):
         _, avisos = validar(APROVADO + "\n\nNota fora do relatório sobre a revisão.\n")
         self.assertTrue(any(a.startswith('F13') for a in avisos))
 
+    def test_f13_excecoes_somente_na_posicao_documentada(self):
+        vazio = APROVADO.split('| 1 |')[0] + '\n### Passo a passo do achado\n'
+        frase = 'Nao encontrei desvios tecnicos relevantes no escopo efetivamente executado.'
+        ausencia = 'G8 NOT_APPLICABLE por ausência de controladores no escopo.'
+        sem_achados = vazio.replace('### Achados\n', '### Achados\n\n' + frase + '\n')
+        sem_porta = APROVADO.replace('| Gate |', ausencia + '\n\n| Gate |')
+        for texto in [sem_achados, sem_porta]:
+            self.assertEqual(([], []), validar(texto))
+        for texto in (APROVADO + frase, vazio + frase, APROVADO + ausencia,
+                      APROVADO + '**Nota livre**', APROVADO + '**Achado sem ID**',
+                      sem_porta.replace(ausencia, ausencia + '\n' + ausencia),
+                      sem_porta.replace(ausencia, 'Prosa livre.'),
+                      APROVADO.replace('### Achados\n', '### Achados\n' + frase + '\n')):
+            with self.subTest(trecho=texto[-70:]):
+                self.assertTrue(any(a.startswith('F13') for a in validar(texto)[1]))
+
     def test_bloco_markdown_externo_passa(self):
         """O relatório é emitido dentro de ```markdown para colar certo no GitLab."""
         erros, avisos = validar('```markdown\n' + APROVADO + '```\n')

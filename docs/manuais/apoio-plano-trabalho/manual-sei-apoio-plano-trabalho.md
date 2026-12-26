@@ -1,4 +1,4 @@
-![Logotipo do SEI](imagens/logo-sei.svg)
+![Logotipo do SEI](imagens_manual-sei-apoio-plano-trabalho/logo-sei.svg)
 
 # Manual de Administração do módulo Apoio a Plano de Trabalho
 
@@ -121,7 +121,7 @@ Use esta tarefa para definir o documento modelo de um item que ainda não tem as
 1. Abra o plano, como explica [Como consultar as etapas e os itens de um plano](#como-consultar-as-etapas-e-os-itens-de-um-plano).
 2. Na linha do item, selecione o ícone **Associar Protocolo Modelo**. O SEI abre a janela **Associar Protocolo Modelo** sobre a lista.
 
-![Janela Associar Protocolo Modelo aberta sobre a lista de itens do plano, com Plano de Trabalho, Etapa e Item de Etapa preenchidos, o campo Protocolo do Documento Modelo vazio e os botões Salvar e Cancelar](imagens/janela-associar-protocolo-modelo.png)
+![Janela Associar Protocolo Modelo aberta sobre a lista de itens do plano, com Plano de Trabalho, Etapa e Item de Etapa preenchidos, o campo Protocolo do Documento Modelo vazio e os botões Salvar e Cancelar](imagens_manual-sei-apoio-plano-trabalho/janela-associar-protocolo-modelo.png)
 
 *Janela Associar Protocolo Modelo em ambiente de teste, com plano, etapa e item fictícios.*
 

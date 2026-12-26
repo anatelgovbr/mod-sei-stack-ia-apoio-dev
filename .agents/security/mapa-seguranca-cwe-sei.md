@@ -160,7 +160,7 @@ Há ainda fichas sem linha correspondente aqui: `CWE-16.md` (configuração), `C
 
 ## Saídas opcionais
 
-Quando o usuário pedir PDF, JSON ou texto de issues, o próprio pedido traz o formato e os caminhos. Modelos prontos em [prompts-exemplo.md, seção Variações de saída da revisão técnica](../../docs/stack_ai/prompts-exemplo.md#variações-de-saída-da-revisão-técnica).
+Quando o usuário pedir PDF, JSON ou texto de issues, use o caminho solicitado. Para PDF sem caminho, use `specs/relatorios/relatorio-<slug>-<AAAA-MM-DD-HHhMM>.pdf` e o carimbo da revisão. A conversão de severidade do JSON direto do OWASP fica restrita a esse modo. Na revisão técnica, preserve os rótulos SEI e forneça os dados validados em memória ao formatador. Modelos prontos em [prompts-exemplo.md, seção Variações de saída da revisão técnica](../../docs/stack_ai/prompts-exemplo.md#variações-de-saída-da-revisão-técnica).
 
 Use os dados da revisão solicitada e informe explicitamente o JSON ao gerador preparado. A preparação ou alteração do gerador é uma tarefa separada. As saídas opcionais preservam o resultado da revisão e não autorizam abrir issues em ferramentas externas.
 

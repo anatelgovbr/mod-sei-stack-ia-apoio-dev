@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Testes de integracao do SEI: RN real, banco real e servidor de e-mail real, no servico integracao do
+     ops/docker-e2e/docker-compose.yml. Cada teste roda em um processo, como uma requisicao. -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="/usr/local/qa/vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="bootstrap.php"
+         cacheDirectory="/tmp/phpunit-integracao"
+         colors="true"
+         processIsolation="true">
+    <testsuites>
+        <testsuite name="modulos">
+            <directory>sei/web/modulos</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

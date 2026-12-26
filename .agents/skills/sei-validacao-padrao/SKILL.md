@@ -63,9 +63,61 @@ Sem o pacote ou sem os fontes do core, registrar a análise estática como verif
 
 Para interface criada ou alterada, inclusive HTML, CSS, JS e componentes por hook sem PHP alterado, aplique `.agents/references/padrao-acessibilidade-cores-sei.md`. Registre a cobertura dos esquemas e das superfícies afetadas separadamente do resultado dos auditores estáticos; sem evidência suficiente, informe a verificação pendente.
 
+Quando a mudança tocar `.js` ou `.css` próprios sob `modulos/**`, confirme que permanecem em ISO-8859-1, sem BOM, sem `U+FFFD` e **sem bytes não-ASCII em UTF-8 válido** (conforme `AGENTS.md`, seção "Qualidade Mínima", e `.agents/references/padrao-codificacao-php.md`, seção "Diagnostico de acento quebrado"), preservando bibliotecas de terceiros já versionadas em UTF-8 (ex.: `*/ws/swagger-ui/*`). Validar apenas "convertibilidade para `iso-8859-1`" não basta: um arquivo salvo em UTF-8 com acentos (`não`) decodifica e converte sem erro, mas renderiza mojibake (`nÃ£o`) sob `charset="iso-8859-1"`.
+
+Como `.gitattributes` e `sei-verificacao-pagina/audit.py` cobrem apenas `.php`, rode `file <arquivo>` em Linux/Git Bash (esperado `ASCII` ou `ISO-8859`, nunca `UTF-8` em assets próprios) ou o comando abaixo sobre arquivos modificados, em stage e não rastreados (para commit já criado, troque `HEAD` por `HEAD~1..HEAD` na listagem):
+
+```bash
+python3 - <<'PY'
+import pathlib, subprocess
+pats = [
+    "fontes/sei/src/main/php/sei/web/modulos/**/*.js",
+    "fontes/sei/src/main/php/sei/web/modulos/**/*.css",
+    "fontes/sei/src/main/php/sip/web/modulos/**/*.js",
+    "fontes/sei/src/main/php/sip/web/modulos/**/*.css",
+]
+files = sorted(set(
+    subprocess.check_output(["git", "diff", "--name-only", "HEAD", "--", *pats], text=True).splitlines()
+    + subprocess.check_output(["git", "diff", "--cached", "--name-only", "--", *pats], text=True).splitlines()
+    + subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "--", *pats], text=True).splitlines()
+))
+bad = []
+for f in files:
+    if "swagger-ui" in f or not pathlib.Path(f).is_file():
+        continue
+    raw = pathlib.Path(f).read_bytes()
+    if raw.startswith(b"\xef\xbb\xbf"):
+        bad.append((f, "BOM"))
+        continue
+    if any(b >= 0x80 for b in raw):
+        try:
+            raw.decode("utf-8")
+            bad.append((f, "UTF8_OU_FFFD"))
+        except UnicodeDecodeError:
+            pass
+print(f"ASSETS: {len(files)} ERROS: {bad}")
+raise SystemExit(1 if bad else 0)
+PY
+```
+
+## Diagnóstico no navegador com Playwright
+
+Quando o desenvolvedor pedir diagnóstico no navegador e definir o cenário, acione `webapp-testing` como apoio. Se ele já pediu a skill pelo nome, aplique este procedimento diretamente, sem nova chamada. Aproveite da seção “Reconnaissance-Then-Action” a inspeção da página renderizada e a identificação de seletores. No SEI, siga o fluxo abaixo em vez de executar os exemplos genéricos ou `scripts/with_server.py`.
+
+1. **Delimite o cenário.** Identifique tela, perfil de teste, ação e resultado esperado. Consulte o requisito ancorado, o menor caso em `tests/e2e/sei/`, os auxiliares em `tests/e2e/helpers/` e a preparação dos dados em `tests/e2e/seeds/`. Examine as evidências disponíveis antes de repetir o teste. Se faltar um caso, registre a lacuna. Só altere a suíte se o pedido incluir esse trabalho.
+2. **Confirme o isolamento.** Siga “Testes e2e” de `ops/README.md`. Confira rede e volume de banco do projeto `sei-e2e` separados do desenvolvimento, ausência de rodada concorrente de integração ou E2E e disponibilidade para recriar o banco descartável. O serviço `pw` compartilha a rede do `httpd` de teste. No host, `localhost:8000` pode abrir o desenvolvimento. Não use sessão compartilhada. O E2E padrão não inclui Solr nem JODConverter. Se houver dúvida, limite-se às evidências existentes.
+3. **Respeite os limites de escrita.** Se o teste exigir gravação de negócio ou mudança de preferência, apresente a divergência entre a ADR-SEI-005, “Consequências”, e o README da raiz, “Testes e2e”, item 4. Aguarde decisão do desenvolvedor conforme “Ambiente e dados” de `.agents/references/padrao-acessibilidade-cores-sei.md`.
+4. **Execute o caso selecionado.** Preserve evidências anteriores e use os comandos do README da raiz, “Como rodar”, com o caminho do teste relativo a `tests/e2e/`. Para registrar também o sucesso, acrescente `--tracing on`. A repetição direta com `run --rm --no-deps pw` exige ambiente preparado e não restaura o banco. Para `test_documento_visualizacao.py`, siga o cabeçalho do arquivo e as condições de `ops/README.md`. Nunca ative `SEI_E2E_ISOLADO` globalmente.
+5. **Investigue a navegação.** Use a fixture `page` do pytest e `entrar_no_sei(page)` ou `entrar_no_acesso_externo(page)` de `helpers.login`. Siga os menus e links assinados. Na janela, modal ou quadro correto, prefira papel e nome acessível ou ID estável. Compare a última ação bem-sucedida com o primeiro estado inesperado. Aguarde o efeito observável com `expect`. Rede ociosa (`networkidle`) e pausas fixas não comprovam que a tela está pronta.
+6. **Proteja as evidências.** Examine localmente a captura e o `trace.zip` em `tests/e2e/test-results/`. Se necessário, observe `console` e `pageerror` antes da ação. Mantenha os artefatos privados. Omita credenciais, cookies, links assinados, dados pessoais, HTML integral e logs brutos.
+7. **Delimite a cobertura.** Separe os dados preparados pelo seed, o estado observado no navegador e o que as asserções exigem. Para cada condição do requisito, indique se um erro faria o teste falhar. Registre cobertura parcial quando os dados não distinguirem os comportamentos. Chromium sozinho não comprova atalhos em Chrome, Edge e Firefox nem contraste em todos os esquemas.
+8. **Informe o resultado.** Registre comando, ambiente, caso, esperado, observado, evidências e pendências. Diferencie falhas de infraestrutura, seed, teste, aplicação e restauração. Sem prova da causa, registre a hipótese. Confira o código de saída e a confirmação de restauração do executor. O trace não comprova a restauração. Se ela falhar, a rodada falhou mesmo com o pytest aprovado.
+
 ## Smoke manual (sempre que mexer em UI/ação)
 
 Cenários mínimos a testar. Para página ou ação PHP criada ou alterada, mantenha os cenários abaixo conforme os gates do artefato. Quando não houver página nem ação PHP criada ou alterada e a mudança for apenas visual, identifique os caminhos de ação, permissão, link, entrada e sessão afetados; quando um cenário não tiver relação com a mudança, registre-o como não aplicável com o motivo.
+
+Aproveite as evidências de `webapp-testing` apenas nos cenários efetivamente exercitados. Registre à parte os itens que exigem confirmação manual.
 
 1. **Cenário principal**: fluxo happy path funciona
 2. **Sem permissão**: usuário sem recurso recebe erro de autorização

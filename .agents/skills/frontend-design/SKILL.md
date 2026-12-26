@@ -1,6 +1,6 @@
 ---
 name: frontend-design
-description: Guidance for distinctive, intentional visual design when building new UI or reshaping an existing one. Helps with aesthetic direction, typography, and making choices that don't read as templated defaults.
+description: "Acione frontend-design apenas por pedido nominal do usuário ou chamada expressa de outra skill. Orienta composição, tipografia e direção visual de interfaces. Avalia a apresentação do HTML na revisão técnica."
 license: Complete terms in LICENSE.txt
 ---
 

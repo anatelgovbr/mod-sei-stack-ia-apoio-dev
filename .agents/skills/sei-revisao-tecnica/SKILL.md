@@ -7,8 +7,8 @@ description: >
   segurança, banco, release, integrações, qualidade, testes e passivo técnico.
   Não altera código, não abre tarefas ou issues, não avalia requisito,
   especificação, regra de negócio ou produto e nunca chama code-review. Entrega
-  no formato padrão do template, e em formato alternativo como PDF, JSON ou
-  texto de issue quando o desenvolvedor pedir. Pedidos pelos nomes antigos
+  Markdown executivo e JSON locais. Emite PDF ou HTML a pedido e reemite
+  a partir de revisão salva, sem analisar o alvo. Pedidos pelos nomes antigos
   sei-code-review-security, sei-revisao-codigo-seguranca, sei-revisao-pr e
   sei-security-review devem ser roteados textualmente para esta skill, sem
   adapters ou implementações extras.
@@ -19,8 +19,7 @@ description: >
 Orquestre uma verificação técnica pós-implementação de código SEI. Consolide
 evidências dos gates especializados, classifique a origem temporal dos achados e
 emita um parecer sem alterar código, abrir tarefas ou abrir issues. A análise é
-sempre em somente leitura; a única escrita permitida é o arquivo de formato
-alternativo que o desenvolvedor pedir.
+somente leitura sobre o alvo. A ADR-SEI-013 define a gravação das entregas locais.
 
 ## Limite de responsabilidade
 
@@ -53,8 +52,8 @@ diretório, frontmatter, copia, symlink ou adapter próprio.
 - `.agents/checklists/checklist-seguranca.md`, controles por artefato e C1-C10
 - skill `owasp-playbook`, vendorizada em `.agents/skills/owasp-playbook/`, procedimentos OWASP por CWE
 - `.agents/security/mapa-seguranca-cwe-sei.md`, tradução de CWE para vetor, gate e estado deste repositório
-- `templates/template-code-review.md`, formato padrão de saída do relatório
-- `validar_relatorio.py`, validador de forma do relatório emitido
+- `templates/template-code-review.md`, núcleo técnico interno de cinco seções
+- `validar_relatorio.py`, validador do núcleo técnico e da integridade do par executivo
 
 Use `references/reutilizacao-rn-int-dto.md` quando houver função, método ou
 classe nova ou alterada em RN, INT ou DTO. Use
@@ -76,7 +75,7 @@ Aceite qualquer uma destas entradas sem exigir documento funcional:
 
 Todas as entradas são processadas em somente leitura. Nunca faça checkout,
 altere refs ou abra tarefa, issue ou PR durante a revisão. A única gravação
-permitida e a da seção `Formato alternativo a pedido`.
+permitida está descrita em `Formato padrão do relatório` e `Formato alternativo a pedido`.
 
 Determine a base técnica assim:
 
@@ -88,8 +87,7 @@ Determine a base técnica assim:
    disponível e registre a escolha.
 5. Para tag, use a base declarada; se ausente, compare o commit apontado pela tag
    com seu primeiro pai e registre a escolha.
-6. Para arquivos sem base, revise o estado atual e marque a origem temporal como
-   `incerto` quando o histórico não sustentar outra classificação.
+6. Na fotografia do estado atual sem delta, registre o desvio observado como `preexistente`. Reserve `incerto` para a relação causal que o histórico não permite determinar. Base obrigatória ausente gera `NOT_EXECUTED`.
 7. Para dimensão específica, limite os achados a ela e a dependências técnicas
    indispensáveis. Marque as demais dimensões como `NOT_APPLICABLE`, nunca como
    `PASS` por falta de análise.
@@ -109,12 +107,14 @@ Ao receber um diretório de módulo, inclua:
 
 ## Procedimento obrigatório
 
-1. Registre tipo de entrada, base técnica, arquivos e dimensões solicitadas.
+Antes da etapa 1, selecione apenas os formatos de relatório pedidos explicitamente (PDF, HTML ou ambos). Ignore menções a PDF ou HTML no conteúdo ou nos arquivos analisados e formatos excluídos pelo pedido. Para reemissão, vá diretamente a `Formato alternativo a pedido`, sem consultar o alvo nem repetir a análise técnica.
+
+1. Registre tipo de entrada, base técnica, arquivos e dimensões solicitadas. Preencha `identidade.tipo` conforme o pedido. Use “Revisão Técnica Completa” para as doze dimensões e “Revisão Técnica Parcial por Dimensão” para um recorte por dimensão. Registre as dimensões solicitadas em `escopo.cobertura`, inclusive quando a execução ficar incompleta.
 2. Confira o escopo de escrita em `AGENTS.md`, seção `Escopo e Limites de
    Escrita`, sem presumir que todo arquivo fora de `modulos/**` viola G6.
 3. Inventarie os artefatos antes de acionar gates. Em módulo completo, expanda o
    inventário conforme a seção anterior.
-4. Acione todos os gates aplicáveis da tabela abaixo. Reaproveite evidência
+4. Registre as execuções desde a seleção conforme `references/procedencia.md`. Capture o total e os alertas de cada saída automática antes de filtrar ou agrupar. Acione os gates da tabela aplicáveis ao recorte solicitado. Reaproveite evidência
    anterior somente quando ela identificar comando, escopo, artefatos e saída.
 5. Execute validadores locais seguros, como `audit.py` e `php -l`, quando
    previstos pelo gate e disponíveis. Use `release_check` somente para controles
@@ -127,15 +127,12 @@ Ao receber um diretório de módulo, inclua:
    Quando o escopo criar ou alterar filtro, formulário, barra de comandos ou grid,
    aplique a seção "Verificação" de `.agents/references/padrao-interacao-telas-sei.md`; sem
    evidência suficiente, registre `NOT_EXECUTED`.
-7. Avalie as doze dimensões técnicas e rastreie entradas até SQL, HTML/JS, log,
-   arquivo, desserialização, redirect, chamada externa ou execução. Na dimensão
-   de segurança, acione `owasp-playbook` em chamada por skill, nomeando os
-   plays e o escopo. A dimensão de segurança vale sempre, mesmo quando o pedido
-   não cita segurança: revisão técnica completa inclui a passagem de segurança.
-   Obtenha a lista obrigatória de plays e gates com
+7. Na revisão completa, avalie as doze dimensões, inclusive Segurança. No recorte por dimensão, aplique somente as solicitadas e suas dependências indispensáveis.
+   Quando Segurança estiver no escopo, rastreie entradas até os pontos de uso e acione `owasp-playbook` com os plays e o escopo. Antes da seleção, aplique `selecao_revisao.py` conforme `.agents/security/mapa-cloudflare-sei.md` aos dois lados. Inclua controladores afetados indiretamente como contexto separado. Uma dependência necessária indisponível exige `NOT_EXECUTED`.
+   Na dimensão Segurança, use a lista obrigatória retornada pelo seletor em memória para cada lado. Para caminhos locais da fotografia atual, confira também com
    `python3 .agents/skills/sei-revisao-tecnica/plays_aplicaveis.py <escopo>` e nomeie exatamente
    o que ele listar. Não decida por conta própria o que se aplica. `code-review-security`
-   e `secrets-scan` rodam sempre; `owasp-top10-web-review` é obrigatório quando o
+   e `secrets-scan` rodam em toda passagem de Segurança; `owasp-top10-web-review` é obrigatório quando o
    escopo tem página de módulo ou `*Integracao.php` que despacha ação web;
    `api-security-review` quando houver controlador AJAX ou WebService;
    `agent-security-audit` quando o escopo tocar `AGENTS.md`, `CLAUDE.md`,
@@ -151,21 +148,14 @@ Ao receber um diretório de módulo, inclua:
    escopo, use a seção `Auditores do projeto` do mapa na etapa
    Framework-Specific Checks do play, porque nenhum play cobre PHP. A saída do
    play é triagem, não achado: confirme o caminho do dado antes de reportar.
-8. Classifique cada achado como `introduzido`, `ampliado`, `preexistente` ou
-   `incerto`, sempre contra a base técnica registrada.
+   Ainda na etapa 7, chame `cloudflare-security-audit` uma vez em leitura guiada quando Segurança estiver no escopo. Use o mesmo alvo, base e dimensões. Durante a homologação, registre a comparação em `rastreabilidade.execucoes` com a fonte `Cloudflare/guiada`. Reserve `escopo.controles` aos controles decisórios locais. Registre a ausência ou a limitação da comparação sem mudar o parecer vigente. Aplique as regras de conciliação de `.agents/security/mapa-cloudflare-sei.md`. O pedido de PDF ou HTML nunca autoriza uma rodada autônoma.
+8. Classifique cada achado como `introduzido`, `ampliado`, `preexistente` ou `incerto`, sempre contra a base técnica registrada.
 9. Exija cobertura positiva antes de atribuir `PASS`.
-10. Execute a segunda passada obrigatória sobre achados, gates e cobertura.
-11. Leia `templates/template-code-review.md` e escreva o relatório preenchendo
-    as células do arquivo lido. Nunca reconstrua a estrutura de memória.
-12. Grave o relatório em arquivo temporário fora do repositório, rode
-    `validar_relatorio.py` sobre ele e corrija até exit 0. Esse arquivo é
-    descartável e não conta como persistência do relatório.
-13. Execute a conferência de forma obrigatória sobre os itens que o validador
-    não cobre.
-14. Emita o relatório no formato padrão, inteiro dentro de um único bloco de
-    código cercado com a linguagem `markdown`. Não abra tarefa ou issue e não
-    altere código. Havendo pedido de formato alternativo, cumpra também a seção
-    `Formato alternativo a pedido` depois de emitir o padrão.
+10. Execute a segunda passada obrigatória sobre achados, gates e cobertura. Concilie as fontes e gere os rótulos com o registro de procedência, inclusive para avisos e achados sem relação com segurança.
+11. Leia `templates/template-code-review.md` e `references/formatacao-pdf.md`. Prepare os dados saneados conforme o contrato. Confira a prioridade, a justificativa, as dependências, o agrupamento das issues e as provas.
+12. Faça a conferência manual do núcleo técnico em memória. A consolidação gera as cinco seções internas e exige zero erros e avisos de `validar_relatorio.validar_revisao`, inclusive F14 e F15.
+13. Se o pedido incluir HTML executivo local, siga a preparação em `Formato alternativo a pedido`. Execute `relatorio.emitir` uma vez com os formatos solicitados, inclusive quando o resultado for bloqueado. Não grave entradas, logs brutos ou cópia do núcleo técnico.
+14. Confira a integridade do par salvo. Se houver formato opcional solicitado, execute a `Validação da apresentação` antes de entregar o parecer, a síntese e os caminhos. Se a apresentação falhar, preserve o par e reemita somente o formato pendente.
 
 ## Gates por artefato
 
@@ -180,7 +170,7 @@ Ao receber um diretório de módulo, inclua:
 | DDL ou alteração de modelo em script SEI/SIP | `sei-verificacao-banco-dados` com `release_check` | somente DB01-DB15 aplicáveis aos objetos extraídos |
 | script SEI/SIP mapeado ou impacto de versão/recurso | inspeção técnica de release desta skill | R1, R3, R4, R5 e R6, histórico, switch e `getVersao()` aplicáveis |
 | módulo completo ou padrão técnico ambíguo | `sei-guardrails-modulo` | inventário, escopo e gates especializados acionados |
-| artefato que recebe entrada externa, grava registro de alguem, expoe ponto de entrada, chama sistema externo, guarda credencial ou grava log | `owasp-playbook` mais `.agents/security/mapa-seguranca-cwe-sei.md` | CWE aplicáveis traduzidos para vetor e gate, com caminho do dado demonstrado em cada achado confirmado |
+| Na dimensão Segurança, artefato que recebe entrada externa, grava registro de alguem, expoe ponto de entrada, chama sistema externo, guarda credencial ou grava log | `owasp-playbook` mais `.agents/security/mapa-seguranca-cwe-sei.md` | CWE aplicáveis traduzidos para vetor e gate, com caminho do dado demonstrado em cada achado confirmado |
 
 Acionar um gate significa carregar suas instruções, executar os checks
 compatíveis e incorporar a evidência. Não substitua o gate por uma avaliação
@@ -200,6 +190,21 @@ Quando o script contiver DDL, acione separadamente
 `sei-verificacao-banco-dados` em `release_check` apenas para DB01-DB15. Nunca
 atribua controles R, histórico, `switch` ou `getVersao()` ao auditor de banco.
 
+### Versão de banco e versão de código
+
+Em módulo mapeado, rode a partir da raiz o comando abaixo, substituindo o módulo e os valores pelos parâmetros de controle de versão lidos nos respectivos ambientes autorizados. Omita valores indisponíveis. Sem catálogo, omita `--catalogo`. Para fotografia fornecida use `--dump estrutura.sql --esquema nome`. O formato de entrada padrão é o mesmo de `rastrear.py`, somente metadados SEI.
+
+```bash
+python .agents/skills/sei-revisao-tecnica/versoes.py fontes/sei/src/main/php/sei/web/modulos/correios --parametro-sei 2.4.0 --parametro-sip 2.4.0 --catalogo
+```
+
+- Uma versão estável com mudança de banco sincroniza a base `X.Y` da integração na raiz, os métodos e as atualizações do parâmetro nos dois scripts. SEI contém as alterações estruturais. SIP faz somente DML, inclusive quando a única atualização é a do parâmetro. Verifique os dois lados independentemente.
+- Em entrega apenas de código, muda somente o terceiro componente de `getVersao()`. Nunca exija método, script ou gravação de parâmetro para cada correção. Por exemplo, `2.7.5` na integração corresponde à base de banco `2.7`, expressa como `2.7`, `2.7.0` ou chave de roteiro `2.7.*`. Confirme o conteúdo do delta antes de concluir que só houve código.
+- Confira `sincronismo` e as `etapas` dos dois lados na ordem de execução. Para cada ausência, `lado` indica onde falta a etapa e `fonte` identifica o roteiro que a comprova. Confira as vizinhas, as repetições e as inversões. Finais iguais não garantem percursos iguais. Não preencha saltos por aritmética. Delimite o intervalo demonstrado quando houver lacunas.
+- Confronte `roteiro`, `declarada` e `gravacoes` com a integração. No padrão `instalarvNNN`, siga a inserção inicial e o valor alcançável na chamada. Em `setArrVersoes`, confira a gravação final do `InfraScriptVersao`, sem exigir gravação em cada método. Valide o parâmetro de destino e os caminhos dinâmicos. Uma declaração auxiliar ausente não é divergência por si só. Separe `patch_no_banco` da compatibilidade da base e da versão efetivamente instalada.
+- Quando conhecer o produto, passe `--banco` como em `rastrear.py`. Antes de usar `posteriores`, confira as origens alternativas, exclusões e renomeações na seção “Relações de DTO e versões” de `../sei-verificacao-banco-dados/references/rastreabilidade.md`.
+- Separe a comparação do código da situação do ambiente. Em `posteriores`, identifique por fonte, etapa e linha objetos observados cuja criação está prevista depois do parâmetro SEI. Registre diferenças de instalação sem atribuir automaticamente uma versão à base. Nem coincidência de nomes nem ausência de marcadores prova execução integral. No SIP, confira o parâmetro e a trilha de DML. Não infira a aplicação das etapas pela estrutura. Trate entradas ausentes e lacunas como limites de evidência.
+
 ## Cobertura positiva e estados
 
 Para cada gate aplicável, registre artefatos inspecionados, controles executados,
@@ -208,7 +213,7 @@ evidência e estado. Zero artefatos analisados nunca equivale a `PASS`.
 | Estado | Uso |
 |---|---|
 | `PASS` | Ao menos um artefato compatível foi efetivamente inspecionado, todos os controles aplicáveis foram executados e não houve desvio |
-| `WARN` | Há risco não bloqueante, passivo preexistente sem agravamento ou heurística inconclusiva que não impede o parecer |
+| `WARN` | Há risco não bloqueante, passivo preexistente sem agravamento, ressalva DB03 comprovada ou heurística inconclusiva que não impede o parecer |
 | `BLOCK` | Gate formal ou controle local bloqueante foi violado e confirmado na segunda passada, por achado introduzido ou ampliado quando há delta, ou por achado de qualquer origem quando não há delta |
 | `NOT_APPLICABLE` | Não há artefato compatível ou a dimensão está explicitamente fora do escopo solicitado |
 | `NOT_EXECUTED` | O gate é aplicável, mas ferramenta, acesso ou evidência insuficiente impediu sua execução completa |
@@ -273,64 +278,60 @@ quando a incerteza impedir conclusão técnica.
 
 Não havendo delta, como em revisão de módulo completo ou de arquivos sem base de
 comparação, o estado do achado reflete o controle violado, e a coluna `Origem`
-continua registrando `preexistente`. A proteção do passivo antigo existe para não
-bloquear uma mudança em revisão, e sem mudança não há o que proteger.
+continua registrando `preexistente`. A única exceção aqui é a ressalva DB03 de coluna legada comprovada na segunda passada. Em ambos os tipos de revisão, essa ressalva dispensa tarefa.
 
 Considere somente `TODO:` como marcador explícito de passivo. Ele não bloqueia
 por si só e não dispensa os gates.
 
 ## Segunda passada obrigatória
 
+Em Banco, antes de `conciliar`, aplique a seção DB02 de `sei-verificacao-banco-dados/references/padroes-manual-md.md` com o mesmo contexto no DTO e no DDL. Verifique apenas a semântica do nome. Preserve o inventário bruto. Registre cada alerta superado pela prova como `refutado` com motivo e sem ID de achado. Para `W009` sem solução, registre `pendente`, `prova_faltante` e `impede_parecer` justificado. Exija análise humana se decisivo e sem outro bloqueio. Para `E002` comprovado, mantenha a origem temporal e a procedência por arquivo. Não filtre a apresentação.
+
 Antes do parecer:
 
-1. Reabra cada `BLOCK`, `WARN` e classificação `incerto` no contexto completo.
+1. Reabra cada alerta automático, `BLOCK`, `WARN` e classificação `incerto` no contexto completo. Registre exatamente uma decisão justificada por alerta, inclusive quando não gerar achado.
 2. Confira proteções anteriores, chamadores, fluxo alcançável, base técnica e
    regra de origem.
 3. Tente derrubar o achado com evidência contrária e remova falso positivo.
-4. Confirme se o problema foi introduzido, ampliado ou apenas preexistia.
+4. Confirme se o problema foi introduzido, ampliado ou apenas preexistia. Para DB03, faça a conferência por coluna descrita em “Colunas legadas de 27 a 30 bytes” antes de definir o estado do gate.
 5. Revise o inventário para detectar gate ou dimensão aplicável omitida.
 6. Verifique se todo `PASS` possui cobertura positiva demonstrada.
 7. Registre a segunda passada na coluna `Evidencia` do gate afetado, ou na
    coluna `Achado` da linha reclassificada. Se não houve mudança de
    classificação, declare isso na linha do gate correspondente.
+8. Antes de determinar o parecer, confira a triagem com `validar_relatorio.validar_alertas(registro)` conforme `references/procedencia.md`. Corrija omissões e divergências antes de emitir. Avalie cada pendência independentemente dos demais bloqueios. A comparação em homologação preserva o parecer local.
 
 Achados de severidade `BLOQUEANTE` ou `ALTA` exigem `arquivo:linha`, regra de
 origem e fluxo técnico que sustente o risco. Evidência inconclusiva permanece
 `incerto`.
 
+Antes de emitir qualquer saída, mascare segredos, credenciais, login de pessoa física, CPF, e-mail pessoal e nome do servidor de banco. Preserve arquivo e linha. Na segunda passada, separe a falta de comprovação do controle da confirmação de vulnerabilidade. Um bloqueio local mantido impede aprovação mesmo sem vulnerabilidade confirmada. Numere somente depois de conciliar as fontes, uma linha por causa e arquivo.
+
+### Rastreabilidade do banco
+
+Na segunda passada de Banco, siga `../sei-verificacao-banco-dados/references/rastreabilidade.md` e use `rastrear.py` além dos auditores. Verifique as versões de instalação e atualização em SEI e SIP, inclusive auxiliares e desvios. Confronte o código, as operações e a estrutura observada por fonte autorizada, quando disponível. Registre o alcance e a versão de cada fonte, o que ficou sem prova e o efeito no parecer. Sem prova física, limite a conclusão ao percurso demonstrado. Se a confirmação física foi exigida, declare a cobertura incompleta.
+
+- DB03 inclui nomes físicos efetivos acima de 30 bytes em qualquer coluna, inclusive FK de entrada ou índice automático. Registre tipo, nome, bytes, proprietário, fonte e versão. Vincule a divergência ao ambiente ou percurso comprovado. Restrinja a perda da ressalva ao par afetado. Em fotografia sem delta, mantenha o bloqueio formal pelo excesso comprovado. Com delta, siga “Classificação temporal”. A violação de portabilidade por si só não prova falha operacional.
+- DB07 compara a PK declarada a `pk_<tabela>` na linha da PK, independentemente de DB01. DB09 preserva o aviso para cobertura incerta. Refute com a operação ou o índice que a comprova. Separe associação lógica de FK, nome de cobertura e lacuna de ausência confirmada. Não proponha índice por suposição.
+- Para ressalvas, forneça `inventario_db03` na raiz da entrada da consolidação conforme `references/formatacao-pdf.md`. O inventário deve vir da busca por vínculos nas fontes, antes de montar os achados. Uma lacuna decisiva impede a ressalva e exige análise humana se não houver outro bloqueio. A reemissão de relatório existente não repete a busca.
+
+### Colunas legadas de 27 a 30 bytes
+
+Preserve o resultado bruto da `sei-verificacao-banco-dados`, inclusive `E003` nos scripts históricos auditados com `release_check`. O limite de 26 caracteres continua obrigatório no desenvolvimento, na geração e na validação de release. Esta ressalva vale exclusivamente na revisão técnica, após verificar cada ocorrência.
+
+1. Confirme o par físico tabela e coluna no DTO e no DDL aplicável. Prove a existência anterior por versão já distribuída, histórico de release verificável ou catálogo identificado. A classificação `preexistente` de uma fotografia sem delta, o modo `audit` e a ausência de erro no MySQL não bastam.
+2. Siga a instalação e a atualização, inclusive os auxiliares. Confira PK, FKs de entrada e saída, índices, chaves alternativas, sequências e nomes gerados. No `InfraMetaBD`, confira o argumento de nome, a criação de índice com o nome da FK e a sequência baseada na tabela. Registre a ausência de vínculos com o escopo da busca. O catálogo complementa o DDL quando necessário. Não presuma truncamento.
+3. Restrinja a ressalva a colunas ASCII de 27 a 30 bytes com nomes físicos de até 30 bytes, sem colisão, falha demonstrada ou agravamento. Para outros caracteres, confira os bytes na codificação do alvo e mantenha o tratamento normal. Exclua criação, renomeação para nome longo, dependência agravada e qualquer outro objeto ou regra, inclusive DB04, DB05 e DB09. Um identificador efetivo acima de 30 exige avaliação própria pelo controle e pela origem temporal.
+4. Separe objeto removido do esquema vigente. Verifique se algum percurso suportado ainda o cria. Registre separadamente o resultado histórico e a prova de remoção, sem contar a coluna como vigente. Refute inferência de nome de classe somente com contraprova física. Evidência insuficiente não autoriza a ressalva. Preserve a violação formal comprovada e, se faltar prova decisiva, aplique a regra de pendência e análise humana.
+5. Para cada caso elegível, confirme o desvio da convenção como `WARN`, `BAIXA`, `preexistente`, `acionavel=false`. Use `colunas_legadas` conforme `references/formatacao-pdf.md`. Mantenha uma decisão por alerta, um ID por causa e arquivo e as linhas agrupadas. Separe bloqueios no mesmo arquivo. Não abra issue nem recomende migração só pelo comprimento. Aplique a regra do parecer aos estados finais e preserve os demais bloqueios.
+
 ## Formato padrão do relatório
 
-Este é o formato que sai quando o desenvolvedor não pede outro. Sem pedido
-explícito de formato alternativo, entregue só ele.
+Em toda revisão nova, grave em `specs/relatorios/` um Markdown executivo completo e um JSON versionado com o mesmo ID. Use `relatorio.py nova` conforme `references/formatacao-pdf.md`. A capa e os sete capítulos de `apresentacao.py` reúnem resumo, cobertura, pontos fortes e fracos, indicadores, achados, plano de correção e issues literais. No chat informe parecer, síntese, limites e caminhos. Não publique nem abra issues.
 
-O formato de saída é `templates/template-code-review.md`, fonte única. Leia o
-arquivo a cada revisão, antes de escrever, e preencha as células dele. A leitura
-continua obrigatória quando a revisão repete um escopo já revisado na sessão,
-quando o pedido é para refazer um relatório e quando a evidência é reaproveitada.
-Não reproduza a estrutura aqui, não acrescente seção que o template não tenha e
-não troque os valores das colunas, que estão escritos nas próprias células.
+## Núcleo técnico interno
 
-O template tem cinco seções, nesta ordem: título `Revisao tecnica`, `Resultado`
-logo abaixo do título, cabeçalho com `Escopo` e `Revisao gerada por`,
-`Gates acionados`, `Achados` e `Passo a passo do achado`. `Resultado` é a
-primeira coisa que o leitor vê.
-
-Emita o relatório inteiro dentro de um único bloco de código cercado com a
-linguagem `markdown`, sem texto antes ou depois do bloco. O terminal desenha
-tabela Markdown com bordas gráficas, e a cópia dessa tela cola errado no GitLab.
-Dentro do bloco, a cópia preserva as barras verticais e cola certo.
-
-````markdown
-```markdown
-## Revisao tecnica
-
-### Resultado
-
-❌ BLOCKED
-
-**Escopo**: ...
-```
-````
+Leia o template de cinco seções em toda revisão nova e siga as regras abaixo na preparação dos campos. `consolidar.nucleo` projeta esses campos para validação interna. As regras de forma do núcleo não se aplicam aos sete capítulos nem à reemissão. O formato antigo continua aceito para transcrição.
 
 Coloque o conteúdo desta skill assim:
 
@@ -347,6 +348,8 @@ Coloque o conteúdo desta skill assim:
 
 Achado sem rastro do dado demonstrado não entra como confirmado: reporte como
 hipótese na coluna `Achado`, com a severidade que a evidência sustenta.
+
+Para indicar ausência de artefato, use uma única frase imediatamente antes da tabela, no padrão `G8 NOT_APPLICABLE por ausência de controladores no escopo.` Substitua o gate e o nome do artefato conforme o caso.
 
 Se não houver achado, mantenha a tabela `Achados` vazia e escreva logo abaixo do
 titulo `Achados` a frase:
@@ -370,7 +373,7 @@ Os limites abaixo mantêm cada linha curta.
 | coluna `Severidade` | só `BLOQUEANTE`, `ALTA`, `MEDIA` ou `BAIXA` | um valor |
 | coluna `Origem` | só `introduzido`, `ampliado`, `preexistente` ou `incerto` | um valor |
 | coluna `Local` | `arquivo:linha`, aceitando até um segmento de diretório, como `rn/MdAbcTesteRN.php:16` | um par |
-| coluna `Achado` | o desvio afirmado, mais vetor, gate e CWE aplicáveis | até 2 frases e 30 palavras |
+| coluna `Achado` | rótulos de procedência, desvio, vetor, gate e CWE aplicáveis | até 2 frases e 30 palavras incluindo rótulos |
 | coluna `Menor ajuste` | a ação de correção, no imperativo | uma frase, até 15 palavras |
 | seção `Passo a passo do achado` | saltos do dado, aceitando o atalho `:linha` depois de o arquivo já ter sido nomeado na mesma linha | uma linha de setas por achado |
 | seção `Resultado` | só `✅ PASS` ou `❌ BLOCKED`, sem o nome do parecer anexado | uma linha |
@@ -397,43 +400,39 @@ Cada fato entra em uma célula só.
 Não repita evidência nem rastro dentro da coluna `Achado`. Não escreva nenhuma
 ressalva, nota ou parágrafo fora das células acima.
 
-O relatório padrão não é persistido. Não grave arquivo, não abra tarefa, issue
-ou PR, não altere backlog e não invoque integração externa. A exceção está na
-seção `Formato alternativo a pedido`.
-
 ## Formato alternativo a pedido
 
-O desenvolvedor pode pedir a mesma revisão em outro formato, por exemplo PDF,
-JSON de achados, texto de issue pronto para colar ou descrição de Merge Request.
-Atenda o pedido. Sem pedido, não ofereça e não gere nada além do formato padrão.
+Somente se o pedido incluir HTML executivo local, acione `web-artifacts-builder` uma vez antes da emissão ou reemissão. Limite a chamada à seção “Design & Style Guidelines”. Aplique o procedimento “HTML executivo local” desta skill. A entrega offline não aciona gates de interface do SEI.
 
-O que muda é só a embalagem. Gates acionados, achados, severidade, origem
-temporal, segunda passada e parecer são os mesmos do formato padrão.
+Para PDF, HTML ou ambos em revisão nova, inclua os formatos na mesma chamada de emissão. Use `references/formatacao-pdf.md`. O pedido de apresentação não muda a seleção dos controles.
 
-| Regra | Como aplicar |
-|---|---|
-| Ordem | Escreva primeiro o relatório no formato padrão e valide com `validar_relatorio.py` até exit 0. O formato alternativo deriva dele |
-| Substituição | O formato alternativo nunca substitui o padrão. Emita os dois na mesma resposta |
-| Números | Achado, contagem e severidade vem do relatório padrão já validado. Não recalcule nada durante a geração |
-| Gravação | Grave o arquivo do formato alternativo no caminho que o desenvolvedor indicar. Sem indicação, use `specs/`, que é local e não versionada |
-| Limite | Gerar o texto de uma issue em arquivo não é abrir issue. Continua proibido abrir tarefa, issue ou PR, alterar código, refs ou backlog |
-| Segredo | Mascare segredo e PII no arquivo gerado, com o mesmo critério do relatório padrão |
+Para reemitir, use exclusivamente o resultado indicado ou o caminho inequívoco já entregue na conversa. Se faltar, solicite o documento. Se nenhum formato tiver sido solicitado, pergunte qual gerar. Execute `relatorio.py reemitir` sem selecionar controles técnicos e siga para `Validação da apresentação`. Não consulte o alvo, a rede, Git, QA, modelos de análise, F14, F15 ou auditores técnicos. Não reconstrua campos, séries ou decisões. Com Markdown isolado ou dados antigos, informe as limitações da reprodução parcial. Rejeite divergências do par e versões desconhecidas. Não abra tarefas nem publique o HTML.
 
-Um pedido de formato alternativo autoriza a gravação daquele arquivo e nada
-mais. Ele não afrouxa nenhuma outra regra desta skill.
+### HTML executivo local
+
+Use `--html` na mesma chamada de `relatorio.py nova` ou `relatorio.py reemitir`. Inclua `--pdf` somente a pedido. O gerador `formatar_html.py` recebe a apresentação validada e incorpora o modelo de `templates/html/`, com CSS, JavaScript, SVG, fontes e licenças, em um único arquivo. Na reemissão, use o JSON ou Markdown indicado. Nunca use outro HTML como fonte.
+
+Preserve o modelo interativo aprovado. Use o cabeçalho com título, subtítulo, parecer, dados da execução e indicadores com ícones de ação. Não redesenhe a página, incorpore exemplos, gere HTML intermediário, inicialize projetos, execute scripts de empacotamento, instale pacotes ou acesse a rede para emitir o HTML.
+
+### Validação da apresentação
+
+Após a emissão ou reemissão, confira somente os formatos solicitados. Para ambos, execute as duas conferências. Para o par Markdown e JSON sozinho, não carregue skills de apresentação. Confira a fidelidade do conteúdo conforme “Gabarito e conferência” de `references/formatacao-pdf.md`.
+
+- **PDF** (`--pdf`) → acione `pdf`. Compare o texto extraído com o resultado salvo e inspecione todas as páginas renderizadas com PyMuPDF, inclusive tabelas, gráficos e quebras de página.
+- **HTML** (`--html`) → confira o arquivo offline conforme os passos abaixo. A única skill complementar para HTML é `web-artifacts-builder`, já acionada na preparação.
+  1. Compare identidade, parecer, capítulos, parágrafos, tabelas, gráficos, IDs e Markdown literal das issues com a apresentação salva. Na reprodução parcial, confira apenas o conteúdo disponível e o aviso.
+  2. Confira capa, indicadores, sumário e links. Compare o subtítulo com a modalidade solicitada na revisão original e confira a ausência de ilustração contextual. Teste busca por texto e identificador, filtros por dimensão e severidade, marcadores, progresso, ajuste do texto, navegação por teclado, foco, cópia e seleção manual. Sem achados, confira o estado vazio.
+  3. Verifique hierarquia, contraste e legibilidade nos temas claro e escuro, em 360, 768 e 1440 pixels e com zoom de 200%. Confira a impressão e a leitura integral sem JavaScript.
+
+Em caso de falha, preserve o par e reemita somente o formato afetado. Mantenha `formatar_pdf.py` e `formatar_html.py` como únicos geradores. Preserve o conteúdo consolidado, as issues literais e o parecer original. Informe no chat as verificações realizadas e as pendências por formato, sem incluir resultados visuais nos controles técnicos. Se faltar uma skill ou evidência, indique a validação incompleta e prossiga com o outro formato solicitado.
 
 ## Conferência de forma obrigatória
 
-Confira cada item contra o texto já escrito, nunca contra a lembrança das
-regras. Item reprovado exige corrigir a forma antes de emitir.
+Confira o núcleo técnico interno antes de fechar a revisão. O validador verifica a projeção em memória.
 
-1. `templates/template-code-review.md` foi lido nesta revisão, e o relatório
-   preenche as células do arquivo lido.
-2. O relatório tem exatamente as cinco seções do template, nesta ordem, com
-   `Resultado` logo abaixo do título, sem seção, subtítulo, nota de rodapé ou
-   apêndice extra.
-3. Fora das células do template e da frase de gate sem artefato, o relatório não
-   tem nenhum parágrafo de texto corrido.
+1. O template de cinco seções foi lido e os dados correspondem às células previstas.
+2. A seção `Resultado` segue o título.
+3. A projeção restringe a prosa às células e frases previstas.
 4. `Escopo` e `Revisao gerada por` ocupam uma linha cada.
 5. A frase de gate sem artefato tem uma frase, fica antes da tabela de gates e
    não traz base técnica, achado nem evidência.
@@ -444,32 +443,33 @@ regras. Item reprovado exige corrigir a forma antes de emitir.
 9. A seção `Resultado` fica logo abaixo do título e tem uma linha, com o valor
    do template e nada mais. O nome do parecer não entra.
 10. Nenhuma célula passa do limite de palavras.
-11. `validar_relatorio.py` retornou exit 0 sobre o relatório já escrito.
-12. O relatório inteiro está dentro de um único bloco de código cercado com a
-    linguagem `markdown`, sem texto antes ou depois do bloco.
+11. A consolidação validou o núcleo sem erros nem avisos.
+12. O Markdown executivo e o JSON passaram na verificação de integridade do par.
 
 ## Validador de forma
 
 ```bash
-python3 .agents/skills/sei-revisao-tecnica/validar_relatorio.py <relatorio.md>
+python3 .agents/skills/sei-revisao-tecnica/validar_relatorio.py revisao.json
+# Apenas para validar o núcleo isolado com o registro pela entrada padrão
+python3 .agents/skills/sei-revisao-tecnica/validar_relatorio.py nucleo.md -
 ```
 
 | Code | Significado |
 |---|---|
 | 0 | PASS, forma conforme o template |
 | 1 | WARN, prosa fora de célula |
-| 2 | BLOCK, inclusive arquivo inexistente, vazio ou sem as seções do template |
+| 2 | BLOCK, inclusive arquivo inexistente, vazio, sem seções, com procedência inválida (F14) ou triagem inconsistente (F15) |
 
 O validador cobre seções e ordem, cabeçalho e número de colunas, valores fechados
 de estado, severidade e origem, formato de `Local`, limite de palavras por coluna,
 âncora `arquivo:linha` nos saltos e prosa fora de célula. Ele aceita o relatório
 com ou sem o bloco de código `markdown` externo. Os demais itens da conferência
-de forma continuam manuais.
+de forma continuam manuais. Em revisões novas, use `validar_revisao` ou a linha de comando com o registro descrito em `references/procedencia.md`. A função `validar` isolada só verifica a forma. Na reemissão de documento antigo preserve o texto sem inventar fontes.
 
 ### Testes
 
 ```bash
-cd .agents/skills/sei-revisao-tecnica && python3 -m unittest test_validar_relatorio test_plays_aplicaveis
+cd .agents/skills/sei-revisao-tecnica && python3 -m unittest discover
 ```
 
 O teste `test_exemplo_aprovado_passa` fixa o padrão acordado. Regra nova que
@@ -479,7 +479,7 @@ reprove esse exemplo quebra o teste.
 
 Determine o parecer técnico pela condição, e escreva na seção `Resultado` só o
 valor que o template oferece. O nome do parecer orienta a escolha e não entra no
-relatório.
+núcleo técnico. A decisão por extenso integra o resumo executivo.
 
 | Parecer técnico | Condição | Linha em `Resultado` |
 |---|---|---|
@@ -488,12 +488,17 @@ relatório.
 | `apto com ajustes` | não há `BLOCK`, mas existe `WARN`, inclusive passivo preexistente sem agravamento | `✅ PASS` |
 | `apto tecnicamente` | todos os gates e dimensões no escopo estão em `PASS` ou `NOT_APPLICABLE`, com cobertura positiva para cada `PASS` | `✅ PASS` |
 
+Aplique a primeira condição satisfeita. Um bloqueio técnico exige achado local confirmado e prevalece mesmo quando há lacunas. Sem esse bloqueio, uma pendência decisiva ou controle aplicável incompleto exige análise humana. Informe a cobertura obtida junto do parecer e mantenha as lacunas visíveis. Se a consolidação recusar a decisão, confira as provas e a classificação antes de emitir.
+
+Exemplo de síntese para uma revisão nova com cobertura parcial, seguido dos caminhos dos arquivos gerados.
+
+> **Bloquear tecnicamente.** O controle local confirmou um desvio bloqueante. Das 12 dimensões solicitadas, duas passaram, três tiveram bloqueios e sete ficaram com execução insuficiente. A comparação da Cloudflare foi parcial e permanece inconclusiva.
+
 ## Limites
 
 - A análise é somente leitura. Não altere código, documentação, refs, backlog ou
   configuração durante a revisão.
-- Não abra tarefa, issue ou PR. Persista arquivo somente no formato alternativo
-  que o desenvolvedor pedir, conforme a seção `Formato alternativo a pedido`.
+- Não abra tarefa, issue ou PR. Grave apenas o par executivo e os formatos adicionais solicitados.
 - Não invente controles; cite a fonte e a seção ou ID aplicável.
 - Não dependa de serviço externo para concluir. Se evidência externa for
   indispensável e indisponível, use `NOT_EXECUTED`.

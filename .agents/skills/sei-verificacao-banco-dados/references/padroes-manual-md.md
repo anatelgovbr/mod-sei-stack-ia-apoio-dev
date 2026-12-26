@@ -37,25 +37,32 @@ A `seq_tarefa` é a sequence da tabela `tarefa` do core, que o módulo recria de
 
 ---
 
-### DB02: Relacionamento N:N: `_rel_`
-**Severidade:** Erro
-**Base:** Manual SEI MD §Tabelas (linha 35-41)
+### DB02. Nome de relacionamento N:N
 
-Tabelas de relacionamento muitos-para-muitos devem usar prefixo `_rel_`
-seguido dos nomes das entidades envolvidas, **sem** o prefixo `md_<sigla>`.
+O Manual de Desenvolvimento, capítulo 5, seção Tabelas, admite duas formas. Aplique o mesmo critério no contrato, no DTO, no DDL e na segunda passada da revisão.
 
-**Conforme:**
-- `md_abc_rel_pedido_item`
-- `md_ri_rel_cardapio_prato`
-- `md_abc_rel_usuario_sistema`
+1. Identifique os dois papéis pelo contrato ou pelas FKs que formam a PK. Uma FK composta conta como um vínculo. Elimine aliases de consulta. Duas FKs para a mesma tabela podem ter papéis diferentes. Duas FKs isoladas ou a contagem de colunas da PK não demonstram N:N. Informe os papéis de uma relação declarada com chave substituta.
+2. Aceite `md_<sigla>_rel_<a>_<b>` com as entidades sem prefixo, em qualquer ordem, como `md_abc_rel_pedido_item`. Confira nomes compostos inteiros. Documente papéis ou abreviações usados como componentes. O trecho `_rel_` em posição arbitrária não basta.
+3. Para nome conceitual, exija em conjunto **termo de domínio documentado**, **efeito próprio do vínculo** e **correspondência com o nome físico**. Registre a fonte com linha ou seção, o que muda ao retirar o vínculo mantendo as entidades e como cada abreviação identifica o conceito. Consulte README, dicionário, DTO, contrato confirmado ou regra de uso. Tela, `sin_ativo`, prefixo `map_` ou declaração genérica não bastam. Não mantenha lista de exceções.
+4. Aceite o conceito comprovado sem ressalva. O exemplo `md_abc_administrador_sistema` passa em DB02 quando o papel confere a administração do sistema. DB03 continua aplicável aos 28 caracteres. Um vínculo simples comprovado como `md_abc_pedido_item` gera `E002` se o nome tradicional falhar. Evidência incompleta gera `W009`. Se as fontes divergirem, suspenda a decisão e consulte o desenvolvedor.
 
-**Exceção conceitual:** Se o relacionamento expressar um conceito forte do sistema,
-pode usar esse conceito como nome:
-- `md_abc_administrador_sistema` (em vez de `md_abc_rel_usuario_sistema`)
+#### Contexto em memória
 
-**Não conforme:**
-- `md_abc_pedido_item` (falta `_rel_`)
-- `md_abc_rel_pedido_item_produto` (excede limite de 26)
+O agente confere o significado e as fontes antes de chamar `audit.run_audit(caminho, mode=modo, escopo=escopo, provas=provas)` ou `audit.db02_contrato(contrato, escopo, provas)`. Use o módulo Python da skill de banco. O modo `pre_generate` aceita arquivos de modelagem. Para JSON de CRUD, use o adaptador de contrato. A execução isolada pode retornar pendência. Repita a chamada com a prova para obter a decisão final.
+
+```python
+escopo = ("abc", "sei", "1.0")
+provas = {(*escopo, "md_abc_administrador_sis"): {
+    "papeis": {"id_usuario": "usuario", "id_sistema": "sistema"},
+    "fonte": "Manual de Desenvolvimento, capítulo 5, Tabelas. Contrato de exemplo, seção Acesso.",
+    "termo": "Administrador do sistema",
+    "efeito": "Retirar o vínculo revoga a administração deste sistema.",
+    "nome": "administrador_sis",
+    "correspondencia": "administrador designa o papel e sis abrevia sistema",
+}}
+```
+
+Restrinja a prova ao módulo, lado, versão, tabela e colunas locais com seus destinos. Para associação simples, informe `papeis`, `fonte` e `simples` com a justificativa que descarta o conceito. Para abreviação tradicional, informe `papeis`, `fonte`, `nome`, `componentes` com as duas partes e `correspondencia`. Registre conflito com `divergencia=True`. Resolva a pendência antes de fechar a modelagem. Consulte `db02` por entidade para obter classe, motivo e arquivos.
 
 ---
 
@@ -215,22 +222,26 @@ do nome da entidade. Para FKs, usar o mesmo nome da constraint de FK.
 
 ---
 
-### DB10: Sequence naming: `seq_<nome>`
+### DB10: Sequence naming: `seq_<tabela_funcional>`
 **Severidade:** Aviso
-**Base:** Manual SEI MD §Sequências (linha 135-171)
+**Base:** Manual SEI MD §Sequências (linhas 108-138)
 
-Sequences devem usar prefixo `seq_` seguido do nome do objeto ao qual atendem,
-**sem** prefixo `md_<sigla>`.
+Toda sequence deve usar o prefixo exclusivo `seq_` seguido do **nome integral da tabela funcional associada** (`seq_<tabela_funcional>`), refletindo `InfraDTO::getStrNomeSequenciaNativa()` (`'seq_' . $this->getStrNomeTabela()`).
+
+Como tabelas funcionais de módulo já possuem o prefixo `md_<sigla>_` (DB01) e até 26 caracteres (DB03), em módulos o resultado natural é `seq_md_<sigla>_<entidade>` (até 30 caracteres).
 
 **Conforme:**
-- `seq_md_abc_pedido`
-- `seq_md_ri_restaurante`
+- `seq_md_abc_pedido` (para a tabela `md_abc_pedido`)
+- `seq_md_ri_restaurante` (para a tabela `md_ri_restaurante`)
+- `seq_tarefa` (para a tabela `tarefa` do core)
 
 **Não conforme:**
+- `seq_pedido` (para a tabela `md_abc_pedido`: omite parte do nome integral da tabela funcional)
+- `md_abc_seq_pedido` (prefixo invertido)
 - `seq_md-abc-pedido` (hífens)
-- `sequence_md_abc_pedido` (nome diferente)
+- `sequence_md_abc_pedido` (prefixo incorreto)
 
-**Importante:** O prefixo `seq_` é usado, diferente do prefixo `md_` das tabelas.
+**Importante:** O prefixo `seq_` é anteposto ao nome integral da tabela funcional e não substitui `md_<sigla>_`. As regras DB01, DB03 e DB10 são independentes e complementares. Exceções conhecidas: `seq_tarefa` do core (`SEQUENCIAS_DO_CORE`) e overrides explícitos de `getStrNomeSequenciaNativa()` em DTOs legados (ex.: abreviações `seq_md_ri_*` para caber no limite Oracle de 30 caracteres).
 
 ---
 
@@ -336,7 +347,7 @@ Todas as tabelas e colunas devem estar no singular.
 | ID | Regra | Sev | Base |
 |----|-------|-----|------|
 | DB01 | Nome tabela `md_<sigla>_<entidade>` | **Erro** | §Tabela |
-| DB02 | N:N: `_rel_` | **Erro** | §Tabela |
+| DB02 | N:N tradicional ou conceito comprovado conforme a seção DB02 de `references/padroes-manual-md.md` | E002 ou W009 | §Tabelas |
 | DB03 | Tamanho ≤ 26 chars | **Erro** | §Regras Gerais |
 | DB04 | PK gerada `id_md_<sigla>_<entidade>` | **Erro** | §Colunas |
 | DB05 | FK `fk_md_<sigla>_<ent>_<ref>` | **Erro** | §Chave Estrangeira |
@@ -344,7 +355,7 @@ Todas as tabelas e colunas devem estar no singular.
 | DB07 | PK constraint `pk_<nome>` | **Erro** | §Chave Primária |
 | DB08 | Tipos SQL-99 (sem money/text) | **Erro** | §Tipos de Dados |
 | DB09 | Índice em FK | **Aviso** | §Índices |
-| DB10 | Sequence `seq_<nome>` | **Aviso** | §Sequências |
+| DB10 | Sequence `seq_<tabela_funcional>` | **Aviso** | §Sequências |
 | DB11 | AK constraint `ak_<nome>_<campos>` | **Aviso** | §Chave Alternativa |
 | DB12 | Docblock `@table`/`@column` no DTO | **Aviso** | §Regras Gerais |
 | DB13 | Sem verbos | **Aviso** | §Tabela |

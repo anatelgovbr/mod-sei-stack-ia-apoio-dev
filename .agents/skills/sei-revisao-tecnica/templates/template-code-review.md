@@ -18,7 +18,7 @@
 
 | # | Estado | Severidade | Origem | Local | Achado | Menor ajuste |
 |---|---|---|---|---|---|---|
-| 1 | <✅ PASS / ⚠️ WARN / ❌ BLOCK> | <BLOQUEANTE / ALTA / MEDIA / BAIXA> | <introduzido / ampliado / preexistente / incerto> | `arquivo:linha` | <o desvio, mais vetor, gate e CWE; até 2 frases e 30 palavras> | <ação no imperativo; até 15 palavras> |
+| 1 | <✅ PASS / ⚠️ WARN / ❌ BLOCK> | <BLOQUEANTE / ALTA / MEDIA / BAIXA> | <introduzido / ampliado / preexistente / incerto> | `arquivo:linha` | [Detectou G5] [Confirmou LLM] <desvio, vetor e CWE aplicáveis, até 30 palavras com rótulos> | <ação no imperativo; até 15 palavras> |
 | 2 | | | | `arquivo:linha` | | |
 
 ### Passo a passo do achado

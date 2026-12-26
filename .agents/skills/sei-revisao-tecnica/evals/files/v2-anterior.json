@@ -1,0 +1,314 @@
+{
+  "versao": 2,
+  "apresentacao": {
+    "identidade": {
+      "data": "2026-12-13T10:00:00-03:00",
+      "tipo": "Revisão técnica por dimensão",
+      "alvo": "Módulo de demonstração",
+      "versao": "1.0",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "base": "Fotografia atual",
+      "alteracoes_locais": "Sem alterações locais.",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "execucao": "13/12/2026 às 10:00:00 (UTC-03:00)"
+    },
+    "parecer": {
+      "resultado": "✅ PASS",
+      "decisao": "Apto com ajustes",
+      "motivo": "Sem bloqueio local.",
+      "resumo": "O código repete uma condição de ordenação.",
+      "riscos": "Manutenção de duas expressões.",
+      "acoes": "Concentrar a ordenação.",
+      "ressalvas": "Comparação complementar parcial."
+    },
+    "escopo": {
+      "incluidos": "1 arquivo PHP",
+      "excluidos": "Demais módulos.",
+      "metodologia": "Leitura e segunda passada.",
+      "limitacoes": "Somente o exemplo.",
+      "glossario": "Q1 identifica o controle de qualidade fictício.",
+      "cobertura": [
+        {
+          "dimensao": "Qualidade",
+          "estado": "WARN",
+          "evidencia": "Uma repetição."
+        }
+      ],
+      "controles": [
+        {
+          "gate": "Q1",
+          "artefatos": "1 arquivo PHP",
+          "estado": "WARN",
+          "evidencia": "Q1 confirmado na segunda passada."
+        }
+      ]
+    },
+    "fortes": [
+      {
+        "titulo": "Ordem explícita",
+        "texto": "A lista fixa um critério.",
+        "prova": "Exemplo.php:15"
+      }
+    ],
+    "fracos": [
+      {
+        "titulo": "Repetição",
+        "texto": "A condição aparece duas vezes.",
+        "ids": [
+          1
+        ]
+      }
+    ],
+    "achados": [
+      {
+        "id": 1,
+        "titulo": "Condição repetida",
+        "dimensao": "Qualidade",
+        "estado": "WARN",
+        "severidade": "MEDIA",
+        "origem": "preexistente",
+        "confirmacao": "confirmado",
+        "controle": "Q1",
+        "causa": "Comparação duplicada",
+        "arquivo": "src/Exemplo.php",
+        "linhas": [
+          17,
+          19
+        ],
+        "rastro": "`Exemplo.php:17` leitura -> `:19` repetição",
+        "evidencia": "A mesma expressão aparece duas vezes.",
+        "impacto": "Manutenção em dois locais.",
+        "ajuste": "Extraia a condição.",
+        "acionavel": true,
+        "local": "Exemplo.php:17",
+        "procedencia": "[Detectou SEI] [Confirmou revisor]"
+      }
+    ],
+    "plano": [
+      {
+        "numero": 1,
+        "titulo": "Concentrar o critério de ordenação",
+        "etiquetas": [
+          "qualidade"
+        ],
+        "ids": [
+          1
+        ],
+        "prioridade": "P3",
+        "justificativa": "O comportamento permanece estável.",
+        "dependencias": [],
+        "acao": "Extraia a condição comum.",
+        "criterios": [
+          "Compare a ordem antes e depois do ajuste."
+        ],
+        "ordem": 1,
+        "markdown": "--- ISSUE 1 ---\n# Concentrar o critério de ordenação\n\n**P3** | qualidade | #1\n\n## Justificativa\nO comportamento permanece estável.\n\n## Dependências\nNenhuma.\n\n## Problema #1 | Condição repetida\n[Detectou SEI] [Confirmou revisor]\nWARN | MEDIA | Q1 | preexistente\nsrc/Exemplo.php | linhas 17, 19\nComparação duplicada\n\n### Evidência\nA mesma expressão aparece duas vezes.\n`Exemplo.php:17` leitura -> `:19` repetição\n\n### Impacto\nManutenção em dois locais.\n\n### Menor ajuste\nExtraia a condição.\n\n## Correção\nExtraia a condição comum.\n\n## Critérios de aceite\n- [ ] Compare a ordem antes e depois do ajuste.\n--- FIM ISSUE 1 ---"
+      }
+    ],
+    "fontes": {
+      "SEI": {
+        "exclusivos": [
+          1
+        ],
+        "compartilhados": [],
+        "confirmou": [],
+        "reutilizou": []
+      },
+      "revisor": {
+        "exclusivos": [],
+        "compartilhados": [],
+        "confirmou": [
+          1
+        ],
+        "reutilizou": []
+      },
+      "Cloudflare/guiada": {
+        "exclusivos": [],
+        "compartilhados": [],
+        "confirmou": [],
+        "reutilizou": []
+      }
+    },
+    "triagem": [
+      {
+        "execucao": "s",
+        "fonte": "SEI",
+        "modalidade": "automática",
+        "estado": "concluída",
+        "evidencia": "Conferência da sequência.",
+        "alertas": 3,
+        "confirmado": 1,
+        "refutado": 1,
+        "agrupado": 1,
+        "pendente": 0
+      },
+      {
+        "execucao": "r",
+        "fonte": "revisor",
+        "modalidade": "manual",
+        "estado": "concluída",
+        "evidencia": "Leitura do contrato.",
+        "alertas": 0,
+        "confirmado": 0,
+        "refutado": 0,
+        "agrupado": 0,
+        "pendente": 0
+      },
+      {
+        "execucao": "c",
+        "fonte": "Cloudflare/guiada",
+        "modalidade": "guiada em homologação",
+        "estado": "parcial",
+        "evidencia": "Cobertura limitada ao recorte.",
+        "alertas": 1,
+        "confirmado": 0,
+        "refutado": 0,
+        "agrupado": 0,
+        "pendente": 1
+      }
+    ],
+    "series": {
+      "severidade": {
+        "titulo": "Severidade",
+        "unidade": "achados",
+        "total": 1,
+        "itens": [
+          {
+            "rotulo": "MEDIA",
+            "ids": [
+              1
+            ],
+            "valor": 1
+          }
+        ],
+        "alternativo": "MEDIA (1)"
+      },
+      "dimensao": {
+        "titulo": "Dimensão principal",
+        "unidade": "achados",
+        "total": 1,
+        "itens": [
+          {
+            "rotulo": "Qualidade",
+            "ids": [
+              1
+            ],
+            "valor": 1
+          }
+        ],
+        "alternativo": "Qualidade (1)"
+      },
+      "categoria": {
+        "titulo": "Categoria de segurança",
+        "omissao": "Sem classificação disponível."
+      }
+    },
+    "totais": {
+      "alertas": 4,
+      "achados": 1,
+      "ocorrencias": 2,
+      "issues": 1
+    }
+  },
+  "rastreabilidade": {
+    "execucoes": {
+      "s": {
+        "fonte": "SEI",
+        "modalidade": "automática",
+        "regra": "Q1",
+        "prova": "teste-1",
+        "estado": "concluída",
+        "evidencia": "Conferência da sequência.",
+        "locais": [
+          "Exemplo.php:17"
+        ],
+        "total_alertas": 3,
+        "alertas": [
+          {
+            "id": "s1",
+            "regra": "Q1",
+            "local": "Exemplo.php:17"
+          },
+          {
+            "id": "s2",
+            "regra": "Q1",
+            "local": "Exemplo.php:19"
+          },
+          {
+            "id": "s3",
+            "regra": "Q1",
+            "local": "Outro.php:6"
+          }
+        ]
+      },
+      "r": {
+        "fonte": "revisor",
+        "modalidade": "manual",
+        "estado": "concluída",
+        "regra": "Q1",
+        "evidencia": "Leitura do contrato.",
+        "locais": [
+          "Exemplo.php:17"
+        ],
+        "prova": "leitura",
+        "total_alertas": 0
+      },
+      "c": {
+        "fonte": "Cloudflare/guiada",
+        "modalidade": "guiada em homologação",
+        "estado": "parcial",
+        "regra": "Comparação",
+        "prova": "comparação",
+        "evidencia": "Cobertura limitada ao recorte.",
+        "locais": [],
+        "total_alertas": 1,
+        "alertas": [
+          {
+            "id": "c1",
+            "local": "Exemplo.php:17",
+            "regra": "Comparação"
+          }
+        ]
+      }
+    },
+    "vinculos": [
+      {
+        "id": 1,
+        "local": "Exemplo.php:17",
+        "detectou": [
+          "s"
+        ],
+        "confirmou": [
+          "r"
+        ]
+      }
+    ],
+    "decisoes": [
+      {
+        "alerta": "s1",
+        "decisao": "confirmado",
+        "motivo": "Duplicidade na comparação.",
+        "achado": 1
+      },
+      {
+        "alerta": "s2",
+        "decisao": "agrupado",
+        "motivo": "Mesma comparação.",
+        "achado": 1
+      },
+      {
+        "alerta": "s3",
+        "decisao": "refutado",
+        "motivo": "Outra condição de saída."
+      },
+      {
+        "alerta": "c1",
+        "decisao": "pendente",
+        "motivo": "Faltou a referência externa.",
+        "impede_parecer": false
+      }
+    ]
+  },
+  "sha256_markdown": "7133f33b83586d33586d5d934a564352e214b9bd3bd95ad61a06843a4a780b94",
+  "sha256": "5b90d6002be3cc3d39cfc6fbd1b54ebcd8e41a6d94269ef48e6d41fe55812c95"
+}

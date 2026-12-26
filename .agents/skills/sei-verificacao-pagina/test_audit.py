@@ -7,6 +7,7 @@ compartilhada. A duplicacao de andaime e o preco de a skill ser portavel.
 """
 
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -167,6 +168,41 @@ $texto = '// validarLink() dentro de string';
         self.assertEqual(2, process.returncode)
         self.assertTrue({"P001", "P002"}.issubset(self.codes(payload)))
 
+    def test_page_p4_blocks_unsigned_form_action_and_allows_signed(self):
+        unsigned_cases = {
+            "literal": '<form id="frmItem" method="post" action="controlador.php?acao=md_ts_item_cadastrar"></form>',
+            "php_short_echo": """<form id="frmItem" method="post" action="<?='controlador.php?acao=md_ts_item_cadastrar'?>"></form>""",
+            "php_echo_concat": """<form id="frmItem" method="post" action="<?php echo 'controlador.php?acao=' . $_GET['acao']; ?>"></form>""",
+            "gt_in_prev_attr": '<form id="frmItem" onsubmit="return a > 0;" method="post" action="controlador.php?acao=md_ts_item_cadastrar"></form>',
+            "php_in_prev_attr": '<form id="frmItem" onsubmit="<?=$strOnSubmit?>" method="post" action="controlador.php?acao=md_ts_item_cadastrar"></form>',
+            "signed_href_before": '<a href="<?=SessaoSEI::getInstance()->assinarLink(\'controlador.php?acao=md_ts_x\')?>">X</a>\n<form id="frmItem" method="post" action="controlador.php?acao=md_ts_item_cadastrar"></form>',
+        }
+        for name, html in unsigned_cases.items():
+            with self.subTest(case=name):
+                unsigned = self.write(
+                    f"md_ts_form_sem_assinatura_{name}_cadastro.php",
+                    self.page_base(html),
+                )
+                process, payload = self.run_auditor("pagina", unsigned)
+                self.assertEqual(2, process.returncode, payload)
+                self.assertEqual("BLOCK", payload["verdict"])
+                self.assertIn("P004", self.codes(payload))
+
+        signed_html = """<form id="frmItem" method="post" action="<?=SessaoSEI::getInstance()->assinarLink('controlador.php?acao=md_ts_item_cadastrar')?>"></form>"""
+        signed = self.write("md_ts_form_assinado_cadastro.php", self.page_base(signed_html))
+        process, payload = self.run_auditor("pagina", signed)
+        self.assertNotIn("P004", self.codes(payload), payload)
+
+        # Garante que o caso signed foi realmente extraido pelo parser (nao passou por falha silenciosa).
+        import importlib.util
+        from pathlib import Path
+        spec = importlib.util.spec_from_file_location("pagina_audit", Path(__file__).with_name("audit.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        encontrados = list(mod.iterar_form_actions(signed_html))
+        self.assertEqual(1, len(encontrados), encontrados)
+        self.assertIn("assinarLink", encontrados[0]["action"])
+
     def test_page_p5_and_p10_block(self):
         cases = {
             "p5": ("$valor = $_REQUEST['valor'];", "P005"),
@@ -246,6 +282,205 @@ $texto = '// validarLink() dentro de string';
         process, payload = self.run_auditor("pagina", warning)
         self.assertEqual(1, process.returncode)
         self.assertIn("P009", self.codes(payload, "avisos"))
+
+    @staticmethod
+    def shortcut_codes():
+        return {"P011", "P012", "P013", "P014", "P015", "P016"}
+
+    def test_shortcut_catalog_matches_reference(self):
+        import audit
+
+        reference = (ROOT / ".agents/references/padrao-interacao-telas-sei.md").read_text(encoding="utf-8")
+        excluded = reference.split("### Lista de exclusão de teclas de atalho de botões")[1].split("###")[0]
+        self.assertEqual(set(re.findall(r"`([A-Z])`", excluded)), {k.upper() for k in audit.TECLAS_EXCLUIDAS})
+        table = reference.split("### Botões recorrentes e teclas de atalho predefinidas")[1].split("\n\n")[1]
+        commands = {}
+        for names, key in re.findall(r"^\| ([^|]+) \| `([A-Za-z])`", table, re.M):
+            for name in names.split(", "):
+                self.assertNotIn(name, commands)
+                self.assertIn(key.lower(), name.lower())
+                self.assertNotIn(key.lower(), audit.TECLAS_EXCLUIDAS)
+                commands[name] = key
+        self.assertEqual(commands, audit.LETRA_PADRAO_COMANDO)
+
+    def test_page_shortcut_rules_follow_action_context(self):
+        """P11 a P15 bloqueiam pagina nova e avisam em preexistente, como P6 e P8."""
+        cases = {
+            "p11": ("$arrComandos[] = '<button type=\"button\" accesskey=\"D\" id=\"btnDetalhar\" class=\"infraButton\"><span class=\"infraTeclaAtalho\">D</span>etalhar</button>';", "P011"),
+            "p12": ("$arrComandos[] = '<button type=\"button\" accesskey=\"Fechar\" id=\"btnFechar\" class=\"infraButton\">Fechar</button>';", "P012"),
+            "p13": ("$arrComandos[] = '<button type=\"button\" accesskey=\"N\" id=\"btnNovo\" class=\"infraButton\">Novo <span class=\"infraTeclaAtalho\">G</span>rupo</button>';", "P013"),
+            "p14": ("$arrComandos[] = '<button type=\"button\" accesskey=\"o\" id=\"btnVoltar\" class=\"infraButton\">V<span class=\"infraTeclaAtalho\">o</span>ltar</button>';", "P014"),
+            "p14_onclick_php": ("$arrComandos[] = '<button type=\"button\" accesskey=\"s\" id=\"btnCancelar\" onclick=\"location.href=\\''.SessaoSEI::getInstance()->assinarLink('controlador.php?acao=x').'\\';\" class=\"infraButton\">Can<span class=\"infraTeclaAtalho\">c</span>elar</button>';", "P014"),
+            "p14_cadastrar": ("$arrComandos[] = '<button type=\"button\" accesskey=\"t\" id=\"btnCadastrar\" class=\"infraButton\">Cadas<span class=\"infraTeclaAtalho\">t</span>rar</button>';", "P014"),
+            "p14_concluir": ("$arrComandos[] = '<button type=\"button\" accesskey=\"o\" id=\"btnConcluir\" class=\"infraButton\">C<span class=\"infraTeclaAtalho\">o</span>ncluir</button>';", "P014"),
+            "p14_remover": ("$arrComandos[] = '<button type=\"button\" accesskey=\"R\" id=\"btnRemover\" class=\"infraButton\"><span class=\"infraTeclaAtalho\">R</span>emover</button>';", "P014"),
+            "p14_gerar_planilha": ("$arrComandos[] = '<button type=\"button\" accesskey=\"P\" id=\"btnGerarPlanilha\" class=\"infraButton\">Gerar <span class=\"infraTeclaAtalho\">P</span>lanilha</button>';", "P014"),
+            "p14_adicionar": ("$arrComandos[] = '<button type=\"button\" accesskey=\"A\" id=\"btnAdicionar\" class=\"infraButton\"><span class=\"infraTeclaAtalho\">A</span>dicionar</button>';", "P014"),
+            "p11_digit": ('?><input type="button" accesskey="7" value="Validar" /><?php', "P011"),
+            "p11_accent": ('?><input type="button" accesskey="á" value="Validar" /><?php', "P011"),
+            "p11_unquoted": ('?><button accesskey=c>Cancelar</button><?php', "P011"),
+            "p14_validar": ('?><input type="submit" accesskey="p" value="Validar" /><?php', "P014"),
+            "p14_concluir_n": ('?><button accesskey="n">Co<span class="infraTeclaAtalho">n</span>cluir</button><?php', "P014"),
+            "p14_case": ('?><input type="button" accesskey="n" value="CONCLUIR" /><?php', "P014"),
+            "p11_input": ("?><input type=\"button\" accesskey=\"D\" id=\"btnDetalhar\" value=\"Detalhar\" class=\"infraButton\" /><?php", "P011"),
+            "p14_input": ("?><input type=\"submit\" value=\"Salvar\" accesskey=\"v\" name=\"sbmSalvar\" class=\"infraButton\" /><?php", "P014"),
+            "p15": ("PaginaSEI::getInstance()->montarBarraComandosInferior($arrComandos);", "P015"),
+        }
+        for name, (extra, code) in cases.items():
+            path = self.write(f"md_ts_atalho_{name}_lista.php", self.page_base(extra))
+
+            with self.subTest(rule=name, contexto="nova"):
+                process, payload = self.run_auditor("pagina", path, "--pagina", "nova")
+                self.assertEqual(2, process.returncode)
+                self.assertIn(code, self.codes(payload))
+
+            with self.subTest(rule=name, contexto="existente"):
+                process, payload = self.run_auditor("pagina", path, "--pagina", "existente")
+                self.assertNotIn(code, self.codes(payload))
+                self.assertIn(code, self.codes(payload, "avisos"))
+
+    def test_page_shortcut_repetition_only_warns(self):
+        """Repeticao por arquivo e heuristica, porque o arquivo junta todos os modos: so avisa, mesmo em pagina nova."""
+        cases = {
+            "repetida": ("""$arrComandos[] = '<button type="button" accesskey="t" id="btnDesativar" class="infraButton">Desa<span class="infraTeclaAtalho">t</span>ivar</button>';
+?><label id="lblTipo" for="selTipo" accesskey="T" class="infraLabelObrigatorio"><span class="infraTeclaAtalho">T</span>ipo:</label><?php""", "P016"),
+            "mesmo_texto": ("""?><button type="button" accesskey="o" id="btnAdicionarA" class="infraButton">Adici<span class="infraTeclaAtalho">o</span>nar</button>
+<button type="button" accesskey="o" id="btnAdicionarB" class="infraButton">Adici<span class="infraTeclaAtalho">o</span>nar</button><?php""", "P016"),
+            "mesmo_texto_com_if": ("""$arrComandos[] = '<button type="button" accesskey="o" id="btnAdicionarA" class="infraButton">Adici<span class="infraTeclaAtalho">o</span>nar</button>';
+if ($bolPermissao) {
+  $arrComandos[] = '<button type="button" accesskey="o" id="btnAdicionarB" class="infraButton">Adici<span class="infraTeclaAtalho">o</span>nar</button>';
+}""", "P016"),
+            "voltar_e_validar": ('?><input type="button" value="Voltar" accesskey="V"><input type="submit" value="Validar" accesskey="V"><?php', "P016"),
+            "fechar_e_cancelar": ("""$arrComandos[] = '<button type="button" accesskey="a" id="btnCancelar" class="infraButton">C<span class="infraTeclaAtalho">a</span>ncelar</button>';
+$arrComandos[] = '<button type="button" accesskey="a" id="btnFechar" class="infraButton">Fech<span class="infraTeclaAtalho">a</span>r</button>';""", "P016"),
+            "salvar_e_cadastrar": ("""$arrComandos[] = '<button type="submit" accesskey="S" name="sbmSalvar" class="infraButton"><span class="infraTeclaAtalho">S</span>alvar</button>';
+$arrComandos[] = '<button type="button" accesskey="s" id="btnCadastrar" class="infraButton">Cada<span class="infraTeclaAtalho">s</span>trar</button>';""", "P016"),
+            "input": ("""?><input type="submit" accesskey="V" name="btnValidar" value="Validar" class="infraButton" />
+<input type="submit" accesskey="V" name="btnValidarSemWS" value="Validar" class="infraButton" /><?php""", "P016"),
+        }
+        for name, (extra, code) in cases.items():
+            with self.subTest(caso=name):
+                path = self.write(f"md_ts_atalho_{name}_lista.php", self.page_base(extra))
+                process, payload = self.run_auditor("pagina", path, "--pagina", "nova")
+                self.assertNotIn(code, self.codes(payload))
+                self.assertIn(code, self.codes(payload, "avisos"))
+
+    def test_p16_confronta_condicoes_e_botoes_acionaveis(self):
+        fechar = """$arrComandos[] = '<button accesskey="a">Fech<span class="infraTeclaAtalho">a</span>r</button>';"""
+        cancelar = """$arrComandos[] = '<button accesskey="a">C<span class="infraTeclaAtalho">a</span>ncelar</button>';"""
+        abrir = """$arrComandos[] = '<button accesskey="A"><span class="infraTeclaAtalho">A</span>brir</button>';"""
+        primeiro = f"if ($bolConsulta) {{\n{fechar}\n}}\n"
+        casos = [
+            ("independentes", primeiro + f"if ($bolModal) {{\n{cancelar}\n}}", True),
+            ("mesmo texto", primeiro + f"if ($bolModal) {{\n{fechar}\n}}", True),
+            ("mesma condicao", primeiro + f"if ($bolConsulta) {{\n{cancelar}\n}}", True),
+            ("permissoes", primeiro + f"if (podeAbrir()) {{\n{abrir}\n}}", True),
+            ("complementares", primeiro + f"if (!$bolConsulta) {{\n{abrir}\n}}", False),
+            ("else", primeiro + f"else {{\n{abrir}\n}}", False),
+            ("elseif", primeiro + f"elseif ($bolModal) {{\n{cancelar}\n}}", False),
+            ("acoes distintas", f"if ($strAcao === 'listar') {{\n{fechar}\n}}\n"
+                                f'if ($strAcao === "editar") {{\n{abrir}\n}}', False),
+            ("acao negada", f"if ($_GET['acao'] == 'listar') {{\n{fechar}\n}}\n"
+                             f"if ($_GET['acao'] != 'listar') {{\n{cancelar}\n}}", False),
+            ("modos aninhados", f"if ($bolConsulta) {{ if ($bolModal) {{\n{fechar}\n}} }}\n"
+                                 f"if (!$bolConsulta) {{\n{abrir}\n}}", False),
+            ("cases", f"switch ($acao) {{ case 'a':\n{fechar}\nbreak;\ncase 'b':\n{abrir}\nbreak; }}", False),
+            ("case sem break", f"switch ($acao) {{ case 'a':\n{fechar}\ncase 'b':\n{cancelar}\nbreak; }}", True),
+            ("flag desabilitada no modo", primeiro +
+             f"if ($bolConsulta) {{ $bolModal = false; }} else {{ $bolModal = podeAbrir(); }}\n"
+             f"if ($bolModal) {{\n{cancelar}\n}}", False),
+            ("flag reativada", primeiro + "$bolModal = false;\n$bolModal = true;\n" +
+             f"if ($bolModal) {{\n{cancelar}\n}}", True),
+            ("flag alterada entre ramos", primeiro + "$bolConsulta = false;\n" +
+             f"if (!$bolConsulta) {{\n{cancelar}\n}}", True),
+            ("booleanos", f"if ($bolConsulta === true) {{\n{fechar}\n}}\n"
+                          f"if ($bolConsulta === false) {{\n{cancelar}\n}}", False),
+            ("mesma acao", f"if ($strAcao === 'listar') {{\n{fechar}\n}}\n"
+                           f"if ($strAcao === 'listar') {{\n{cancelar}\n}}", True),
+            ("atribuicao composta", primeiro + "$bolModal = false || podeAbrir();\n" +
+             f"if ($bolModal) {{\n{cancelar}\n}}", True),
+            ("limpeza condicional", fechar + "\nif ($bolModal) { $arrComandos = []; }\n" + cancelar, True),
+            ("sem chaves", f"if ($bolConsulta)\n{fechar}\nif (!$bolConsulta)\n{cancelar}", False),
+            ("atributo oculto em texto", fechar + "\n" + cancelar.replace("accesskey", 'title="botão hidden" accesskey'), True),
+            ("fora da barra", fechar.split("'")[1] + "\n$arrComandos = [];\n" + cancelar, True),
+            ("barra refeita", f"{fechar}\n$arrComandos = [];\n{cancelar}", False),
+            ("atributo de dados", fechar + "\n" + cancelar.replace("accesskey", "data-hidden accesskey"), True),
+            ("atributo dinamico", fechar + "\n" + cancelar.replace("accesskey", "onclick=\"disabled()\" accesskey"), True),
+        ]
+        for atributo in ("hidden", "disabled", 'style="display: none"', 'style="visibility:hidden"'):
+            casos.append((atributo, fechar + "\n" + cancelar.replace("accesskey", atributo + " accesskey"), False))
+
+        for nome, trecho, conflito in casos:
+            with self.subTest(caso=nome):
+                pagina = self.page_base(trecho)
+                path = self.write("md_ts_modos_lista.php", pagina)
+                _, payload = self.run_auditor("pagina", path, "--pagina", "nova")
+                avisos = [i for i in payload["results"][0]["avisos"] if i["codigo"] == "P016"]
+                self.assertEqual(len(avisos), int(conflito), payload)
+                if conflito:
+                    self.assertEqual(avisos[0]["linha"], pagina[:pagina.rindex("<button")].count("\n") + 1)
+                self.assertNotIn("P016", self.codes(payload))
+
+    def test_page_shortcut_standard_produces_no_shortcut_finding(self):
+        """Pagina no padrao nao gera achado de atalho.
+
+        Cada caso ja deu falso positivo: Fechar e Cancelar dividem o a em modos diferentes, assim
+        como Salvar e Cadastrar dividem o s, botao repetido por modo (if, else, barra refeita e case), input de texto,
+        rotulo quebrado em linhas, rotulo sem tecla ou com accesskey vazio (padrao do core),
+        <?= ?> dentro da tag, texto montado em PHP sem letra destacada, botão em linha
+        comentada e barra inferior sem accesskey.
+        """
+        extra = """if ($bolConsulta) {
+  $arrComandos[] = '<button type="button" accesskey="a" id="btnFechar" class="infraButton">Fech<span class="infraTeclaAtalho">a</span>r</button>';
+} else {
+  $arrComandos[] = '<button type="submit" accesskey="S" name="sbmSalvar" class="infraButton"><span class="infraTeclaAtalho">S</span>alvar</button>';
+  $arrComandos[] = '<button type="button" accesskey="a" id="btnCancelar" class="infraButton">C<span class="infraTeclaAtalho">a</span>ncelar</button>';
+}
+if ($bolModal) {
+  $arrComandos = [];
+  $arrComandos[] = '<button type="button" accesskey="a" id="btnCancelar" onclick="fechar();" class="infraButton">C<span class="infraTeclaAtalho">a</span>ncelar</button>';
+}
+switch ($strAcao) {
+  case 'md_ts_cadastrar':
+    $arrComandos = [];
+    $arrComandos[] = '<button type="button" accesskey="s" id="btnCadastrar" class="infraButton">Cada<span class="infraTeclaAtalho">s</span>trar</button>';
+    $arrComandos[] = '<button type="button" accesskey="u" id="btnConcluir" class="infraButton">Concl<span class="infraTeclaAtalho">u</span>ir</button>';
+    break;
+  case 'md_ts_alterar':
+    $arrComandos[] = '<button type="button" accesskey="u" id="btnConcluir" class="infraButton">Concl<span class="infraTeclaAtalho">u</span>ir</button>';
+    $arrComandos[] = '<button type="button" accesskey="m" id="btnRemover" class="infraButton">Re<span class="infraTeclaAtalho">m</span>over</button>';
+    $arrComandos[] = '<button type="button" accesskey="G" id="btnGerarPlanilha" class="infraButton"><span class="infraTeclaAtalho">G</span>erar Planilha</button>';
+    $arrComandos[] = '<button type="button" accesskey="o" id="btnAdicionar" class="infraButton">Adici<span class="infraTeclaAtalho">o</span>nar</button>';
+    break;
+}
+$strJs = '<button type=\\"button\\" accesskey=\\"V\\" class=\\"infraButton\\"><span class=\\"infraTeclaAtalho\\">V</span>oltar</button>';
+?>
+<label id="lblProtocolo" for="txtProtocolo" accesskey="P" class="infraLabelObrigatorio">
+  <span class="infraTeclaAtalho">P</span>rotocolo do Documento:</label>
+<label id="lblPlano" class="infraLabelOpcional">Plano:</label>
+<label id="lblMotivo" for="txaMotivo" accesskey="" class="infraLabelObrigatorio">Motivo:</label>
+<label id="lblEtapa" for="selEtapa" class="infraLabelOpcional">Etapa:</label>
+<label id="lblCampo" for="txtCampo" accesskey="I" class="infraLabelOpcional"><?= $objDTO->getStrLabelCampo() ?>:</label>
+<?php $arrComandos[] = '<button type="button" accesskey="b" id="btnAtribuir" class="infraButton">'
+  . MdTsINT::getLabelBtn(2) .
+  '</button>'; ?>
+<?php
+//$arrComandos[] = '<button type="button" accesskey="C" id="btnFechar" class="infraButton">
+//    Fe<span class="infraTeclaAtalho">c</span>har</button>';
+/* $arrComandos[] = '<button type="button" accesskey="E" class="infraButton"><span class="infraTeclaAtalho">E</span>xcluir</button>'; */
+?>
+<!-- <button type="button" accesskey="D" class="infraButton"><span class="infraTeclaAtalho">D</span>etalhar</button> -->
+<button type="button" id="btnTransportar" accesskey="T" tabindex="<?=PaginaSEI::getInstance()->getProxTabDados()?>" class="infraButton"><span class="infraTeclaAtalho">T</span>ransportar</button>
+<button type="button" id="btnTransportar2" tabindex="<?=PaginaSEI::getInstance()->getProxTabDados()?>" class="infraButton">Transportar</button>
+<input type="text" id="txtQuantidade" value="1" class="infraText" />
+<!-- <input type="button" accesskey="D" value="Detalhar" class="infraButton" /> -->
+<?php
+PaginaSEI::getInstance()->montarBarraComandosInferior(preg_replace('/ accesskey="[^"]*"/', '', $arrComandos));
+"""
+        path = self.write("md_ts_atalho_padrao_cadastro.php", self.page_base(extra))
+        process, payload = self.run_auditor("pagina", path, "--pagina", "nova")
+        achados = self.codes(payload) | self.codes(payload, "avisos")
+        self.assertEqual(set(), achados & self.shortcut_codes(), payload)
 
 
 if __name__ == "__main__":

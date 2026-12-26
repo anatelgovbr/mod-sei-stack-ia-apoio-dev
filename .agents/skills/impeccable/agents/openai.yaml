@@ -1,0 +1,4 @@
+interface:
+  display_name: Impeccable
+  short_description: Projete, avalie e refine interfaces
+  default_prompt: "Use a skill $impeccable para avaliar esta interface e propor melhorias com evidências."

@@ -26,12 +26,12 @@ Combina o manual SEI-Módulos v5.0 com orientações adicionais do projeto.
 | `md_<sigla>_adm_<funcao>` | tabela de administração |
 | `md_<sigla>_rel_<entidade_a>_<entidade_b>` | relacionamento N:N |
 | `md_<sigla>_tipo_<entidade>` | conjunto de valores (lookup) |
-| `seq_md_<sigla>_<funcao>` | controle de sequencial (gerada automaticamente pelo InfraPHP) |
+| `seq_md_<sigla>_<funcao>` | controle de sequencial (nome derivado por `InfraDTO::getStrNomeSequenciaNativa()`; criada no script com `criarSequencialNativa()`) |
 
 - `<sigla>`: identifica o módulo — **máximo 3 caracteres** (ex: `ri`, `pet`, `lit`).
 - Preferir substantivos, nunca verbos.
 - Para N:N, o padrao e `md_<sigla>_rel_<entidade_a>_<entidade_b>`.
-- Se a tabela representar um conceito forte do dominio, o nome pode refletir esse conceito em vez do formato `rel_*_*`, desde que permaneça claro e dentro do limite de tamanho.
+- Se a tabela representar um conceito forte do dominio, o nome pode refletir esse conceito em vez do formato `rel_*_*`, desde que permaneça claro e dentro do limite de tamanho. Antes de nomear ou revisar, aplique DB02 de `sei-verificacao-banco-dados/references/padroes-manual-md.md`.
 
 Exemplos:
 - `md_ri_cadastro`, `md_ri_tipo_resposta`, `md_ri_rel_cad_cidade`, `seq_md_ri_cadastro`
@@ -52,15 +52,37 @@ Exemplos:
 
 - **PK gerada por sequence nativa**: `id_<nome_tabela_completo>` (ex.: `md_ri_restaurante` -> `id_md_ri_restaurante`)
 - **FK**: repetir exatamente o nome da PK de origem (ex.: `id_md_ri_restaurante` na tabela filha)
-- **N:N**: preferir tabela `md_<sigla>_rel_<entidade_a>_<entidade_b>` com PK composta pelas duas FKs de origem
+- **N:N**: usar nome tradicional ou conceitual conforme DB02 e preferir PK composta pelas duas FKs de origem
 - **Exclusão lógica padrão**: `sin_ativo` com valores `S`/`N`
 - **Busca textual**: para modelar ou alterar uma coluna `idx_<entidade>`, aplique a seção [Coluna derivada para busca textual](padrao-metodos-crud-infraphp.md#coluna-derivada-para-busca-textual).
 
 ## DTO, PK e FK
 
-- Em DTOs InfraPHP, `adicionarAtributoTabelaRelacionada(...)` deve vir acompanhado da configuracao explicita da FK correspondente com `configurarFK(...)`.
+- Em DTOs InfraPHP, `adicionarAtributoTabelaRelacionada(...)` deve vir acompanhado da configuracao explicita da FK correspondente com `configurarFK(...)`, e o parametro `strNome` segue o formato `<campo><tabela relacionada>` (ex.: `NomeSerie`, `SiglaOrgao`), conforme Manual SEI Cap. 4.
 - Use `InfraDTO::$TIPO_FK_OBRIGATORIA` quando a relacao for obrigatoria e `InfraDTO::$TIPO_FK_OPCIONAL` quando a relacao puder ser nula.
 - Use `InfraDTO::$FILTRO_FK_ON` como padrao; reserve `InfraDTO::$FILTRO_FK_WHERE` para casos em que o filtro deva ser aplicado apos o join.
+
+### Prefixos de atributo (`InfraDTO::$PREFIXO_*`) e formatos obrigatórios
+
+Use sempre as constantes de `InfraDTO` (nunca strings literais) ao adicionar atributos. As 10 constantes declaradas em `fontes/sei/src/main/php/infra/infra_php/InfraDTO.php` (linhas 95–104) são:
+
+| Constante | Valor | Uso | Formato obrigatório |
+|---|---|---|---|
+| `InfraDTO::$PREFIXO_NUM` | `'Num'` | Número inteiro | — |
+| `InfraDTO::$PREFIXO_STR` | `'Str'` | Texto | — |
+| `InfraDTO::$PREFIXO_DTA` | `'Dta'` | Data | `dd/mm/aaaa` |
+| `InfraDTO::$PREFIXO_DTH` | `'Dth'` | Data e hora | `dd/mm/aaaa hh:mm:ss` |
+| `InfraDTO::$PREFIXO_BOL` | `'Bol'` | Booleano | — |
+| `InfraDTO::$PREFIXO_DBL` | `'Dbl'` | Decimal (sem milhar) | `999999,99` |
+| `InfraDTO::$PREFIXO_DIN` | `'Din'` | Monetário (com milhar) | `999.999,99` |
+| `InfraDTO::$PREFIXO_BIN` | `'Bin'` | Binário | — |
+| `InfraDTO::$PREFIXO_OBJ` | `'Obj'` | Objeto (ex.: DTO relacionado) | — |
+| `InfraDTO::$PREFIXO_ARR` | `'Arr'` | Array | — |
+
+**Por que os formatos de data e número são obrigatórios:** o core espera padrão brasileiro e converte por manipulação de string sem detectar formato ISO/US.
+- `InfraMySqli::gravarData()` (`InfraMySqli.php`, linhas 957–981) exige comprimento 10 (`DTA`) ou 19 (`DTH`) e fatia por posição fixa (`substr`); uma data ISO como `2026-12-26` tem 10 caracteres, passa na validação e é corrompida silenciosamente para `2-26-6--20`.
+- `InfraUtil::prepararDin()` (`InfraUtil.php`, linhas 380–385) remove todos os `.` e troca `,` por `.`; enviar `100.50` remove o ponto e grava `10050` silenciosamente (multiplica por 100).
+- `InfraUtil::prepararDbl()` (`InfraUtil.php`, linhas 370–373) apenas troca `,` por `.`; por isso `DBL` não admite separador de milhar com ponto.
 
 ---
 

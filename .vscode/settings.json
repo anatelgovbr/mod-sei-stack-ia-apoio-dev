@@ -27,5 +27,9 @@
     },
     "[yaml]": {
         "files.eol": "\n"
+    },
+    "sonarlint.connectedMode.project": {
+        "connectionId": "https-sonar-cloudtools-anatel-gov-br-",
+        "projectKey": "br.gov.anatel:sei-php:desenvolvimento"
     }
 }

@@ -13,7 +13,7 @@ import os
 import re
 import sys
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 SKILL_NAME = "sei-verificacao-pagina"
 
 RE_VALIDAR_LINK = re.compile(r"SessaoSEI\s*::\s*getInstance\s*\(\s*\)\s*->\s*validarLink\s*\(", re.DOTALL)
@@ -24,6 +24,8 @@ RE_REQUEST = re.compile(r"\$_REQUEST\s*\[", re.DOTALL)
 RE_GET_POST_DIRECT = re.compile(r"\$_(GET|POST)\s*\[\s*['\"](?!acao['\"])\w+['\"]\s*\]", re.DOTALL)
 RE_HREF_ACTION = re.compile(r"href\s*=\s*['\"][^'\"]*\?acao=", re.DOTALL | re.IGNORECASE)
 RE_JS_ACTION = re.compile(r"(?:location\.href|window\.location|form\.action)\s*=\s*['\"][^'\"]*\?acao=", re.DOTALL | re.IGNORECASE)
+RE_FORM_START = re.compile(r"<form\b", re.IGNORECASE)
+RE_FORM_ATTR_ACTION = re.compile(r"\baction\s*=", re.IGNORECASE)
 RE_ECHO_PRINT = re.compile(r"\b(echo|print)\b", re.DOTALL)
 RE_TRATAR_HTML = re.compile(r"PaginaSEI\s*::\s*tratarHTML\s*\(|tratarHTML\s*\(", re.DOTALL)
 RE_INNER_HTML = re.compile(r"innerHTML\s*=|document\.write", re.DOTALL | re.IGNORECASE)
@@ -31,6 +33,44 @@ RE_WRITE_GET = re.compile(r"(cadastrar|alterar|excluir|desativar|remover|bloquea
 RE_INNER_HTML_ALVO = re.compile(r"(?:innerHTML\s*=|document\.write\s*\()\s*([A-Za-z_$][\w$.]*)", re.IGNORECASE)
 RE_FONTE_CONFIRMADA = re.compile(r"response(?:Text|JSON|XML)?\b|\$_(?:GET|POST|REQUEST)\b|PaginaSEI\s*::\s*(?:GET|POST)\s*\(|<\?=|<\?php\s+echo", re.IGNORECASE)
 RE_ECHO_VAR = re.compile(r"\b(?:echo|print)\b[^;\n]*?(\$\w+)", re.IGNORECASE)
+RE_ELEMENTO_ATALHO = re.compile(r"<(button|label)\b((?:->|\?>|[^>])*)>(.*?)</\1\s*>", re.DOTALL | re.IGNORECASE)
+RE_INPUT_BOTAO = re.compile(r"<input\b((?:->|\?>|[^>])*)>", re.IGNORECASE)
+RE_TIPO_BOTAO = re.compile(r"\btype\s*=\s*\\?[\"'](?:button|submit|reset)\\?[\"']", re.IGNORECASE)
+RE_VALUE = re.compile(r"\bvalue\s*=\s*\\?[\"']([^\"'\\]*)", re.IGNORECASE)
+# P16: ler blocos sem interpretar chaves de strings, comentarios ou atributos HTML.
+RE_FLUXO = re.compile(
+    r"""(?P<literal>'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/|<!--.*?-->)"""
+    r"|(?P<ramo>\bif|\belse\s*if)\s*\((?P<condicao>[^{};]*)\)\s*(?:\{|(?=\$arrComandos\s*\[))"
+    r"|(?P<else>\belse\s*(?:\{|(?=\$arrComandos\s*\[)))|(?P<case>\bcase\b[^:;\n]*:|\bdefault\s*:)"
+    r"|(?P<saida>\b(?:break|return|exit)\b[^;{}]*;)"
+    r"|(?P<limpeza>\$arrComandos\s*=\s*(?:\[\s*\]|array\s*\(\s*\))\s*;)"
+    r"|(?P<atribuicao>\$\w+)\s*=\s*(?!=)(?P<valor>(?:false|true)\s*(?=;))?"
+    r"|[{};]"
+)
+RE_COMPARACAO = re.compile(
+    r"""(\$\w+(?:\[['"]\w+['"]\])?|PaginaSEI::GET\(['"]acao['"]\))\s*"""
+    r"""(===|==|!==|!=)\s*(['"])([\w-]+)\3"""
+)
+RE_ATRIBUTO = re.compile(
+    r"""(?:^|\s)([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|[^\s"']+))?""", re.IGNORECASE
+)
+RE_OCULTO = re.compile(r"(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?:;|$)", re.I)
+RE_ACCESSKEY = re.compile(r"""(?<![\w-])accesskey\s*=\s*(?:\\?["']([^"'\\]*)\\?["']|([^\s"'<>]+))""", re.IGNORECASE)
+RE_TECLA_DESTACADA = re.compile(r"<span\s+class\s*=\s*\\?[\"']infraTeclaAtalho\\?[\"']\s*>([^<]*)</span>", re.IGNORECASE)
+RE_BARRA_INFERIOR_SEM_FILTRO = re.compile(r"montarBarraComandosInferior\s*\(\s*\$arrComandos\s*\)")
+# Listas de padrao-interacao-telas-sei.md, conferidas por test_shortcut_catalog_matches_reference.
+TECLAS_EXCLUIDAS = {"c", "d", "e", "f"}
+LETRA_PADRAO_COMANDO = {
+    "Pesquisar": "P", "Novo": "N", "Nova": "N", "Salvar": "S", "Cancelar": "a", "Fechar": "a",
+    "Excluir": "x", "Desativar": "t", "Reativar": "R", "Imprimir": "I", "Transportar": "T",
+    "Voltar": "V", "Limpar": "L", "Cadastrar": "s", "Concluir": "u", "Remover": "m",
+    "Gerar Planilha": "G", "Adicionar": "o", "Validar": "V",
+}
+PADRAO_POR_TEXTO = {nome.casefold(): letra for nome, letra in LETRA_PADRAO_COMANDO.items()}
+# Texto montado em PHP (<?= ?> ou concatenacao) so existe na execucao: sem letra destacada, nao gera P13.
+RE_TEXTO_DINAMICO = re.compile(r"<\?|'\s*\.")
+# Botao em comentario nao chega a tela: linha iniciada por //, bloco /* */ iniciado na linha e <!-- -->.
+RE_COMENTARIO = re.compile(r"^[ \t]*//[^\n]*|^[ \t]*/\*.*?\*/|<!--.*?-->", re.MULTILINE | re.DOTALL)
 
 
 def build_issue(code, rule, message, content, match=None):
@@ -73,12 +113,89 @@ def validar_p3(path):
     return None
 
 
+def _pular_php(content, i):
+    """Avanca do inicio de '<?' ate logo apos '?>', respeitando strings PHP."""
+    j = i + 2
+    n = len(content)
+    quote = None
+    while j < n:
+        ch = content[j]
+        if quote:
+            if ch == "\\" and j + 1 < n:
+                j += 2
+                continue
+            if ch == quote:
+                quote = None
+            j += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            j += 1
+            continue
+        if ch == "?" and j + 1 < n and content[j + 1] == ">":
+            return j + 2
+        j += 1
+    return n
+
+
+def iterar_form_actions(content):
+    """Extrai valores do atributo action contendo '?acao=' dentro de tags <form>, sem quebrar em PHP ou '>'."""
+    n = len(content)
+    for m in RE_FORM_START.finditer(content):
+        i = m.end()
+        linha = content[:m.start()].count("\n") + 1
+        while i < n:
+            if content[i:i + 2] == "<?":
+                i = _pular_php(content, i)
+                continue
+            ch = content[i]
+            if ch == ">":
+                break
+            if ch in ("'", '"'):
+                q = ch
+                i += 1
+                while i < n:
+                    if content[i:i + 2] == "<?":
+                        i = _pular_php(content, i)
+                        continue
+                    if content[i] == q:
+                        i += 1
+                        break
+                    i += 1
+                continue
+            am = RE_FORM_ATTR_ACTION.match(content, i)
+            if am and (i == m.end() or content[i - 1].isspace() or content[i - 1] in ("'", '"')):
+                j = am.end()
+                while j < n and content[j].isspace():
+                    j += 1
+                if j < n and content[j] in ("'", '"'):
+                    q = content[j]
+                    val_start = j + 1
+                    j = val_start
+                    while j < n:
+                        if content[j:j + 2] == "<?":
+                            j = _pular_php(content, j)
+                            continue
+                        if content[j] == q:
+                            break
+                        j += 1
+                    action = content[val_start:j]
+                    if "?acao=" in action.lower():
+                        yield {"action": action, "linha": linha}
+                    i = j + 1
+                    continue
+            i += 1
+
+
 def validar_p4(content):
-    match = RE_HREF_ACTION.search(content) or RE_JS_ACTION.search(content)
-    if match:
-        snippet = content[max(0, match.start() - 120):match.end() + 120]
-        if "assinarLink" not in snippet:
-            return build_issue("P004", "P4", "acao exposta sem assinarLink()", content, match)
+    for match in (RE_HREF_ACTION.search(content), RE_JS_ACTION.search(content)):
+        if match:
+            snippet = content[max(0, match.start() - 120):match.end() + 120]
+            if "assinarLink" not in snippet:
+                return build_issue("P004", "P4", "acao exposta sem assinarLink()", content, match)
+    for form_action in iterar_form_actions(content):
+        if "assinarLink" not in form_action["action"]:
+            return {"codigo": "P004", "regra": "P4", "mensagem": "acao exposta sem assinarLink()", "linha": form_action["linha"]}
     return None
 
 
@@ -167,6 +284,215 @@ def validar_p10(content):
     if RE_WRITE_GET.search(snippet):
         return build_issue("P010", "P10", "mutacao de estado por GET/JS exige revisao", content, match)
     return None
+
+
+def condicao_simples(expressao):
+    """Extrai apenas restricoes que permitem demonstrar exclusao entre dois if."""
+    expressao = expressao.strip()
+    flag = re.fullmatch(r"(!?)\s*(\$\w+)", expressao)
+    if flag:
+        return flag[2], not flag[1], True
+    booleano = re.fullmatch(r"(\$\w+)\s*(===|==|!==|!=)\s*(true|false)", expressao)
+    if booleano:
+        return booleano[1], booleano[2].startswith("=") == (booleano[3] == "true"), True
+    comparacao = RE_COMPARACAO.fullmatch(expressao)
+    if comparacao:
+        return comparacao[1].replace('"', "'"), comparacao[2].startswith("="), comparacao[4]
+    return None
+
+
+def modos_por_elemento(content, elementos):
+    """Registra os ramos ativos e as reinicializacoes da barra em uma passada.
+
+    Cada bloco guarda (grupo, ramo, condicao). O grupo identifica a cadeia
+    if/elseif/else ou o switch. O ramo distingue alternativas da mesma cadeia.
+    Uma nova atribuicao muda a versao da variavel nas condicoes seguintes.
+    """
+    blocos = []
+    modos = {}
+    limpezas = []
+    atribuicoes = {}
+    sem_chaves = False
+    eventos = iter(RE_FLUXO.finditer(content))
+    evento = next(eventos, None)
+    cadeia = None
+    condicoes_iniciais = {}
+    for posicao, *_ in elementos:
+        while evento and evento.start() < posicao:
+            tipo = evento.lastgroup
+            if evento["ramo"] or evento["else"]:
+                if tipo == "else" or evento["ramo"].startswith("else"):
+                    grupo = cadeia
+                else:
+                    grupo = evento.start()
+                condicao = condicao_simples(evento["condicao"]) if evento["condicao"] else None
+                if condicao and condicao[0] in atribuicoes:
+                    condicao = ((condicao[0], len(atribuicoes[condicao[0]])), *condicao[1:])
+                if grupo == evento.start():
+                    condicoes_iniciais[grupo] = condicao
+                elif tipo == "else" and condicoes_iniciais.get(grupo):
+                    nome, igual, valor = condicoes_iniciais[grupo]
+                    condicao = (nome, not igual, valor)
+                blocos.append((grupo, evento.start(), condicao))
+                sem_chaves = not evento[0].endswith("{")
+            elif evento[0] == ";" and sem_chaves:
+                cadeia = blocos.pop()[0]
+                sem_chaves = False
+            elif evento[0] == "{":
+                blocos.append((None, None, None))
+            elif evento[0] == "}" and blocos:
+                cadeia = blocos.pop()[0]
+            elif tipo == "case" and blocos:
+                # Sem break, o proximo case tambem pode executar.
+                grupo, ramo, _ = blocos[-1]
+                if ramo is None:
+                    blocos[-1] = (grupo or evento.start(), evento.start(), None)
+            elif tipo == "saida" and blocos:
+                grupo, _, _ = blocos[-1]
+                if grupo is not None:
+                    blocos[-1] = (grupo, None, None)
+            elif evento["atribuicao"]:
+                valor = evento["valor"].strip() if evento["valor"] else None
+                atribuicoes.setdefault(evento["atribuicao"], []).append((tuple(blocos), valor))
+            elif tipo == "limpeza":
+                limpezas.append((evento.start(), tuple(blocos)))
+            evento = next(eventos, None)
+        modos[posicao] = tuple(blocos)
+    return modos, limpezas, atribuicoes
+
+
+def no_mesmo_modo(primeiro, segundo):
+    """So descarta a colisao quando os ramos ou as condicoes se excluem."""
+    for grupo, ramo, condicao in primeiro:
+        for outro_grupo, outro_ramo, outra in segundo:
+            if grupo is not None and grupo == outro_grupo and ramo != outro_ramo:
+                return False
+            if condicao and outra and condicao[0] == outra[0]:
+                if condicao[2] == outra[2] and condicao[1] != outra[1]:
+                    return False
+                if condicao[1] and outra[1] and condicao[2] != outra[2]:
+                    return False
+    return True
+
+
+def desabilitado_no_modo(primeiro, segundo, atribuicoes):
+    """Verifica se o modo do primeiro botao impede a habilitacao do segundo."""
+    for _, _, condicao in segundo:
+        if not condicao or not isinstance(condicao[0], tuple) or condicao[2] is not True:
+            continue
+        nome, versao = condicao[0]
+        esperado = "true" if condicao[1] else "false"
+        for ramos, valor in reversed(atribuicoes[nome][:versao]):
+            if not no_mesmo_modo(ramos, primeiro) or not no_mesmo_modo(ramos, segundo):
+                continue
+            # Uma atribuicao posterior possivel pode reabilitar o botao.
+            if valor is None or valor == esperado:
+                break
+            ativos = primeiro + segundo
+            if all(ramo in ativos or (ramo[2] is not None and any(ramo[2] == ativo[2] for ativo in ativos))
+                   for ramo in ramos):
+                return True
+    return False
+
+
+def acionavel(atributos):
+    """Considera apenas atributos literais da tag, inclusive em HTML escapado."""
+    for atributo in RE_ATRIBUTO.finditer(atributos.replace(r'\"', '"')):
+        nome = atributo[1].lower()
+        if nome in ("disabled", "hidden"):
+            return False
+        if nome == "style" and RE_OCULTO.search(atributo[2] or atributo[3] or ""):
+            return False
+    return True
+
+
+def listar_elementos_atalho(content):
+    """Devolve (posicao, fim, tag, atributos, interno, texto) de button, label e input de botao, em ordem."""
+    elementos = [
+        (m.start(), m.end(), m.group(1).lower(), m.group(2), m.group(3), re.sub(r"<[^>]*>", "", m.group(3)))
+        for m in RE_ELEMENTO_ATALHO.finditer(content)
+    ]
+    for m in RE_INPUT_BOTAO.finditer(content):
+        if RE_TIPO_BOTAO.search(m.group(1)):
+            valor = RE_VALUE.search(m.group(1))
+            elementos.append((m.start(), m.end(), "input", m.group(1), "", valor.group(1) if valor else ""))
+    return sorted(elementos)
+
+
+def validar_atalhos(content):
+    """Devolve (contextuais, avisos) das regras P11 a P16.
+
+    P11 a P15 sao objetivas e pesam pelo contexto da acao. P16 e heuristica,
+    porque o arquivo junta todos os modos da pagina, e fica sempre em aviso.
+    Rotulo sem tecla, com ou sem accesskey="", segue o core e nao gera achado.
+    """
+    contextuais = []
+    avisos = []
+    elementos_por_letra = {}
+
+    def linha(posicao):
+        return content[:posicao].count("\n") + 1
+
+    def issue(code, rule, message, posicao):
+        return {"codigo": code, "regra": rule, "mensagem": message, "linha": linha(posicao)}
+
+    comentarios = [(m.start(), m.end()) for m in RE_COMENTARIO.finditer(content)]
+
+    elementos = listar_elementos_atalho(content)
+    modos, limpezas, atribuicoes = modos_por_elemento(content, elementos) if elementos else ({}, [], {})
+    for posicao, _, tag, atributos, interno, texto in elementos:
+        if any(inicio <= posicao < fim for inicio, fim in comentarios):
+            continue
+        texto = re.sub(r"\s+", " ", texto).strip().rstrip(":")
+        chave = RE_ACCESSKEY.search(atributos)
+        destaque = RE_TECLA_DESTACADA.search(interno)
+
+        letra = (chave.group(1) or chave.group(2) or "") if chave else ""
+        if letra == "":
+            if destaque:
+                contextuais.append(issue("P013", "P13", f"letra destacada sem accesskey em '{texto}'", posicao))
+            continue
+
+        if len(letra) != 1:
+            contextuais.append(issue("P012", "P12", f"accesskey '{letra}' em '{texto}' deve ter um caractere", posicao))
+            continue
+        if letra.lower() in TECLAS_EXCLUIDAS:
+            contextuais.append(issue("P011", "P11", f"accesskey '{letra}' em '{texto}': tecla excluida por conflito com o navegador", posicao))
+        elif not (letra.isascii() and letra.isalpha()):
+            contextuais.append(issue("P011", "P11", f"accesskey '{letra}' em '{texto}': use uma letra de A a Z testada nos tres navegadores", posicao))
+        dinamico = destaque is None and RE_TEXTO_DINAMICO.search(interno)
+        if tag != "input" and not dinamico and (destaque is None or destaque.group(1) != letra):
+            destacada = destaque.group(1) if destaque else "nenhuma"
+            contextuais.append(issue("P013", "P13", f"accesskey '{letra}' difere da letra destacada ({destacada}) em '{texto}'", posicao))
+        padrao = PADRAO_POR_TEXTO.get(texto.casefold())
+        if tag != "label" and padrao is not None and letra != padrao:
+            contextuais.append(issue("P014", "P14", f"'{texto}' usa a letra padrao '{padrao}', nao '{letra}'", posicao))
+
+        if not acionavel(atributos):
+            continue
+        anteriores = elementos_por_letra.setdefault(letra.lower(), [])
+        repetidos = set()
+        for outro, inicio, na_barra in anteriores:
+            primeiro, segundo = modos[inicio], modos[posicao]
+            if not no_mesmo_modo(primeiro, segundo):
+                continue
+            if desabilitado_no_modo(primeiro, segundo, atribuicoes):
+                continue
+            if na_barra and any(inicio < ponto < posicao and segundo[:len(ramos)] == ramos
+                                for ponto, ramos in limpezas):
+                continue
+            repetidos.add(outro)
+        na_barra = re.search(r"""\$arrComandos\s*\[\s*\]\s*=\s*["']\s*$""", content[max(0, posicao - 128):posicao])
+        anteriores.append((texto, posicao, bool(na_barra)))
+        if repetidos:
+            outros = ", ".join(sorted(f"outro '{t}'" if t == texto else f"'{t}'" for t in repetidos))
+            avisos.append(issue("P016", "P16", f"letra '{letra}' de '{texto}' tambem usada em {outros}; confirmar se estao visiveis e habilitados no mesmo modo", posicao))
+
+    barra = RE_BARRA_INFERIOR_SEM_FILTRO.search(content)
+    if barra:
+        contextuais.append(issue("P015", "P15", "barra inferior recebe $arrComandos com accesskey; usar preg_replace('/ accesskey=\"[^\"]*\"/', '', $arrComandos)", barra.start()))
+
+    return contextuais, avisos
 
 
 def formatar_markdown(file_results, verdict):
@@ -280,6 +606,10 @@ def audit_file(path, pagina_nova=False):
     if p9:
         issue, severidade = p9
         (errors if severidade == "erro" else warnings).append(issue)
+
+    atalhos_contextuais, atalhos_avisos = validar_atalhos(content)
+    contextual.extend(atalhos_contextuais)
+    warnings.extend(atalhos_avisos)
 
     status = "BLOCK" if errors else ("WARN" if warnings else "PASS")
     return {"file": os.path.basename(path), "path": path, "erros": errors, "avisos": warnings, "status": status}

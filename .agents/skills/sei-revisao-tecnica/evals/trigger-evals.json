@@ -78,5 +78,13 @@
   {
     "query": "Confira se o comportamento atual atende ao requisito de bloquear pedidos duplicados; quero apenas validação funcional.",
     "should_trigger": false
+  },
+  {
+    "query": "Revisão Técnica Completa do módulo ABC com PDF.",
+    "should_trigger": true
+  },
+  {
+    "query": "Use cloudflare-security-audit para explicar o modelo de ameaças.",
+    "should_trigger": false
   }
 ]

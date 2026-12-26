@@ -58,6 +58,16 @@ Os testes deixam o `qa` e o SEI do e2e no ar. Para liberar a memória do Docker,
 | `iniciar_ambiente_e2e.bat` | `make iniciar_ambiente_e2e` | Sobe o SEI do e2e, com banco e memcached próprios, e constrói as imagens dos testes |
 | `parar_ambiente_e2e.bat` | `make parar_ambiente_e2e` | Desliga o SEI do e2e e apaga o banco dele, que é descartável |
 
+O E2E usa o serviço `database` da rede do próprio projeto e as bases iniciais `sei` e `sip` da imagem. Os valores de banco do Localhost podem ser diferentes. A configuração de desenvolvimento permanece intacta. Solr e JODConverter não fazem parte do ambiente E2E. Os nomes `solr` e `jod` resolvem para o loopback do contêiner de teste, evitando esperas de DNS e acesso aos serviços de desenvolvimento. Testes que precisarem desses serviços exigem uma composição própria.
+
+Execute integração e E2E em série. Ao terminar, os scripts removem primeiro o `seed`, que compartilha a rede do servidor, depois o `httpd` e por último o banco e o cache. Só inicie a rodada seguinte depois da mensagem de restauração. Uma falha nessa operação retorna erro mesmo se os testes tiverem passado.
+
+O contrato de anexos em `tests/e2e/sei/web/test_documento_visualizacao.py` exige execução separada, conforme o cabeçalho desse arquivo. Confira que o servidor e o banco pertencem a `sei-e2e`, usam uma rede diferente do Localhost, não compartilham volumes de banco com o desenvolvimento e que `pw` aponta para o servidor de teste. Execute no diretório `ops/docker-e2e` com a opção de isolamento apenas nessa chamada.
+
+```text
+docker compose --env-file ../docker-sei-localhost/.env run --rm --no-deps -e SEI_E2E_ISOLADO=1 pw sei/web/test_documento_visualizacao.py
+```
+
 ## O que os ambientes compartilham
 
 - **Imagem `ops_sei-docker-httpd`.** O compose de `docker-sei-localhost` constrói essa imagem. O `qa` parte dela, e o SEI do e2e a usa. O `iniciar_ambiente_qa` e o `iniciar_ambiente_e2e` constroem a imagem quando ela ainda não existe, sem subir o SEI.
@@ -206,3 +216,7 @@ rm -f ops/docker-qa/sonar/token.local
 ```
 
 O `Makefile` de `docker-sei-localhost` vem do projeto sei-docker e lê o `env.env`, e não o `.env` que os três ambientes usam. Não use esse Makefile.
+
+## Auditoria complementar da stack
+
+Use `make verificar_cloudflare` no Linux ou `ops\cloudflare-security-audit\verificar.bat` no Windows para conferir integridade e pré-requisitos. O comando não inicia agentes, auditorias ou ambientes de teste. As condições de isolamento e as limitações estão em `ops/cloudflare-security-audit/README.md`.

@@ -13,6 +13,7 @@ description: Guardrails obrigatorios para qualquer trabalho em modulos SEI — v
 - `AGENTS.md` (guardrails universais, padrão transacional e fontes de contexto)
 - `.agents/security/matriz-vulnerabilidades-sei.md`
 - `.agents/references/padrao-codificacao-php.md`
+- `references/arquitetura-sei-modulos.md` (criação, ativação em `ConfiguracaoSEI`, métodos abstratos obrigatórios de `SeiIntegracao` e estrutura de pastas do módulo, incluindo `ws/`)
 
 ## Passo a passo
 1. Confirmar **módulo-alvo** e escopo (ver `AGENTS.md`).

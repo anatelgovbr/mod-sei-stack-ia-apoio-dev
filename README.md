@@ -1,399 +1,328 @@
-# Stack de IA Apoiando Desenvolvimento
+# SEI
 
-Repositório de apoio com a stack de IA usada no desenvolvimento de módulos SEI.
-
-Aqui ficam concentrados os artefatos que dão suporte ao uso de agentes, prompts, skills e fluxo SDD com SpecKit. Este repositório não contém o código-fonte da aplicação SEI, módulos da aplicação nem scripts de release da aplicação; ele existe como skeleton da camada de IA.
+Este é o repositório de código do SEI na Anatel. Aqui vivem o código-fonte, as configurações de ambiente, os módulos desenvolvidos pela equipe, a stack de inteligência artificial do projeto e o [manual de desenvolvimento de módulos SEI](docs/manuais/sei/manual_md/).
 
 ---
 
 ## Sumário
 
 - [Para quem é este documento](#para-quem-é-este-documento)
+- [O que é o SEI](#o-que-é-o-sei)
 - [Stack de IA](#stack-de-ia)
+  - [Skills Disponíveis](#skills-disponíveis)
+- [Módulos](#módulos)
   - [Introdução](#introdução)
-  - [Filosofia e origem da stack](#filosofia-e-origem-da-stack)
-  - [O que são modelos de IA](#o-que-são-modelos-de-ia)
-  - [O que são agentes de IA](#o-que-são-agentes-de-ia)
-    - [Skills: agentes especializados](#skills-agentes-especializados)
-  - [O que é SDD](#o-que-é-sdd)
-  - [Ferramentas de IA suportadas](#ferramentas-de-ia-suportadas)
-  - [O que é o SpecKit](#o-que-é-o-speckit)
-    - [Quando usar o SpecKit](#quando-usar-o-speckit)
-    - [Fases do SpecKit](#fases-do-speckit)
-    - [Como invocar as fases](#como-invocar-as-fases)
-    - [Como cada ferramenta encontra as fases](#como-cada-ferramenta-encontra-as-fases)
-    - [Onde ficam os documentos gerados](#onde-ficam-os-documentos-gerados)
-  - [Estrutura da stack](#estrutura-da-stack)
-  - [Como começar com a stack de IA](#como-começar-com-a-stack-de-ia)
-- [Atualizações da stack](#atualizações-da-stack)
+  - [O que é o InfraPHP](#o-que-é-o-infraphp)
+  - [Lista de módulos](#lista-de-módulos)
+- [Ambiente de Desenvolvimento](#ambiente-de-desenvolvimento)
+  - [Introdução](#introdução)
+  - [Pré-requisitos](#pré-requisitos)
+  - [Estrutura de diretórios](#estrutura-de-diretórios)
+  - [Ambiente local](#ambiente-local)
+- [Testes](#testes)
+  - [Como rodar](#como-rodar)
+  - [Opções dos testes unitários](#opções-dos-testes-unitários)
+  - [Testes e2e](#testes-e2e)
 - [Referências](#referências)
 
 ---
 
 ## Para quem é este documento
 
-Este README é para quem precisa usar, adaptar ou manter este skeleton da stack de IA. Ele explica como os agentes, prompts, skills e o fluxo SDD com SpecKit estão organizados neste repositório.
+Este repositório é usado por pessoas de perfis variados: desenvolvedores, analistas de sistemas, gestores e outros profissionais que interagem com o SEI ou com a stack de IA do projeto. Este README foi escrito para que qualquer pessoa que entre no projeto pela primeira vez consiga entender o que existe aqui, para que serve e como usar.
 
-O foco é exclusivamente a camada de IA. Qualquer menção a módulos SEI aparece apenas como contexto de uso das skills, não como documentação da aplicação SEI.
+Se você é desenvolvedor, encontrará aqui as instruções técnicas de ambiente e os ponteiros para os padrões de codificação do projeto. Se você não é desenvolvedor, a seção [Stack de IA](#stack-de-ia) mostra onde está a documentação da camada de inteligência artificial, escrita em linguagem acessível.
+
+---
+
+## O que é o SEI
+
+O **SEI** (Sistema Eletrônico de Informações) é um sistema de gestão de processos e documentos eletrônicos desenvolvido pelo Tribunal Regional Federal da 4ª Região. O TRF4 criou o SEI e o disponibilizou como software público para outros órgãos federais, que podem adaptá-lo às suas necessidades. A Anatel adotou o SEI junto a milhares de outros órgãos públicos brasileiros. É por ele que tramitam (circulam e são processados) os processos administrativos da agência em formato digital.
+
+O **SIP** (Sistema de Permissões) é o painel administrativo do SEI. Enquanto o SEI cuida dos processos e documentos, o SIP cuida de quem pode acessar o quê: gerencia usuários, perfis de acesso e permissões. Na prática, os dois sistemas funcionam juntos; as configurações feitas no SIP refletem diretamente no que cada usuário consegue fazer dentro do SEI.
+
+Neste repositório vivem as **adaptações e módulos** do SEI desenvolvidos pela equipe da Anatel: funcionalidades adicionais, integrações com outros sistemas e configurações específicas da agência.
 
 ---
 
 ## Stack de IA
 
+Este repositório traz uma camada de inteligência artificial integrada ao código: agentes, skills e o fluxo SDD com SpecKit. Ela funciona com GitHub Copilot, OpenCode e Claude Code, e o contexto do projeto viaja junto com o repositório.
+
+Na revisão técnica com Segurança no escopo, a equipe compara evidências complementares da Cloudflare durante a homologação. A revisão SEI mantém o parecer. Consulte `docs/stack_ai/auditoria-complementar.md` para conhecer a cobertura e as limitações.
+
+Toda a documentação da stack está em [`docs/stack_ai/README.md`](docs/stack_ai/README.md): o que é a stack, o que são agentes e skills, quais ferramentas de IA funcionam aqui, como usar o SpecKit, quais skills existem, prompts prontos e como manter tudo atualizado.
+
+Regras de código, limites de escrita e padrões deste projeto ficam no [`AGENTS.md`](AGENTS.md).
+
+### Skills Disponíveis
+
+Cada pasta de primeiro nível em `.agents/skills/` corresponde a uma skill da tabela. Consulte `THIRD_PARTY_NOTICES.md` na raiz para identificar as skills de terceiros, suas origens e licenças.
+
+**Explícito por nome** significa que, no uso avulso, você deve citar a skill no pedido. Mencionar o formato do arquivo ou o tipo de tarefa é insuficiente. Outra skill pode chamá-la expressamente como parte de um procedimento, sem que você precise repetir o nome. Por exemplo, `grill-me` chama `grilling`, e `sei-revisao-tecnica` chama `pdf` para validar PDF e `frontend-design` e `impeccable` para validar HTML quando você pede esses formatos.
+
+| Skill | Use para | Acionamento |
+|---|---|---|
+| `caveman` | Encurtar respostas e preservar os detalhes técnicos. | Explícito por nome |
+| `cloudflare-security-audit` | Comparar evidências de segurança durante a homologação. | Por nome ou na etapa 7 da revisão com Segurança no escopo |
+| `configuracao-de-testes-unitarios` | Diagnosticar o ambiente e planejar testes unitários e cobertura. | Ao planejar a configuração de testes |
+| `dicionario-dados-db-scan-codebase-docs` | Criar, atualizar ou verificar dicionários de dados e históricos de alterações. | A pedido ou ao identificar lacuna no dicionário |
+| `docx` | Criar, ler e revisar documentos e modelos do Word. | Explícito por nome |
+| `frontend-design` | Definir a direção visual, a tipografia e a hierarquia de interfaces. | Explícito por nome |
+| `gauntlet-loop-forge` | Criar ou revisar um prompt de execução com critérios de aceite e revisão independente. | Ao preparar um Gauntlet Loop |
+| `grill-me` | Iniciar uma entrevista sobre um plano ou decisão por meio de `grilling`. | Explícito por nome |
+| `grilling` | Examinar premissas e decisões em rodadas de perguntas com recomendações. | Explícito por nome |
+| `impeccable` | Projetar e revisar interfaces, usabilidade, acessibilidade e apresentação visual. | Explícito por nome |
+| `manual-creator-scan-codebase` | Criar, atualizar ou verificar manuais em Markdown a partir do código. | Ao trabalhar com manuais ou seus adaptadores |
+| `napkin` | Manter o registro local de orientações operacionais do desenvolvedor. | Automático em toda sessão |
+| `owasp-playbook` | Revisar segurança com os 16 procedimentos do OWASP Secure Agent Playbook. | Por pedido explícito de segurança ou chamada de outra skill |
+| `pdf` | Ler, extrair, combinar, preencher ou gerar arquivos PDF. | Explícito por nome |
+| `sei-direcionador-integracao` | Procurar nos catálogos de Classes API, Eventos e Operações do manual de Módulos o contrato oficial do SEI e dar o veredito "Reuso do core". Não implementa. | Antes de criar código que lê ou altera dado do core ou reage a ação ou tela do core, na dúvida entre API, evento e operação ou ao conferir o reuso do core |
+| `sei-gerador-crud` | Gerar as telas e camadas de uma entidade a partir de um contrato. | Somente por escolha explícita do gerador |
+| `sei-gerador-scripts-release` | Preparar scripts de instalação e atualização do SEI. | Quando a entrega afetar a versão do lado SEI |
+| `sei-guardrails-modulo` | Verificar limites do módulo, dependências do núcleo e padrões de implementação. | Ao criar módulos, implementar CRUD manual ou avaliar dependências, interfaces e novos padrões |
+| `sei-menu-pagina` | Criar ou ajustar páginas, ações e menus internos. | Ao alterar página PHP, ação ou menu interno |
+| `sei-mod-api-classes` | Identificar classes e contratos de entrada e saída da API. | Ao consultar contratos da API |
+| `sei-mod-api-eventos` | Interceptar eventos e estender comportamentos do SEI. | Ao implementar eventos ou menus externos |
+| `sei-mod-api-operacoes` | Executar operações oficiais da API por meio de `SeiRN`. | Ao integrar operações da API |
+| `sei-report-todos` | Listar pendências marcadas com `TODO:` nos módulos escolhidos. | Por pedido explícito de relatório e indicação dos módulos |
+| `sei-revisao-tecnica` | Revisar alterações, arquivos ou módulos e emitir parecer técnico. | Ao solicitar revisão técnica ou de conformidade |
+| `sei-tipagem-phpdoc` | Revisar tipos e documentação PHPDoc com compatibilidade de assinaturas. | Por pedido explícito de tipagem ou PHPDoc |
+| `sei-validacao-padrao` | Validar código PHP, interação visual, cores e contraste. | Em toda entrega PHP ou alteração visual do SEI |
+| `sei-verificacao-banco-dados` | Conferir persistência e acesso ao banco de dados. | Ao criar ou alterar uma classe BD |
+| `sei-verificacao-controladores` | Conferir controladores Ajax e de serviços web. | Ao alterar controladores de integração |
+| `sei-verificacao-pagina` | Verificar permissões, links assinados e padrões de tela. | Ao criar ou alterar páginas PHP |
+| `sei-verificacao-rn` | Verificar regras de negócio, auditoria e transações. | Ao criar ou alterar uma classe RN |
+| `sei-verificacao-tarefa` | Conferir identificadores e cadastro de tarefas de andamento. | Ao cadastrar uma tarefa de andamento |
+| `sip-gerador-scripts-release` | Preparar scripts de recursos, perfis, menus e auditoria do SIP. | Quando a entrega afetar a versão do lado SIP |
+| `skill-creator` | Criar, ajustar e avaliar skills. | Ao desenvolver ou avaliar uma skill |
+| `speckit-analyze` | Conferir a consistência entre especificação, plano e tarefas. | `/speckit-analyze` |
+| `speckit-checklist` | Gerar uma lista de verificação da qualidade dos requisitos. | `/speckit-checklist` |
+| `speckit-clarify` | Resolver ambiguidades antes do planejamento. | `/speckit-clarify` |
+| `speckit-constitution` | Manter a constituição do SpecKit, intencionalmente vazia no SEI. | `/speckit-constitution` |
+| `speckit-converge` | Comparar o código com o escopo e registrar tarefas pendentes. | `/speckit-converge` |
+| `speckit-implement` | Implementar as tarefas planejadas. | `/speckit-implement` |
+| `speckit-plan` | Elaborar o plano técnico da funcionalidade. | `/speckit-plan` |
+| `speckit-specify` | Transformar o pedido em especificação estruturada. | `/speckit-specify` |
+| `speckit-tasks` | Dividir o plano em tarefas ordenadas por dependência. | `/speckit-tasks` |
+| `speckit-taskstoissues` | Converter tarefas em issues no GitHub. | `/speckit-taskstoissues` |
+| `web-artifacts-builder` | Criar painéis, simuladores e protótipos em HTML interativo para apoio administrativo e técnico fora do SEI. | Explícito por nome |
+| `webapp-testing` | Investigar falhas de interface no E2E isolado do SEI com Playwright e identificar lacunas de cobertura. | Explícito por nome |
+| `writing-for-agents` | Redigir instruções, referências e documentos que orientam agentes. | Ao escrever instruções para agentes |
+
+---
+
+## Módulos
+
 ### Introdução
 
-Esta é a camada de inteligência artificial do repositório. Mesmo que você nunca tenha trabalhado com IA antes, a leitura a seguir mostra o que existe, como está organizado e como você pode começar a usar.
+Os módulos são extensões desenvolvidas pela Anatel que adicionam funcionalidades ao SEI padrão. Cada módulo tem seu próprio ciclo de desenvolvimento, versionamento (controle de histórico de alterações do código) e documentação.
 
-Exemplos práticos do que você pode pedir ao assistente:
+Todos os módulos seguem a mesma estrutura interna definida pelo InfraPHP, o framework PHP do projeto, explicado na seção a seguir.
 
-- *"Analise este diretório e me diga quais são os pontos de risco de segurança."*
-- *"Crie um plano de implementação para adicionar um novo campo no formulário X."*
-- *"Revise o código que acabei de escrever e verifique se segue os padrões do projeto."*
+### O que é o InfraPHP
 
-Prompts prontos para adaptar e enviar estão em [`prompts-exemplo.md`](docs/stack_ai/prompts-exemplo.md).
+**InfraPHP** é o framework interno desenvolvido em PHP (linguagem de programação usada para construir o SEI e seus módulos) que estrutura todos os módulos. Um framework é um conjunto de regras e ferramentas que padronizam como o código é organizado, evitando que cada desenvolvedor resolva o mesmo problema de um jeito diferente.
 
----
+O InfraPHP define quatro camadas que todo módulo deve seguir:
 
-### Filosofia e origem da stack
-
-A stack foi construída sobre um padrão aberto adotado por comunidades de desenvolvimento ao redor do mundo: o [AGENTS.md](https://agents.md). Esse padrão, hoje mantido pela Agentic AI Foundation sob a Linux Foundation e presente em mais de 60 mil projetos de código aberto (projetos cujo código-fonte é público e pode ser inspecionado por qualquer pessoa), propõe uma separação clara entre o que é escrito para humanos e o que é escrito para agentes de IA:
-
-- **README.md**: para humanos (visão geral, contexto, como começar)
-- **AGENTS.md**: para agentes (regras de codificação, restrições, padrões do projeto)
-
-Ao seguir esse padrão, a stack se torna **agnóstica de ferramenta**: qualquer assistente de IA que respeite o `AGENTS.md` consegue trabalhar no repositório sem configuração adicional. O projeto não fica preso a uma ferramenta específica, e o contexto viaja junto com o código.
-
-Ferramentas como GitHub Copilot, OpenCode e outras da comunidade já seguem esse padrão nativamente. Isso significa que o investimento feito na stack funciona independentemente de qual ferramenta cada pessoa escolher usar.
-
-> **Origem da convenção:** o `AGENTS.md` é estruturado com base na convenção publicada em [agents.md](https://agents.md). O padrão não possui versionamento formal; a referência de atualização é o próprio site.
-
-O arquivo `CLAUDE.md` existe apenas como ponteiro de compatibilidade para o `AGENTS.md`.
-
----
-
-### O que são modelos de IA
-
-Um **modelo de IA** é o "cérebro" por trás do assistente: o sistema que entende o que você escreve e gera respostas. Modelos conhecidos incluem Claude, GPT e outros modelos compatíveis com ferramentas de desenvolvimento.
-
-Os modelos são acessados por meio de ferramentas já integradas ao fluxo de trabalho. Você não precisa acessar o modelo diretamente; a ferramenta faz isso por você.
-
-| Ferramenta | Modelo / Provedor |
-|---|---|
-| GitHub Copilot | GPT ou Claude, dependendo do plano da conta |
-| OpenCode | Configurável, compatível com múltiplos modelos |
-| Claude Code | Modelo Claude (Anthropic) |
-
-Os modelos evoluem com frequência. O que importa para o uso do dia a dia é a **ferramenta**; o modelo é apenas o motor por baixo.
-
----
-
-### O que são agentes de IA
-
-Um **agente de IA** é um assistente configurado para operar com um conjunto específico de instruções, contexto e regras. Diferente de um modelo genérico que você acessa pelo navegador, um agente:
-
-- Conhece o projeto em que está trabalhando
-- Segue **guardrails** (regras que definem o que ele pode e não pode fazer, como quais arquivos pode modificar e quais padrões de código deve seguir)
-- Segue um fluxo estruturado em vez de responder de forma livre
-
-Os agentes são configurados na pasta `.agents/` e integrados às ferramentas via `.github/` (Copilot), `.opencode/` (OpenCode) e `.claude/` (Claude Code). Eles não são programas independentes; são instruções que ensinam a ferramenta de IA a agir como especialista no contexto deste projeto.
-
-**Na prática:** quando você abre o repositório no VS Code (editor de código da Microsoft) com o Copilot e pede *"revise este código segundo os padrões do projeto"*, o agente carrega automaticamente as regras do `AGENTS.md`, os guardrails de segurança e os padrões de codificação, e entrega uma revisão contextualizada, não genérica.
-
-#### Skills: agentes especializados
-
-As **skills** são agentes especializados em tarefas específicas. Cada skill tem um escopo bem definido. Para acionar uma skill, mencione o nome dela na conversa com o assistente (no painel de chat da ferramenta de IA, como o chat do Copilot no VS Code). Por exemplo: *"Use a skill `skill-creator` para criar uma skill de X."* O assistente carrega as instruções da skill e executa o processo correspondente.
-
-As skills ficam em `.agents/skills/`, uma pasta por skill, distribuídas em três grupos:
-
-| Grupo de skills | Onde estão descritas |
-|---|---|
-| Fases do SpecKit, com prefixo `speckit-` | Seção [Fases do SpecKit](#fases-do-speckit) deste documento |
-| Demais skills de terceiros | Tabela de skills de terceiros, logo abaixo |
-| Skills criadas pela equipe do projeto | Tabela de skills do projeto, mais abaixo |
-
-As skills de terceiros trazem a versão que está em `.agents/skills/` hoje. Essa versão não se atualiza sozinha: a troca é coordenada pela equipe conforme [`manutencao-da-stack.md`](docs/stack_ai/manutencao-da-stack.md).
-
-| Skill | O que faz | Versão instalada | Licença | Repositório |
-|---|---|---|---|---|
-| `speckit-<fase>`, uma por fase | Conduzem as fases do fluxo SDD com SpecKit | v1.0.3 | MIT | [github/spec-kit](https://github.com/github/spec-kit) |
-| `skill-creator` | Cria, edita e avalia skills | sem versionamento na origem | Apache-2.0 | [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/skill-creator) |
-| `docx` | Cria, lê, edita e manipula documentos Word (`.docx`, `.dotx`), inclusive controle de alterações e comentários | sem versionamento na origem | Proprietária da Anthropic, termos em `LICENSE.txt` | [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/docx) |
-| `pdf` | Lê, extrai texto e tabelas, junta, divide, preenche formulários e aplica OCR em PDF | sem versionamento na origem | Proprietária da Anthropic, termos em `LICENSE.txt` | [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/pdf) |
-| `pptx` | Cria, lê e edita apresentações (`.pptx`, `.potx`), incluindo layouts, notas e comentários | sem versionamento na origem | Proprietária da Anthropic, termos em `LICENSE.txt` | [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/pptx) |
-| `xlsx` | Cria, lê, edita e converte planilhas (`.xlsx`, `.xlsm`, `.csv`, `.tsv`), com fórmulas, formatação e gráficos | sem versionamento na origem | Proprietária da Anthropic, termos em `LICENSE.txt` | [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/xlsx) |
-| `frontend-design` | Orienta direção visual, tipografia e escolhas de design ao construir ou refazer interface | sem versionamento na origem | Apache-2.0 | [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/frontend-design) |
-| `dicionario-dados-db-scan-codebase-docs` | Cria, atualiza e verifica dicionários de dados e changelogs estruturais de banco de dados a partir da codebase, dos scripts de banco e da documentação | sem versionamento na origem | GPL-3.0 | Repositório interno `ai-skills` |
-| `configuracao-de-testes-unitarios` | Faz diagnóstico somente leitura e entrega um plano para configurar testes unitários e cobertura, sem meta de cobertura | sem versionamento na origem | GPL-3.0 | Repositório interno `ai-skills` |
-| `gauntlet-loop-forge` | Transforma um objetivo, plano, especificação ou prompt existente em um prompt de execução pronto para colar, com critérios de aceite verificáveis, revisão por agente que não construiu o artefato e limite finito de rodadas | sem versionamento na origem | GPL-3.0 | Repositório interno `ai-skills` |
-| `caveman` | Comprime a prosa da resposta preservando termo técnico, código e mensagem de erro | v1.9.0 | MIT | [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) |
-| `grill-me` e `grilling` | Entrevistam o desenvolvedor sobre um plano ou design, em rodadas de perguntas com resposta recomendada, antes de implementar | v1.2.3 | MIT | [mattpocock/skills](https://github.com/mattpocock/skills/tree/main/skills/productivity) |
-| `writing-for-agents` | Orienta a escrita de documento que agente de IA lê: skill, `AGENTS.md`, `CLAUDE.md` e arquivo alcançado por ponteiro de contexto | v1.2.3 | MIT | [mattpocock/skills](https://github.com/mattpocock/skills/tree/main/skills/productivity) |
-| `owasp-playbook` | Revisão de segurança por procedimento OWASP: 16 plays cobrindo código, Top 10, API, segredos, dependências, agente de IA, servidor MCP e aplicação LLM, com templates de achado e de relatório | v0.2.7 | CC-BY-4.0 no playbook e CC-BY-SA-4.0 nos dados OWASP | [OWASP/secure-agent-playbook](https://github.com/OWASP/secure-agent-playbook) |
-| `napkin` | Mantém runbook operacional pessoal em `.agents/memory/runbook.md` | v6.1.0 | MIT | [blader/napkin](https://github.com/blader/napkin) |
-
-A pasta `upstream/` da `owasp-playbook` é cópia literal do projeto de origem e **não deve ser editada**. A atualização é substituição da pasta inteira, e editar o conteúdo cria obra derivada, o que aciona a cláusula ShareAlike que cobre os dados OWASP. Ajuste específico do projeto fica fora de `upstream/`. O procedimento de atualização está em [`manutencao-da-stack.md`](docs/stack_ai/manutencao-da-stack.md#como-atualizar-o-owasp-secure-agent-playbook).
-
-A `owasp-playbook` é **opt-in por regra**: ela roda quando você pede ou quando outra skill precisa do procedimento, nunca por roteamento automático. Para pedir, basta uma frase em português, sem conhecer segurança: a skill escolhe os procedimentos pelo que há no escopo, roda os auditores que o SEI registrou na ponte e responde com um resumo em linguagem simples antes da tabela técnica. A skill é agnóstica; o que é do SEI está em `.agents/security/mapa-seguranca-cwe-sei.md`. O playbook não cobre PHP, então a revisão de módulo SEI usa junto o mapa `.agents/security/mapa-seguranca-cwe-sei.md`, que é do projeto.
-
-A skill `caveman` é um **modo opcional**: o agente nunca a aciona sozinho, e ela só entra se você invocar. O uso dela está em [`prompts-exemplo.md`](docs/stack_ai/prompts-exemplo.md), na seção de modos auxiliares.
-
-As skills do projeto nascem neste repositório e são versionadas junto com ele:
-
-| Skill | O que faz |
-|---|---|
-| `sei-gerador-crud` | Gera o CRUD completo de uma entidade (tela de listagem, tela de cadastro, regras de negócio, acesso ao banco) |
-| `sei-guardrails-modulo` | Aplica guardrails obrigatórios para trabalhos em módulos SEI |
-| `sei-direcionador-integracao` | Reuso do core: procura nos catálogos dos capítulos "Classes API", "Eventos" e "Operações" do manual de Módulos o contrato oficial do SEI antes de o módulo criar função, método, hook, página ou JS que lê ou altera dado do core ou que reage a ação ou tela do core, e dá o veredito "Reuso do core". Use também quando o pedido for ambíguo entre API, evento e operação ("existe algo para fazer X", "qual usar: evento ou operação") e para conferir se o código já escrito usou classe interna do core onde existe contrato oficial ("confira o reuso do core"). Não implementa: encaminha para a skill padrão. |
-| `sei-verificacao-banco-dados` | Valida se a camada de acesso ao banco de dados segue os padrões do projeto |
-| `sei-verificacao-pagina` | Valida páginas PHP quanto a segurança e padrões SEI |
-| `sei-verificacao-rn` | Valida classes de regra de negócio quanto a transação e separação de camadas |
-| `sei-verificacao-controladores` | Valida controladores de integração SEI |
-| `sei-verificacao-tarefa` | Valida IDs de tarefas de módulo |
-| `sei-gerador-scripts-release` | Gera os scripts de instalação e atualização do lado SEI |
-| `sip-gerador-scripts-release` | Gera os scripts de instalação e atualização do lado SIP |
-| `sei-mod-api-classes` | Ajuda a localizar contratos oficiais de API do SEI |
-| `sei-mod-api-operacoes` | Orienta operações oficiais do SEI via API e `SeiRN` |
-| `sei-mod-api-eventos` | Orienta interceptação de eventos do SEI via integração de módulo |
-| `sei-menu-pagina` | Orienta criação ou ajuste de menus internos e páginas correspondentes |
-| `sei-validacao-padrao` | Centraliza checagens após alterações PHP ou de interface visual, inclusive esquemas de cores |
-| `sei-tipagem-phpdoc` | Apoia modernização segura de tipagem PHP e PHPDoc quando solicitada explicitamente |
-| `sei-report-todos` | Gera relatório de pendências `TODO:` em módulos escolhidos explicitamente |
-| `sei-revisao-tecnica` | Revisa diretamente segurança, conformidade, gates e qualidade técnica de diffs, arquivos ou módulos SEI, sem exigir spec |
-
-Use `sei-revisao-tecnica` diretamente para revisão técnica, security review, compliance, gates ou módulo SEI, inclusive sobre worktree ou diff fornecido. Os aliases históricos são resolvidos textualmente conforme a matriz de roteamento em [`.agents/references/roteamento-de-skills.md`](.agents/references/roteamento-de-skills.md).
-
-> **Glossário rápido:** CRUD = conjunto de operações de criar, ler, atualizar e deletar registros. Script de release = arquivo executado na instalação ou atualização do módulo no servidor.
-
----
-
-### O que é SDD
-
-**[SDD](https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html)** (Specification-Driven Development, ou Desenvolvimento Orientado por Especificação) é uma abordagem de trabalho que coloca a especificação antes da implementação.
-
-A ideia central é simples: antes de escrever código (implementar = traduzir uma necessidade em instruções que o computador executa), você produz uma descrição clara e estruturada do que precisa ser feito, e o agente de IA parte sempre dessa descrição. Isso evita o problema mais comum no uso de IA para código: pedir para implementar algo sem ter definido direito o que é esse "algo". Com SDD, o raciocínio vem antes da implementação.
-
-Neste repositório, o SDD é implementado pelo framework **SpecKit**, descrito na seção [O que é o SpecKit](#o-que-é-o-speckit). O fluxo completo vai de `especificar → clarificar → planejar → decompor → implementar`.
-
----
-
-### Ferramentas de IA suportadas
-
-O repositório é **agnóstico de ferramenta**: você pode usar qualquer assistente de IA, desde que ele consiga ler o contexto do repositório (especialmente `.agents/skills/` e `AGENTS.md`).
-
-A ferramenta **recomendada** é a extensão do **GitHub Copilot no [VS Code](https://code.visualstudio.com)** (editor de código gratuito da Microsoft), por ser a mais simples de configurar.
-
-| Ferramenta | Como instalar | Arquivos de configuração |
+| Sigla | Camada | O que faz |
 |---|---|---|
-| **[GitHub Copilot](https://github.com/features/copilot)** | Instale a extensão "GitHub Copilot" pelo marketplace do VS Code (a loja de extensões do editor, equivalente a uma loja de aplicativos) e faça login com sua conta GitHub | `.github/copilot-instructions.md` e `.vscode/settings.json` |
-| **[OpenCode](https://opencode.ai)** | Instale via terminal (a interface de texto do computador onde você digita comandos) com `npm install -g opencode-ai` e configure o modelo desejado | `.opencode/opencode.json` |
-| **[Claude Code](https://claude.com/claude-code)** | Instale via terminal com `curl -fsSL https://claude.ai/install.sh \| bash` e faça login com sua conta Claude | `.claude-plugin/marketplace.json` e `.claude/settings.json` |
+| **DTO** | Data Transfer Object | Representa os dados de uma entidade, como os campos de um formulário |
+| **RN** | Regra de Negócio | Contém a lógica da operação: validações, cálculos e coordenação entre os demais componentes |
+| **BD** | Banco de Dados | Contém as instruções de leitura e escrita no banco de dados |
+| **INT** | Interface | Ponto de entrada do módulo no SEI: menus, ações e eventos |
 
-> **Primeira vez no Claude Code?** As skills aparecem a partir da segunda sessão. A primeira abertura na pasta registra o plugin da stack, e a seguinte já carrega as skills. Se você abriu e não viu nenhuma, feche e abra de novo. Não é preciso rodar nenhum comando.
+Quando um agente ou skill menciona "DTO", "RN" ou "BD", está se referindo a essas camadas. Cada funcionalidade do sistema passa por todas elas.
 
-> **O que é npm?** É o gerenciador de pacotes do Node.js, uma ferramenta de linha de comando usada para instalar softwares de desenvolvimento. Se você nunca usou, peça ajuda a um desenvolvedor da equipe para instalar o OpenCode.
+### Lista de módulos
 
-Se você optar por uma ferramenta diferente das listadas acima, confirme antes que ela consegue ler `.agents/skills/` e seguir as instruções do `AGENTS.md`.
-
----
-
-### O que é o SpecKit
-
-> **Não é necessário instalar o SpecKit.** Toda a estrutura já está presente no repositório. O único requisito é ter uma das ferramentas listadas em [Ferramentas de IA suportadas](#ferramentas-de-ia-suportadas) instalada e configurada.
-
-**SpecKit** é o framework de especificação que estrutura o fluxo SDD no repositório. Ele divide o trabalho em fases sequenciais e produz documentos padronizados (especificação, plano técnico e lista de tarefas) que servem de contexto para a implementação.
-
-O SpecKit é o ponto de partida do SDD por algumas razões práticas: é de fácil adoção para equipes que estão começando a introduzir especificação no fluxo de desenvolvimento, tem integração direta com o GitHub Copilot e conta com uma comunidade ativa que mantém o framework atualizado. Isso reduz o risco de depender de algo que ficará sem suporte.
-
-> **Não substitua os arquivos do SpecKit por conta própria.** Se houver uma nova versão disponível, a atualização deve ser coordenada pela equipe seguindo o processo de [`manutencao-da-stack.md`](docs/stack_ai/manutencao-da-stack.md). Substituir os arquivos sem revisão pode quebrar o fluxo para todas as ferramentas integradas.
-
-> **Versão do template:** a estrutura instalada foi gerada a partir do **Template Version 1.0.3**. Consulte essa versão como referência ao comparar ou atualizar os arquivos em `.specify/`.
-
-#### Quando usar o SpecKit
-
-Use o SpecKit quando a demanda for **maior, nova ou ambígua**, quando você sente que precisa pensar antes de implementar.
-
-Para correções pontuais e pequenas alterações, o fluxo direto (conversa com o agente) é suficiente. Linha de corte prática: se a mudança cabe em uma frase e não cria tela, permissão ou fluxo novos, não precisa de SpecKit.
-
-#### Fases do SpecKit
-
-São 10 fases. Seis formam o fluxo principal, na ordem da tabela.
-
-| Ordem | Fase | Comando | O que faz |
-|---|---|---|---|
-| 1 | Especificação | `/speckit-specify` | Transforma a descrição em linguagem natural em uma especificação estruturada |
-| 2 | Clarificação | `/speckit-clarify` | Levanta dúvidas e ambiguidades antes de planejar |
-| 3 | Planejamento | `/speckit-plan` | Produz o plano técnico de implementação |
-| 4 | Tarefas | `/speckit-tasks` | Decompõe o plano em tarefas granulares e sequenciadas |
-| 5 | Análise | `/speckit-analyze` | Analisa riscos, dependências e impactos |
-| 6 | Implementação | `/speckit-implement` | Implementa seguindo o plano e as tarefas definidos nas fases anteriores |
-
-As quatro restantes são auxiliares e entram só quando você precisa delas.
-
-| Fase | Comando | O que faz |
+| Módulo | Descrição | Documentação / Pasta |
 |---|---|---|
-| Checklist | `/speckit-checklist` | Gera o checklist de validação dos requisitos da funcionalidade |
-| Tarefas para issues | `/speckit-taskstoissues` | Converte as tarefas geradas em issues no GitHub |
-| Convergência | `/speckit-converge` | Compara a codebase com a spec, o plano e as tarefas, e acrescenta em `tasks.md` o que ainda falta construir |
-| Constituição | `/speckit-constitution` | Mantém o arquivo `.specify/memory/constitution.md`, que é mantido intencionalmente vazio |
+| `ia` | Integração com o Servidor de Soluções de IA da Anatel | [README](fontes/sei/src/main/php/sei/web/modulos/ia/README.md) |
+| `utilidades` | Distribuição e acompanhamento de carga horária por desempenho | [README](fontes/sei/src/main/php/sei/web/modulos/utilidades/README.md) |
+| `apoio-plano-trabalho` (APT) | Associação de documentos modelo aos itens de etapa dos planos de trabalho | [README](fontes/sei/src/main/php/sei/web/modulos/apoio-plano-trabalho/README.md) |
+| `controle-de-demandas` | Controle de demandas externas e internas | [README](fontes/sei/src/main/php/sei/web/modulos/relacionamento-institucional/README.md) |
+| `litigioso` | Controle de processos litigiosos, sanções e decisões | [README](fontes/sei/src/main/php/sei/web/modulos/litigioso/README.md) |
+| `peticionamento` | Peticionamento e intimação eletrônicos para usuários externos | [README](fontes/sei/src/main/php/sei/web/modulos/peticionamento/README.md) |
+| `pesquisa` | Pesquisa pública de processos e documentos | [README](fontes/sei/src/main/php/sei/web/modulos/pesquisa/README.md) |
+| `correios` | Expedição postal via integração com os Correios | [README](fontes/sei/src/main/php/sei/web/modulos/correios/README.md) |
+| `mod-sei-estatisticas` | Coleta e envio de estatísticas ao PEN (Processo Eletrônico Nacional) | [mod-sei-estatisticas/](fontes/sei/src/main/php/sei/web/modulos/mod-sei-estatisticas/) |
+| `centraliza-modulos` | Centralização de módulos e cadastro de instalações externas | [centraliza-modulos/](fontes/sei/src/main/php/sei/web/modulos/centraliza-modulos/) |
+| `pen` | Envio e recebimento de processos e documentos pelo Tramita GOV.BR | [pen/](fontes/sei/src/main/php/sei/web/modulos/pen/) |
+| `cgu/mod-sei-eouv` | Integração SEI/FalaBR para importação de manifestações e recursos | [cgu/mod-sei-eouv/](fontes/sei/src/main/php/sei/web/modulos/cgu/mod-sei-eouv/) |
+| `trf4/julgamento` | SEI Julgar, gestão de colegiados e sessões de julgamento | [trf4/julgamento/](fontes/sei/src/main/php/sei/web/modulos/trf4/julgamento/) |
 
-O `constitution.md` fica vazio de propósito e não governa o fluxo: as regras do projeto ficam no `AGENTS.md`, que a ferramenta carrega em toda sessão, e o fluxo de cada fase fica na skill da fase, em `.agents/skills/speckit-*/`.
+Cada README de módulo contém: requisitos de versão do SEI, procedimentos de instalação, orientações de negócio e instruções de configuração pós-instalação.
 
-#### Como invocar as fases
-
-| Ferramenta | Como invocar |
-|---|---|
-| GitHub Copilot (VS Code) | Abra o painel de chat do Copilot (ícone de balão de conversa na barra lateral esquerda), clique no nome do agente atual (geralmente `@GitHub Copilot` ou `@workspace`, acima da caixa de texto) e selecione a skill, como `speckit-specify` |
-| OpenCode (terminal) | Digite o comando diretamente, como `/speckit-specify` |
-| Claude Code (terminal ou app) | Digite o comando diretamente, como `/speckit-specify` |
-
-O nome do comando sai do diretório da skill, então ele é o mesmo nas três ferramentas, sempre com hífen: `/speckit-specify`, `/speckit-plan`.
-
-#### Como cada ferramenta encontra as fases
-
-O fluxo de cada fase existe uma vez só, em `.agents/skills/speckit-<fase>/SKILL.md`. Nenhuma ferramenta guarda uma cópia.
-
-As três leem `.agents/skills/` direto e encontram as fases lá, lado a lado com as demais skills, sem symlink e sem cópia. Cada uma chega por um caminho de configuração próprio:
-
-| Ferramenta | Caminho de configuração |
-|---|---|
-| Claude Code | Plugin local `stack-ai`, do marketplace local do repositório, declarado em `.claude-plugin/marketplace.json` e ligado em `.claude/settings.json` |
-| GitHub Copilot | Chave `chat.agentSkillsLocations` em `.vscode/settings.json` |
-| OpenCode | Chave `skills.paths` em `.opencode/opencode.json` |
-
-Isso funciona porque a descoberta de skill procura um nível abaixo do diretório configurado, no formato `<local>/<nome>/SKILL.md`, e as fases ficam exatamente nesse nível.
-
-Nenhuma das três precisa de arquivo de comando. Se o repositório tiver pastas de comando vazias, como `.claude/commands/`, `.github/prompts/` ou `.opencode/command/`, elas são convenção da ferramenta e não precisam de conteúdo. Não crie arquivo de comando para expor uma fase.
-
-#### Onde ficam os documentos gerados
-
-Os documentos gerados (especificação, plano, tarefas) ficam em `specs/<nome-da-funcionalidade>/`, na sua máquina.
-
-A pasta `specs/` está no `.gitignore`: os documentos ficam somente na sua máquina e nunca são enviados ao repositório compartilhado. Isso é intencional, porque esses arquivos são descartáveis e existem apenas para guiar aquela entrega específica.
-
-Os scripts que as fases executam ficam em `.specify/scripts/`, em duas versões equivalentes: `bash/` para Linux, macOS e WSL, e `powershell/` para Windows. Cada fase escolhe a versão certa conforme o shell da sessão.
+O módulo `controle-de-demandas` está armazenado na pasta `relacionamento-institucional/` por compatibilidade com a organização atual do repositório.
 
 ---
 
-### Estrutura da stack
+## Ambiente de Desenvolvimento
+
+> Se você não é desenvolvedor e não precisa rodar o SEI localmente, pode pular esta seção.
+
+### Introdução
+
+O ambiente de desenvolvimento roda em contêineres: ambientes isolados, que funcionam como "mini-computadores" dentro do seu computador, com o SEI, o banco de dados e os serviços de apoio. No Windows, há duas opções, nenhuma com o Docker Desktop: o **Podman**, com interface gráfica parecida com a do Docker Desktop e o código no `C:`, ou o **Docker Engine** dentro do WSL, sem interface gráfica, só pelo terminal, com o código no disco do Linux. Os comandos do projeto usam o `docker` e o `docker compose`, que falam com o motor escolhido. O **Docker Compose** inicia todos os contêineres juntos com um único comando, sem precisar instalar PHP, banco de dados ou outros serviços manualmente.
+
+### Pré-requisitos
+
+| Componente | O que é | Observação |
+|---|---|---|
+| [Git](https://git-scm.com) | Ferramenta de controle de versão de código | Usado para baixar (clonar) e versionar o repositório |
+| [Podman](https://podman.io) ou [Docker Engine](https://docs.docker.com/engine/install/) | Motor que roda os contêineres | Garante que o projeto funcione igual em qualquer máquina. No Windows, escolha uma das duas opções e siga o passo a passo da primeira vez, sem o Docker Desktop: [Opção 1. Podman, com interface gráfica](ops/README.md#opção-1-podman-com-interface-gráfica) ou [Opção 2. WSL com Docker, sem interface gráfica](ops/README.md#opção-2-wsl-com-docker-sem-interface-gráfica) |
+| `docker` e `docker compose` | Comandos que os scripts e o `make` usam para falar com o motor | Entram no passo a passo de cada opção, sem o Docker Desktop |
+| `make` | Ferramenta que roda os comandos do projeto no Linux e no WSL | Instale com `sudo apt install make`. Com o Podman no Windows, os comandos são scripts `.bat`, e o `make` não é necessário |
+
+### Estrutura de diretórios
 
 ```text
-.agents/
-├── checklists/    # Checklists modulares de validação técnica (BD, DTO, RN, permissões, segurança)
-├── memory/        # Contexto operacional reutilizável entre sessões (ex: runbooks e guias rápidos)
-├── references/    # Material de referência consultado pelas skills: padrões, roteamento e pontos de verificação
-├── security/      # Guias e matrizes de revisão de segurança
-└── skills/        # As skills: agentes especializados por domínio ou tipo de tarefa
-
-.claude/
-└── settings.json  # Registra o marketplace do repositório e liga o plugin stack-ai
-
-.claude-plugin/
-└── marketplace.json  # Plugin local stack-ai; é assim que o Claude Code enxerga as skills
-
-.github/
-└── copilot-instructions.md  # Instruções curtas carregadas pelo Copilot
-
-.opencode/
-└── opencode.json  # Configuração do OpenCode para o repositório
-
-.specify/
-├── integrations/  # Manifestos de integração do SpecKit por ferramenta
-├── memory/        # Contém o constitution.md do SpecKit, mantido intencionalmente vazio
-├── scripts/       # Scripts chamados pelas skills em tempo de execução (ex: criação de branch)
-├── templates/     # Templates de origem do SpecKit, base de comparação para atualizações
-└── workflows/     # Registro de workflows do SpecKit
-
-.vscode/
-└── settings.json  # Aponta o Copilot para .agents/skills/
-
-docs/stack_ai/     # Esta documentação
-docs/architecture/ # Documentação de arquitetura do projeto, com as decisões registradas em adr/
-docs/manuais/      # Manuais, uma subpasta por módulo (apoio-plano-trabalho/) e sei/ com o manual de desenvolvimento, dividido por capítulo em sei/manual_md/
-docs/requisitos-ancorados/ # Requisitos vigentes de cada módulo: regras de negócio, requisitos funcionais e requisitos técnicos
-specs/             # Documentos gerados pelo SpecKit por funcionalidade (somente na sua máquina)
-AGENTS.md          # Regras do projeto para agentes de IA (leia antes de contribuir)
-CLAUDE.md          # Ponteiro de compatibilidade para AGENTS.md
+SEI/
+├── .agents/       # Configurações dos agentes de IA: skills, regras e referências
+├── .claude/       # Integração com o Claude Code
+├── .github/       # Integração com o GitHub Copilot
+├── .opencode/     # Integração com o OpenCode
+├── .specify/      # SpecKit: scripts de execução do fluxo SDD (templates usados apenas no setup inicial)
+├── docs/          # Documentação técnica: manual de desenvolvimento de módulos SEI, exemplos de uso da IA e dicionários de dados
+│   ├── dicionario_dados/  # Dicionário de dados por módulo (sei/, sip/, litigioso/, ...)
+│   ├── manuais/           # Manuais, uma subpasta por módulo
+│   │   ├── apoio-plano-trabalho/  # Manual de uso do módulo Apoio a Plano de Trabalho
+│   │   └── sei/                   # Manual de desenvolvimento de módulos SEI nos formatos de origem
+│   │       └── manual_md/         # O mesmo manual dividido por capítulo em Markdown
+│   └── stack_ai/          # Documentação da stack de IA
+├── fontes/sei/
+│   └── src/main/php/
+│       ├── sei/   # Código-fonte SEI: páginas, módulos e scripts de atualização
+│       ├── sip/   # Código-fonte SIP: scripts de atualização
+│       └── infra/ # InfraPHP
+├── ops/           # Ambientes Docker locais, um por pasta, e os scripts do dia a dia: iniciar e parar o ambiente do SEI e rodar os testes
+│   ├── docker-e2e/            # Testes e2e com Playwright, com SEI e banco próprios
+│   ├── docker-qa/             # Testes unitários, análise estática e SonarQube local
+│   └── docker-sei-localhost/  # Ambiente do SEI de desenvolvimento (ambiente principal)
+├── specs/         # Documentos gerados pelo SpecKit por funcionalidade (somente locais)
+├── tests/         # Testes automatizados: unit/ (PHPUnit) e e2e/ (Playwright)
+├── AGENTS.md      # Regras do projeto para os agentes de IA (leia antes de contribuir)
+└── Makefile       # Comandos make para Linux e WSL; os alvos ficam em ops/Makefile
 ```
 
-As pastas que começam com ponto são pastas de configuração. Elas não contêm código da aplicação, e sim as instruções e ferramentas que orientam o trabalho dos agentes de IA.
+As pastas que começam com ponto (`.agents`, `.claude`, `.github`, `.opencode`, `.specify`) são pastas de configuração. Elas não contêm código do SEI, mas contêm as instruções e ferramentas que orientam o trabalho dos agentes de IA. Cada uma é explicada em detalhes em [`docs/stack_ai/README.md`](docs/stack_ai/README.md).
 
-**O que cada pasta de `.agents/` faz na prática:**
+### Ambiente local
 
-- `checklists/`: checklists modulares de validação técnica por camada (BD, DTO, RN, permissões, segurança). Consultados pela skill `sei-revisao-tecnica` e usados manualmente antes do merge.
-- `memory/`: guarda contexto operacional reutilizável entre sessões de trabalho. O `runbook.md` dessa pasta é pessoal de cada desenvolvedor e não é versionado.
-- `references/`: material base consultado pelas skills: padrões de codificação, roteamento de demandas e pontos de verificação obrigatórios.
-- `security/`: guias e matrizes de revisão de segurança do código, consultados pela skill `sei-revisao-tecnica`.
-- `skills/`: as skills, uma pasta por skill, cada uma com escopo e instruções próprias.
+Para subir o ambiente do SEI de desenvolvimento:
 
-A pasta `specs/` não vem na instalação: ela é criada na primeira vez que uma fase do SpecKit rodar, e guarda os documentos gerados para cada funcionalidade.
+- Com o Podman no Windows, rode o `iniciar_ambiente_dev_local.bat`, da pasta `ops`.
+- No Linux e no WSL, rode `make iniciar_ambiente_dev_local` na raiz do repositório.
 
-**Arquivos e pastas no `.gitignore`**
+Para desligar o ambiente, rode o `parar_ambiente_dev_local.bat`, da mesma pasta, ou `make parar_ambiente_dev_local`. O banco fica guardado para a próxima vez.
 
-Alguns itens existem apenas localmente em cada máquina e estão listados no `.gitignore` para não serem versionados. Eles devem permanecer assim:
+O SonarQube local sobe à parte, pelo `iniciar_ambiente_qa.bat`, da pasta `ops/docker-qa`, ou por `make iniciar_ambiente_qa`, como explica o [`docs/sonarqube_local/README.md`](docs/sonarqube_local/README.md).
 
-| Item | Por que não é versionado |
+Na primeira vez, o comando do ambiente do SEI cria o `.env` do ambiente a partir do modelo e constrói as imagens, o que leva alguns minutos. Depois, os serviços abaixo ficam disponíveis no seu navegador:
+
+> **O que é `localhost`?** É o endereço que o computador usa para se referir a si mesmo. Os links abaixo funcionam apenas no computador onde o Docker está rodando e somente enquanto o ambiente estiver ativo. Eles não abrem em celulares nem em outros computadores da rede.
+
+| Serviço | O que é | Endereço | Credenciais |
+|---|---|---|---|
+| SEI | O sistema principal | http://localhost:8000/sei | `teste` / `teste` |
+| SIP | O painel de permissões | http://localhost:8000/sip | `teste` / `teste` |
+| Solr | Motor de busca textual (pesquisa de processos e documentos) | http://localhost:8983/solr | - |
+| MailCatcher | Servidor de e-mail local para capturar e-mails enviados durante testes | http://localhost:1080 | - |
+
+Instruções completas:
+
+- [`ops/README.md`](ops/README.md): os três ambientes Docker, a lista dos comandos do Windows e do Linux com o que cada um faz e as duas opções de preparar o Windows na primeira vez **(doc principal)**
+- [`ops/docker-sei-localhost/README.md`](ops/docker-sei-localhost/README.md): o guia original do projeto sei-docker, útil para consultar os usuários e as senhas de acesso direto aos bancos. Não siga os passos de subida desse guia: eles usam o `env.env` e o Makefile do projeto original, e não os comandos acima
+
+---
+
+## Testes
+
+> Se você não é desenvolvedor, pode pular esta seção.
+
+O projeto tem três tipos de teste automatizado, na pasta [`tests/`](tests/). Os três rodam em contêineres Docker, sem instalar nada na sua máquina.
+
+| Tipo | Pasta | O que testa | Ferramenta | Precisa do SEI no ar |
+|---|---|---|---|---|
+| Unitário | [`tests/unit/`](tests/unit/) | Regras dos módulos, sem banco de dados e sem login, e o smoke test, que instancia o integrador de cada módulo para achar erro de sintaxe | PHPUnit 11, no contêiner `qa` | Não, mas o SEI precisa ter subido ao menos uma vez na máquina |
+| E2E (end-to-end, de ponta a ponta) | [`tests/e2e/`](tests/e2e/) | Telas do SEI no navegador, como uma pessoa usaria | Playwright e pytest, no serviço `pw` | Não: os testes sobem um SEI próprio, com banco novo a cada rodada |
+| Integração | [`tests/integracao/`](tests/integracao/) | Regras dos módulos com banco e servidor de e-mail reais, como o desfazimento depois de uma falha no meio da conclusão | PHPUnit, no serviço `integracao` | Não: os testes usam o SEI do e2e |
+
+### Como rodar
+
+Antes de abrir o MR (merge request), rode os três tipos. Com o Podman no Windows, rode o `executar_testes_unitarios.bat`, o `executar_testes_e2e.bat` e o `executar_testes_integracao.bat`, da pasta `ops`. No Linux e no WSL, rode `make executar_testes_unitarios`, `make executar_testes_e2e` e `make executar_testes_integracao`, na raiz do repositório. Os comandos de teste sobem o que estiver faltando: o de testes unitários sobe só o contêiner `qa`, sem o SonarQube local, e os de testes e2e e de integração sobem antes o SEI do e2e.
+
+O `qa` usa a `ConfiguracaoSEI.php` que o SEI cria na primeira vez que sobe. Por isso, em uma máquina nova, suba o SEI uma vez antes de rodar os testes. Se o `qa` não subir, rode o `iniciar_ambiente_qa.bat`, da pasta `ops/docker-qa`, ou `make iniciar_ambiente_qa`, que mostra o que falta e constrói a imagem do `httpd` quando ela ainda não existe. Todos os comandos, com o que cada um faz: [`ops/README.md`](ops/README.md#comandos).
+
+| Para | Windows, na pasta `ops` | Linux ou WSL, na raiz do repositório |
+|---|---|---|
+| Rodar os testes unitários | `executar_testes_unitarios.bat` | `make executar_testes_unitarios` |
+| Rodar só o smoke test | `executar_testes_unitarios.bat --group smoke` | `make executar_testes_unitarios OPCOES="--group smoke"` |
+| Desligar o `qa` e o SonarQube local depois dos testes | `docker-qa\parar_ambiente_qa.bat` | `make parar_ambiente_qa` |
+
+O ambiente dos testes e2e fica na pasta `ops/docker-e2e`, separado do `qa` e do ambiente de desenvolvimento, com um SEI próprio do e2e.
+
+| Para | Windows, na pasta `ops` | Linux ou WSL, na raiz do repositório |
+|---|---|---|
+| Subir o SEI do e2e e construir as imagens | `docker-e2e\iniciar_ambiente_e2e.bat` | `make iniciar_ambiente_e2e` |
+| Rodar os testes, subindo antes o SEI do e2e quando ele está parado, e resetar o banco no fim | `executar_testes_e2e.bat` | `make executar_testes_e2e` |
+| Rodar os testes de integração, subindo antes o SEI do e2e quando ele está parado, e resetar o banco no fim | `executar_testes_integracao.bat` | `make executar_testes_integracao` |
+| Acompanhar os testes e2e na tela, com o navegador pelo WSLg | Sem `.bat` | `make assistir_testes_e2e OPCOES="-k arquivo_que_some"` |
+| Desligar o SEI do e2e e apagar o banco dele depois dos testes | `docker-e2e\parar_ambiente_e2e.bat` | `make parar_ambiente_e2e` |
+
+No Windows, as opções do PHPUnit e do pytest vão no fim do comando; no `make`, vão em `OPCOES="..."`. Na primeira vez, a subida do `qa` constrói a imagem dele, que já traz o PHPUnit, e o `iniciar_ambiente_e2e` baixa a imagem do Playwright, de 3,4 GB, e instala os pacotes Python.
+
+### Opções dos testes unitários
+
+| Para | Opção do PHPUnit |
 |---|---|
-| `specs/` | Documentos gerados pelo SpecKit para cada funcionalidade; são locais e descartáveis |
-| `.agents/memory/runbook.md` | Runbook pessoal de cada desenvolvedor, mantido localmente pela skill `napkin` |
-| `.claude/settings.local.json` | Configuração local do Claude Code, diferente em cada máquina |
-| `.specify/feature.json`, `.specify/init-options.json` e `.specify/integration.json` | Configuração local do SpecKit, por desenvolvedor e por ferramenta |
-| `node_modules/` | Dependências instaladas pelo npm; nunca devem ser salvas no repositório |
-| `.env*` | Arquivos de configuração com dados sensíveis como senhas e chaves de acesso |
+| Rodar só uma classe ou um teste | `--filter MdAptIntegracaoTest` ou `--filter testCadastrarGravaODocumentoValidado` |
+| Ver o nome de cada teste | `--testdox` |
+| Rodar só os testes de defeito conhecido, que mostram um defeito real ainda sem correção | `--group defeito-conhecido` |
+| Rodar todos, inclusive os de defeito conhecido | `--group default --group smoke --group defeito-conhecido` |
+| Medir a cobertura de linhas de todos os módulos, sem as pastas `vendor` | `--coverage-text`, com o Xdebug ligado: `docker compose exec -e XDEBUG_MODE=coverage qa composer test -- --coverage-text`, na pasta `ops/docker-qa`. Leva cerca de 1 minuto |
 
-Antes de remover qualquer item do `.gitignore`, avalie se a remoção é realmente necessária. Na dúvida, mantenha.
+As regras para escrever teste unitário estão no [`AGENTS.md`](AGENTS.md), na seção "Testes Unitários (PHPUnit)", e em [`.agents/references/padrao-testes-phpunit.md`](.agents/references/padrao-testes-phpunit.md).
 
----
+### Testes de integração
 
-### Como começar com a stack de IA
+- Os testes ficam em [`tests/integracao/`](tests/integracao/) e rodam no serviço `integracao` do [`ops/docker-e2e/docker-compose.yml`](ops/docker-e2e/docker-compose.yml), com a imagem do `qa`, o banco do e2e e o servidor de e-mail `smtp`.
+- Cada teste roda em um processo próprio, como uma requisição, compara todas as tabelas do banco antes e depois da ação e lê os e-mails que chegaram ao servidor de teste.
+- A falha entra por herança, em [`tests/integracao/doubles/`](tests/integracao/doubles/), ou com dado que o core recusa. O módulo não muda para o teste.
+- O teste de falha confere a causa, para não passar por outro motivo, e termina com a nova tentativa sem falha, que prova que a operação grava de verdade.
 
-**Passo 1: Baixe o repositório.** Faça o clone do repositório (baixe uma cópia local usando Git) e abra a pasta raiz no VS Code.
+### Testes e2e
 
-**Passo 2: Instale uma ferramenta.** A recomendada é a extensão GitHub Copilot no VS Code. Abra o VS Code, clique no ícone de extensões na barra lateral (quatro quadradinhos), pesquise "GitHub Copilot" e clique em instalar. Depois faça login com sua conta GitHub. O Copilot detecta automaticamente os arquivos de configuração do projeto: ao abrir a pasta, ele lê o `AGENTS.md` e as pastas `.github/` e `.agents/`, carregando as regras e os agentes do projeto sem nenhuma ação adicional sua.
+- O SEI do e2e usa a [`tests/e2e/sei/config/ConfiguracaoSEI.php`](tests/e2e/sei/config/ConfiguracaoSEI.php), e não a `ConfiguracaoSEI.php` da sua máquina. O módulo testado precisa estar na chave `Modulos` desse arquivo.
+- O banco do e2e é novo a cada rodada, com os dados iniciais da imagem do banco e os que o seed grava antes dos testes. O [`tests/e2e/seed.php`](tests/e2e/seed.php) é o ponto de entrada e chama o seed de cada módulo, em [`tests/e2e/seeds/`](tests/e2e/seeds/), na pasta com o mesmo nome da pasta do módulo.
+- O seed roda na rede do SEI do e2e, como o `pw`: as RNs que consultam o SIP pelo web service, como as do Controle Litigioso, alcançam o SIP do e2e em `localhost:8000`.
+- O teste entra com o usuário `teste`, de senha `teste`, da imagem de desenvolvimento do SEI. Para usar outro usuário, rode o `pw` direto, na pasta `ops/docker-e2e`: `docker compose --env-file ../docker-sei-localhost/.env run --rm -e SEI_USUARIO=... -e SEI_SENHA=... pw`. Nunca use credencial de produção.
+- O teste do acesso externo entra com o usuário externo que o seed grava.
+- O `make assistir_testes_e2e` abre o navegador na tela do Windows, pelo WSLg, roda devagar, para 6 segundos nos pontos principais e deixa uma janela do MailCatcher aberta, com o e-mail entrando na lista quando o SEI envia. Ele não reseta o banco no fim, e a rodada seguinte recria o banco.
+- Os e-mails que o SEI do e2e envia aparecem em [http://localhost:1081](http://localhost:1081) enquanto o e2e está no ar. O reset do fim do `make executar_testes_e2e` apaga os e-mails: para lê-los, rode o `pw` direto, na pasta `ops/docker-e2e`: `docker compose --env-file ../docker-sei-localhost/.env run --rm pw`.
+- Cada rodada do `executar_testes_e2e` gasta cerca de 3 minutos a mais que os testes, com o código no disco Linux: o seed roda antes deles, mesmo com os dados já gravados, e o reset do banco roda depois.
+- Para repetir um teste sem esperar o seed e o reset, rode o `pw` direto, na pasta `ops/docker-e2e`: `docker compose --env-file ../docker-sei-localhost/.env run --rm --no-deps pw -k login`. O SEI do e2e precisa estar no ar e com o seed já gravado. Como o `executar_testes_e2e` termina com o banco novo, rode antes, uma vez, o mesmo comando sem o `--no-deps`, que roda o seed. Os dados que o teste criar continuam no banco até o próximo `executar_testes_e2e`.
+- O login costuma levar cerca de 2 segundos com o código no disco Linux, mas às vezes passa de 10 segundos, e a primeira página pode estourar o limite de 30 segundos do Playwright.
+- As opções do pytest vão no fim do comando, ou em `OPCOES` no `make`: `sei/web/modulos/apoio-plano-trabalho` ou `sei/test_login.py` roda só uma pasta ou um arquivo, `-k login` roda só os testes com esse trecho no nome e `--tracing on` grava o passo a passo de todos os testes.
+- Na falha, a pasta `tests/e2e/test-results/<nome do teste>/` guarda o retrato da tela (`test-failed-1.png`) e o passo a passo (`trace.zip`). Para ver o passo a passo, abra o [visualizador de traces do Playwright](https://trace.playwright.dev/) e arraste o arquivo, que é lido só na sua máquina. Com o repositório dentro do WSL, o Windows abre essa pasta em `\\wsl.localhost\<distribuição>\<caminho do repositório>\tests\e2e\test-results`.
 
-**Passo 3: Para uma demanda simples,** abra o chat da ferramenta e descreva o que precisa. Exemplo:
+Para escrever um teste e2e:
 
-> *"Analise o diretório X sem alterar nada. Quero entender como essa parte funciona."*
-
-**Passo 4: Para uma demanda maior ou ambígua,** use o fluxo SpecKit, começando por `/speckit-specify`. Leia antes a seção [O que é o SpecKit](#o-que-é-o-speckit).
-
-**Passo 5: Consulte os exemplos** em [`prompts-exemplo.md`](docs/stack_ai/prompts-exemplo.md) para ver como formular bons pedidos para diferentes tipos de demanda.
-
-Você **não** precisa instalar o SpecKit nem qualquer componente adicional da stack. Tudo já está configurado no repositório. O único passo é instalar a ferramenta de IA.
-
----
-
-## Atualizações da stack
-
-A manutenção da stack tem documento próprio: [`manutencao-da-stack.md`](docs/stack_ai/manutencao-da-stack.md). Ele cobre como o SpecKit está organizado, o mapa de atualização, como atualizar o SpecKit, como atualizar a skill `owasp-playbook` e como atualizar os demais arquivos da stack.
-
-Não substitua arquivos da stack por conta própria. A atualização é coordenada pela equipe, em branch dedicada e com Pull Request para revisão.
+1. Crie o arquivo `test_<funcionalidade>.py` em `tests/e2e`, no mesmo caminho do código testado, como `sei/web/modulos/apoio-plano-trabalho/`. O pytest só encontra arquivo e função que começam com `test_`.
+2. Comece com `entrar_no_sei(page)` ou, no acesso externo, com `entrar_no_acesso_externo(page)`, as duas de `helpers.login`, e chegue à tela pelo menu. As ações do SEI exigem link assinado, então uma URL montada à mão cai na tela de link inválido.
+3. No menu do SEI 5, o grupo é um botão e o item é um link: `page.get_by_role("button", name="Administração")` e depois `page.get_by_role("link", name="Apoio a Plano de Trabalho")`.
+4. Verifique com `expect(...)`, que espera o elemento aparecer. O teste só lê o que já existe ou apaga no fim o que criou, porque os testes da mesma rodada dividem o banco do e2e. Quando o módulo não tem tela para apagar o que o teste grava, como o controle do Controle Litigioso, o seed grava um processo para cada teste, e nenhum outro teste usa esse processo; repetir o teste com `--no-deps` exige rodar o seed de novo num banco novo.
+5. Rode o teste com o módulo desligado e confira que ele falha pelo motivo certo.
 
 ---
 
 ## Referências
 
-**Documentação interna do projeto:**
-
 | Documento | O que contém |
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | Regras centrais do projeto para agentes: o que pode ser feito, padrões de código e regras de decisão |
-| [`prompts-exemplo.md`](docs/stack_ai/prompts-exemplo.md) | Prompts prontos para as demandas reais: bug, fluxo SpecKit, ajuste pontual, revisão técnica, dicionário de dados e modos auxiliares |
-| [`manutencao-da-stack.md`](docs/stack_ai/manutencao-da-stack.md) | Manutenção da stack: organização do SpecKit, mapa de atualização e procedimentos de atualização do SpecKit e da skill `owasp-playbook` |
+| [`docs/stack_ai/README.md`](docs/stack_ai/README.md) | Documentação da stack de IA: conceitos, ferramentas, SpecKit, skills, prompts e manutenção |
 | [`docs/manuais/sei/manual_md/`](docs/manuais/sei/manual_md/) | Manual oficial de desenvolvimento de módulos SEI |
 | [`docs/dicionario_dados/`](docs/dicionario_dados/) | Dicionário de dados por módulo (uma pasta por módulo: SEI, SIP, Litigioso, ...) |
-| [`.agents/references/roteamento-de-skills.md`](.agents/references/roteamento-de-skills.md) | Qual skill usar para cada tipo de demanda |
-| [`.agents/references/gates-de-implementacao.md`](.agents/references/gates-de-implementacao.md) | Pontos de verificação obrigatórios que impedem a implementação de avançar com problemas não resolvidos |
-| [`.agents/references/padrao-acessibilidade-cores-sei.md`](.agents/references/padrao-acessibilidade-cores-sei.md) | Orientação de contraste e verificação dos esquemas de cores em interfaces SEI |
-| [`.agents/references/padrao-interacao-telas-sei.md`](.agents/references/padrao-interacao-telas-sei.md) | Foco inicial, botão padrão do Enter, barras de comandos, teclas de atalho e ordenação de grid em telas SEI |
-
-**Ferramentas e padrões externos:**
-
-| Ferramenta / Padrão | Link |
-|---|---|
-| VS Code | [code.visualstudio.com](https://code.visualstudio.com) |
-| GitHub Copilot | [github.com/features/copilot](https://github.com/features/copilot) |
-| OpenCode | [opencode.ai](https://opencode.ai) |
-| Claude Code | [claude.com/claude-code](https://claude.com/claude-code) |
-| Git | [git-scm.com](https://git-scm.com) |
-| SpecKit | [github.com/github/spec-kit](https://github.com/github/spec-kit) |
-| Padrão AGENTS.md | [agents.md](https://agents.md) |

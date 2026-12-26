@@ -59,7 +59,7 @@ Use quando existir qualquer artefato pre-escrito sobre a entidade (spec, plano, 
 2. Validar os nomes fisicos antes de propor o contrato:
    - PK gerada por sequence nativa: `id_<nome_tabela_completo>`
    - FK: preferir o nome da PK da tabela de origem; nome diferente e aceito quando houver papeis distintos (origem e destino) e gera alerta
-   - N:N: preferir `md_<sigla>_rel_<entidade_a>_<entidade_b>`; outro nome gera alerta, nao bloqueio
+   - Antes de gerar, confira `entidade.comentario`, `relacionamentos` e `relacionamentosNn`. Aplique `db02_contrato` conforme `sei-verificacao-banco-dados/references/padroes-manual-md.md`, seção DB02. Resolva pendências e desvios. Repita com o mesmo contexto no DTO gerado e no DDL do release.
 3. Se houver lacunas pontuais (ex: tamanho de coluna, artigo, tecla de atalho), perguntar apenas o que falta, em rodadas de no maximo 3 perguntas por vez, repetindo quantas rodadas forem necessarias ate nao restar nenhuma duvida obrigatoria.
 4. Construir o JSON internamente (nao mostrar ao usuario a menos que ele peca).
 5. Apresentar um resumo curto do contrato e aguardar confirmacao explicita do desenvolvedor.
@@ -75,7 +75,7 @@ Perguntar somente o necessario, na ordem da tabela, parando ao ter o suficiente:
 
 | # | O que perguntar | Quando pular |
 |---|----------------|-------------|
-| 1 | Nome da tabela fisica (`md_<inst>_<entidade>` ou `md_<inst>_rel_<a>_<b>` para N:N) e modulo-alvo | Se ja informado |
+| 1 | Nome da tabela fisica (`md_<inst>_<entidade>` ou `md_<inst>_rel_<a>_<b>` ou conceito comprovado para N:N) e modulo-alvo | Se ja informado |
 | 2 | Colunas: nome, tipo, tamanho (para varchar), obrigatorio, precisao e escala (para numeric) | Se descricao ja cobre |
 | 3 | Existe FK para outra tabela? Qual e o campo de exibicao no pai e qual helper `montarSelect*` existe na INT do pai? | Se nao ha relacao |
 | 4 | A entidade tem exclusao logica (`sin_ativo`)? | Se ja confirmado |
@@ -121,7 +121,7 @@ Diretorio de saida: o modulo-alvo em `fontes/sei/src/main/php/sei/web/modulos/<i
 O motor imprime um JSON com `generated_files`, `niveis`, `flags` (`temSinAtivo`, `temFk`, `numeroFks`, `nn`) e `developer_alerts`. Reportar ao desenvolvedor:
 - 6 arquivos gerados com seus caminhos.
 - Resultado dos gates (abaixo).
-- Flags aplicadas e alertas do motor (FK fora do padrao de nome, `numeric` sem `din_`, helper INT nao localizado, N:N sem `_rel_`, saida fora de `web/modulos/`).
+- Flags aplicadas e alertas do motor (FK fora do padrao de nome, `numeric` sem `din_`, helper INT nao localizado, saida fora de `web/modulos/`).
 - Limitacoes observadas para esta entidade especifica.
 
 ### Gates obrigatorios apos a geracao
@@ -225,7 +225,7 @@ O motor aplica todas com mensagem clara (sem traceback). Esquema completo em `ex
 6. Tipos no subconjunto suportado: `int`, `integer`, `varchar`, `datetime`, `date`, `timestamp`, `char`, `numeric`. `timestamp` exige `dth_`; `date` nao aceita `dth_`; `sta_*` e rejeitado.
 7. `campoSinAtivo`, quando informado, e `sin_ativo` e a coluna existe com tipo `char`.
 8. Relacionamentos: `coluna` existe em `colunas`, `campoExibicao` informado como nome fisico de coluna, `tipoFk` coerente com `obrigatorio` da coluna; o helper `<Classe>INT::montarSelect<CampoExibicao>` existe em `web/int/` ou no `int/` do modulo (classe encontrada sem o metodo bloqueia; classe ausente gera alerta).
-9. `ui.ordemFormulario`, quando presente, contem toda coluna de formulario; `ui.campos.<coluna>.teclaAtalho` e uma unica letra ou digito e nao usa tecla reservada (`C`, `D`, `E`, `F` do navegador e `S`, `A` do cadastro; em FK e em N:N tambem `N`, `X`, `T`, `R` da lista); a tecla de `relacionamentosNn[]`, informada ou primeira letra do `rotulo`, segue a mesma regra.
+9. `ui.ordemFormulario`, quando presente, contém toda coluna de formulário. Em `ui.campos.<coluna>.teclaAtalho` e `relacionamentosNn[]`, use uma letra de A a Z fora da lista de exclusão de `.agents/references/padrao-interacao-telas-sei.md`. A letra deve ser única no cadastro, inclusive entre campos e relações N:N. Reserve `S` e `A` para o cadastro e, em FK e N:N, também `N`, `X`, `T` e `R` para a lista. Em N:N, a primeira letra do rótulo vale quando a tecla estiver ausente e segue as mesmas regras.
 10. Nenhum dos 6 arquivos-alvo ja existe no diretorio de saida (no-overwrite).
 
 ---
