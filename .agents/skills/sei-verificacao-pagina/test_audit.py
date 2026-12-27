@@ -279,6 +279,103 @@ objTabela.remover = function (arr) { return true; };
         self.assertIsNone(audit.validar_p4(self.page_base("$url = 'controlador.php?acao=teste'; $link = SessaoSEI::getInstance()->assinarLink($url); ?> <a href=\"<?= $link ?>\">X</a>")))
         self.assertEqual("P004", audit.validar_p4(self.page_base("$url = 'controlador.php?acao=teste'; $link = SessaoSEI::getInstance()->assinarLink($url); ?> <a href=\"<?= $url ?>\">X</a>"))["codigo"])
 
+    CATCH = "} catch (Exception $e) { PaginaSEI::getInstance()->processarExcecao($e); }"
+
+    def test_guarda_no_try_vale_depois_dele_quando_o_catch_encerra(self):
+        """O capitulo 4 valida dentro do try. montarPaginaErro termina em die."""
+        import audit
+        guardas = self.page_base().removeprefix("<?php\n")
+        consulta = "\n$arr = $objRN->listar($objDTO);"
+        casos = {
+            "processarExcecao": ("try {" + guardas + self.CATCH, []),
+            "throw": ("try {" + guardas + "} catch (Exception $e) { throw $e; }", []),
+            "catch vazio": ("try {" + guardas + "} catch (Exception $e) {}", ["P001", "P002"]),
+            "catch condicional": ("try {" + guardas + "} catch (Exception $e) { if ($x) die; }", ["P001", "P002"]),
+            "segundo catch vazio": ("try {" + guardas + self.CATCH + " catch (Error $e) {}", ["P001", "P002"]),
+            "finally": ("try {" + guardas + self.CATCH + " finally { $x = 1; }", ["P001", "P002"]),
+            "barra de progresso": ("PaginaSEI::getInstance()->prepararBarraProgresso('A'); try {" + guardas + self.CATCH,
+                                   ["P001", "P002"]),
+            "validacao antes da guarda": ("try { if ($x) { $objErro->lancarValidacao('A'); }" + guardas + self.CATCH,
+                                          ["P001", "P002"]),
+            "guarda condicional": ("try { if ($x) {" + guardas + "}" + self.CATCH, ["P001", "P002"]),
+        }
+        for caso, (inicio, esperado) in casos.items():
+            with self.subTest(caso=caso):
+                self.assertEqual(esperado, [e["codigo"] for e in audit._guardas("<?php " + inicio + consulta)])
+
+    def test_recurso_diferente_da_acao_so_bloqueia_escrita(self):
+        """O capitulo 4 diz que a acao normalmente corresponde ao recurso."""
+        import audit
+        def guardas(acao, recurso, corpo="break;"):
+            fonte = self.page_base("switch ($strAcao) { case '" + acao + "': " + corpo + " }")
+            return [(e["codigo"], bool(e.get("aviso"))) for e in
+                    audit._guardas(fonte.replace("validarPermissao($strAcao)", "validarPermissao('" + recurso + "')"))]
+
+        self.assertEqual([], guardas("md_ts_item_listar", "md_ts_item_listar"))
+        self.assertEqual([], guardas("md_ts_item_listar", "md_ts_item_listar", "switch ($tipo) { case 'P': break; } break;"))
+        self.assertEqual([("P002", True)], guardas("md_ts_ods", "md_ts_recurso"))
+        self.assertEqual([("P002", False)], guardas("md_ts_item_excluir", "md_ts_item_listar"))
+        self.assertEqual([("P002", True)], guardas("md_ts_item_listar", "md_ts_item_list"))
+        # Uma segunda permissao soma: nao estreita a que cobre a acao recebida.
+        fonte = self.page_base("SessaoSei::getInstance()->validarPermissao('md_ts_item_listar');"
+                               "switch ($strAcao) { case 'md_ts_item_excluir': break; }")
+        self.assertEqual([], audit._guardas(fonte))
+        self.assertEqual("P002", audit.validar_p2(fonte.replace("validarPermissao($strAcao)", "validarPermissao('md_ts_x')"))["codigo"])
+
+    def test_pagina_externa_usa_a_sessao_externa(self):
+        """SessaoSEIExterna::validarPermissao sempre devolve true: a prova e o filtro pelo usuario externo."""
+        import audit
+        base = """<?php
+SessaoSEIExterna::getInstance()->validarLink();
+SessaoSEIExterna::getInstance()->validarPermissao($_GET['acao']);
+{}
+switch ($_GET['acao']) {{ case 'md_ts_item_listar': $objRN->listar($objDTO); break; }}
+?><form action="<?= SessaoSEIExterna::getInstance()->assinarLink('controlador_externo.php?acao=md_ts_item_listar') ?>">"""
+        filtro = "$objDTO->setNumIdUsuario(SessaoSEIExterna::getInstance()->getNumIdUsuarioExterno());"
+        for inicio, aviso in ((filtro, True), ("", False)):
+            with self.subTest(filtro=bool(inicio)):
+                fonte = base.format(inicio)
+                self.assertEqual([("P002", aviso)], [(e["codigo"], bool(e.get("aviso"))) for e in audit._guardas(fonte)])
+                self.assertIsNone(audit.validar_p4(fonte))
+
+    def test_p4_aceita_involucro_e_url_base_assinada(self):
+        import audit
+        assinado = "SessaoSEI::getInstance()->assinarLink('controlador.php?acao=md_ts_item_listar')"
+        for involucro in ("PaginaSEI::getInstance()->formatarXHTML({})", "PaginaSEI::tratarHTML({})"):
+            for html in ('<form action="<?= {} ?>">', "<?php $s = '<a href=\"' . {} . '\" title=\"X\">X</a>';"):
+                with self.subTest(involucro=involucro, html=html):
+                    self.assertIsNone(audit.validar_p4(html.format(involucro.format(assinado))))
+                    cru = involucro.format("'controlador.php?acao=md_ts_item_listar'")
+                    self.assertEqual("P004", audit.validar_p4(html.format(cru))["codigo"])
+                    self.assertEqual("P004", audit.validar_p4(html.format(involucro.format(assinado) + " . '&x=1'"))["codigo"])
+        base = "$strUrl = 'controlador.php?acao=md_ts_item_';"
+        uso = "$a = SessaoSEI::getInstance()->assinarLink($strUrl . 'excluir&acao_origem=' . $strAcao);"
+        self.assertIsNone(audit.validar_p4(self.page_base(base + uso)))
+        acrescimo = "$strUrl .= '&id=' . $numId; $a = SessaoSei::getInstance()->assinarLink($strUrl);"
+        self.assertIsNone(audit.validar_p4(self.page_base(base + acrescimo)))
+        propria = "$strUrl = SessaoSEI::getInstance()->assinarLink($strUrl);"
+        self.assertIsNone(audit.validar_p4(self.page_base(base + propria + '?><form action="<?= $strUrl ?>">')))
+        self.assertEqual("P004", audit.validar_p4(self.page_base(base + "$strUrl = $strUrl . 'listar';"))["codigo"])
+        for cru in ("$b = $strUrl . 'listar';", ""):
+            with self.subTest(cru=cru):
+                fonte = base + (uso + cru if cru else "")
+                self.assertEqual("P004", audit.validar_p4(self.page_base(fonte))["codigo"])
+
+    def test_p15_so_acusa_barra_com_tecla(self):
+        """O esqueleto do capitulo 4 repassa $arrComandos e nao tem tecla de atalho."""
+        import audit
+        barra = "PaginaSEI::getInstance()->montarBarraComandosInferior($arrComandos);"
+        botao = "$arrComandos[] = '<button type=\"button\" id=\"btnNovo\" onclick=\"novo();\" {} class=\"infraButton\">Novo</button>';"
+        rotulo = '?><label accesskey="N"><span class="infraTeclaAtalho">N</span>ome:</label><?php '
+        for trecho, esperado in (("$arrComandos = [];", False), (botao.format(""), False), (botao.format('accesskey=""'), False),
+                                 (rotulo, False), (botao.format('accesskey="N"'), True),
+                                 (botao.format('accesskey="N"').replace("$arrComandos[] =", "$strBotao =") + "$arrComandos[] = $strBotao;", True),
+                                 (botao.format('accesskey=""').replace("[] =", " = [").replace("</button>';", "</button>', '<button accesskey=\"N\">Novo</button>'];"), True),
+                                 ("$arrComandos[] = MdTsItemINT::montarBotaoNovo();", True)):
+            with self.subTest(trecho=trecho):
+                contextuais, _ = audit.validar_atalhos(self.page_base(trecho + barra))
+                self.assertEqual(esperado, "P015" in [e["codigo"] for e in contextuais])
+
     def test_page_p5_and_p10_block(self):
         cases = {
             "p5": ("$valor = $_REQUEST['valor'];", "P005"),
@@ -400,7 +497,7 @@ objTabela.remover = function (arr) { return true; };
             "p14_case": ('?><input type="button" accesskey="n" value="CONCLUIR" /><?php', "P014"),
             "p11_input": ("?><input type=\"button\" accesskey=\"D\" id=\"btnDetalhar\" value=\"Detalhar\" class=\"infraButton\" /><?php", "P011"),
             "p14_input": ("?><input type=\"submit\" value=\"Salvar\" accesskey=\"v\" name=\"sbmSalvar\" class=\"infraButton\" /><?php", "P014"),
-            "p15": ("PaginaSEI::getInstance()->montarBarraComandosInferior($arrComandos);", "P015"),
+            "p15": ("$arrComandos[] = '<button type=\"button\" accesskey=\"N\" id=\"btnNovo\" class=\"infraButton\"><span class=\"infraTeclaAtalho\">N</span>ovo</button>';\nPaginaSEI::getInstance()->montarBarraComandosInferior($arrComandos);", "P015"),
         }
         for name, (extra, code) in cases.items():
             path = self.write(f"md_ts_atalho_{name}_lista.php", self.page_base(extra))

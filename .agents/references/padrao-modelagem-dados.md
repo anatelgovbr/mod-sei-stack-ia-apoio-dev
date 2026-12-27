@@ -29,7 +29,7 @@ Combina o manual SEI-Módulos v5.0 com orientações adicionais do projeto.
 | `seq_md_<sigla>_<funcao>` | controle de sequencial (nome derivado por `InfraDTO::getStrNomeSequenciaNativa()`; criada no script com `criarSequencialNativa()`) |
 
 - `<sigla>`: identifica o módulo — **até três letras** em novos nomes (ex: `ri`, `pet`, `lit`).
-- C1, linha 15, recomenda `md` seguido de até três letras. A stack aplica esse padrão a novos artefatos. Para sigla atípica de módulo existente, confirme a convenção e a evidência de legado antes de exigir renomeação. Números podem integrar o nome da entidade. Preserve abreviações documentadas.
+- C1, linha 15, recomenda `md` seguido de até três letras. A stack aplica esse padrão a novos artefatos. Para sigla atípica de módulo existente, confirme a convenção e a evidência de legado antes de exigir renomeação. Números podem integrar o nome da entidade. Preserve abreviações documentadas. O prefixo vale para tabela criada pelo módulo: DTO do módulo pode projetar tabela do core.
 - Use substantivos, sem verbos. Em conjuntos de valores, indique o tipo de conjunto antes da entidade, como `tipo_pedido`. O prefixo `adm_` é convenção local. Confira singular e preposições por termo. O final em s pede revisão semântica, como em `pais`.
 - Para N:N, o padrao e `md_<sigla>_rel_<entidade_a>_<entidade_b>`.
 - Se a tabela representar um conceito forte do dominio, o nome pode refletir esse conceito em vez do formato `rel_*_*`, desde que permaneça claro e dentro do limite de tamanho. Antes de nomear ou revisar, aplique DB02 de `sei-verificacao-banco-dados/references/padroes-manual-md.md`.
@@ -40,6 +40,8 @@ Exemplos:
 ---
 
 ## Colunas
+
+C5, linhas 46–51, recomenda `sin_`, `sta_`, `dta_`, `dth_` e `din_`. Os prefixos `dbl_`, `str_` e `num_` são convenção local opcional: coluna de texto ou número pode usar só o nome do campo, como `nome` e `codigo`.
 
 | Prefixo semântico | Significado | Valores |
 |-------------------|-------------|---------|
@@ -159,12 +161,13 @@ Evite tipos proprietários como `money` e `text` no DDL manual. O helper de text
 | Objeto | Padrão | Exemplo |
 |--------|--------|---------|
 | Chave primária | `pk_<tabela>` | `pk_md_ri_filme` |
-| Chave estrangeira | `fk_<tabela_filha>_<ref_curta>` | `fk_md_ri_rel_fa_filme` |
+| Chave estrangeira | `fk_<tabela_filha>_<referencia>`, sem o prefixo `md_<sigla>_` na referência | `fk_md_ri_rel_fa_filme` |
 | Chave alternativa | `ak_<tabela>_<campo(s)>` | `ak_md_ri_filme_titulo` |
 | Índice que não representa FK | `iNN_<tabela>`, com `NN` de `01` a `99` | `i01_md_ri_filme` |
 | Índice que representa FK | o nome da FK | `fk_md_ri_rel_fa_filme` |
 
-- Use abreviações quando necessário para manter nomes de FK e índice em até 30 caracteres e 30 bytes na codificação do banco.
+- Use abreviações quando necessário para manter nomes de FK e índice em até 30 caracteres e 30 bytes na codificação do banco. A proprietária e a referência podem ser abreviadas, e a correspondência fica documentada: em `fk_md_ri_rel_fa_filme`, `fa` abrevia `filme_ator`.
+- Com duas FKs para a mesma tabela, acrescente o papel da coluna local, como `fk_md_abc_item_unidade_orig`.
 
 ---
 

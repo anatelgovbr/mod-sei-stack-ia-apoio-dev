@@ -23,8 +23,8 @@ description: Guardrails obrigatorios para qualquer trabalho em modulos SEI — v
 2. **Verificar scripts de instalacao existentes** consultando
    `.agents/references/mapa-modulos-scripts.md`:
    - Se o modulo estiver no mapa:
-     - novo DTO, nova entidade CRUD base, nova tabela, ou alteracao de colunas
-       em DTO existente **exige** atualizacao dos scripts mapeados;
+     - novo DTO cuja tabela ainda nao existe, nova entidade CRUD base, nova tabela
+       ou coluna fisica nova em DTO existente **exige** atualizacao dos scripts mapeados;
      - a skill deve avisar explicitamente o desenvolvedor sobre esse impacto de
        release;
      - nunca criar novos arquivos de script para esse modulo.

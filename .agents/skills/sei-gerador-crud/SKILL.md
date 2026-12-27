@@ -121,7 +121,7 @@ Diretorio de saida: o modulo-alvo em `fontes/sei/src/main/php/sei/web/modulos/<i
 O motor imprime um JSON com `generated_files`, `niveis`, `flags` (`temSinAtivo`, `temFk`, `numeroFks`, `nn`) e `developer_alerts`. Reportar ao desenvolvedor:
 - 6 arquivos gerados com seus caminhos.
 - Resultado dos gates (abaixo).
-- Flags aplicadas e alertas do motor (FK fora do padrao de nome, `numeric` sem `din_`, helper INT nao localizado, saida fora de `web/modulos/`).
+- Flags aplicadas e alertas do motor (sigla com mais de tres letras, FK fora do padrao de nome, `numeric` sem `din_`, helper INT nao localizado, saida fora de `web/modulos/`).
 - Limitacoes observadas para esta entidade especifica.
 
 ### Gates obrigatorios apos a geracao
@@ -195,7 +195,7 @@ Atualizar em ambos os scripts:
 | `temSinAtivo == true`| Adicionar `_desativar`, `_reativar`                |
 | Nunca                | `_listar`, `_consultar`, `_selecionar`             |
 
-Perfil `Basico`: nao vincular por padrao. Vincular apenas quando a spec disser explicitamente que a funcionalidade e acessivel a todos os usuarios internos.
+Perfil `Básico`: nao vincular por padrao. Vincular apenas quando a spec disser explicitamente que a funcionalidade e acessivel a todos os usuarios internos.
 
 Validar apos edicao (script de release legado que abre com `<?` recebe a troca para `<?php` antes do lint; com `short_open_tag=Off` o `php -l` trata arquivo `<?` como texto e passa sem analisar):
 
@@ -222,7 +222,7 @@ O motor aplica todas com mensagem clara (sem traceback). Esquema completo em `ex
 1. JSON sintaticamente valido, com `entidade` (`tabela`, `singular`, `plural`, `artigo` em `o` ou `a`, `campoPrincipal`, `comentario`) e `colunas` nao vazia.
 2. CRUD simples: exatamente uma coluna com `chavePrimaria: true`, chamada `id_<tabela>`, e `regrasGeracao.campoSinAtivo` presente (`"sin_ativo"` ou `null`); N:N: exatamente duas PKs e `relacionamentosNn` com 2 entradas, cada uma com `classeInt` no formato `<Classe>INT` e `metodoInt` no formato `montarSelect<Campo>`. Em ambos, inclua ao menos uma coluna fora da PK para que a alteração tenha um campo a gravar.
 3. `entidade.campoPrincipal` referencia uma coluna existente em `colunas`.
-4. Nomes físicos em minúsculas, números e sublinhado, até 26 caracteres. Use `md_<sigla>_` com até três letras. Com PK gerada, limite a tabela a 23. A v1 aceita PK `int` ou `integer`.
+4. Nomes físicos em minúsculas, números e sublinhado, até 26 caracteres. Use `md_<sigla>_` com até três letras em módulo novo; a sigla maior de módulo existente é aceita com alerta. Com PK gerada, limite a tabela a 23. A v1 aceita PK `int` ou `integer`.
 5. Tabela e todas as colunas possuem `comentario` negocial preenchido; toda coluna tem `obrigatorio` booleano.
    Textos exibidos (`singular`, `plural`, `comentario`, `rotulo`) aceitam apostrofo, que o motor escapa nos literais PHP e JavaScript; `"`, `\`, `<`, `>`, `&`, caractere de controle e `*/` sao rejeitados com mensagem.
 6. Tipos no subconjunto suportado: `int`, `integer`, `varchar`, `datetime`, `date`, `timestamp`, `char`, `numeric`. `timestamp` exige `dth_`; `date` nao aceita `dth_`; `sta_*` e rejeitado.
@@ -246,7 +246,9 @@ O motor aplica todas com mensagem clara (sem traceback). Esquema completo em `ex
 
 ### Prefixos de atributo DTO
 
-| Tipo de banco | Prefixo | Exemplo coluna | Atributo DTO |
+O nome declarado em `adicionarAtributo*` não leva o prefixo de tipo: `'SiglaUnidadeOrigem'` com `InfraDTO::$PREFIXO_STR` gera `getStrSiglaUnidadeOrigem()`. A última coluna mostra o sufixo dos métodos `set`, `get` e `ret`.
+
+| Tipo de banco | Prefixo | Exemplo coluna | Sufixo do acessor |
 |--------------|---------|----------------|-------------|
 | `int`, `integer` | `Num` | `id_md_abc_projeto` | `NumIdMdAbcProjeto` |
 | `varchar` | `Str` | `identificacao` | `StrIdentificacao` |

@@ -18,11 +18,11 @@ description: Cria ou ajusta paginas e acoes de modulo e menus internos via SIP, 
 2) **Permissão**
 - Definir o recurso no SIP (ex.: `md_sdd_item_listar`) e validar o mesmo recurso na ação.
 - Para renderização condicional (botão/ícone/menu), usar `verificarPermissao`.
-- Recursos de escrita (`_cadastrar`, `_alterar`, `_excluir`) devem ser incluídos na regra de auditoria SIP via `_cadastrarAuditoria` + `replicarRegraAuditoria`. Recurso `_listar` nunca entra na regra. Ver `.agents/references/padrao-auditoria-sip-sei.md`.
+- Recursos de escrita (`_cadastrar`, `_alterar`, `_excluir`, `_desativar`, `_reativar`) devem ser incluídos na regra de auditoria SIP via `_cadastrarAuditoria` + `replicarRegraAuditoria`. Recursos `_listar`, `_consultar` e `_selecionar` ficam fora da regra. Ver `.agents/references/padrao-auditoria-sip-sei.md`.
 
 3) **Página/Ação**
 - Entrar sempre por `controlador.php?acao=...` (ou padrão equivalente do módulo).
-- No início: `validarLink()` e `validarPermissao()`.
+- No início: `validarLink()` e `validarPermissao()`. Página de usuário externo entra por `controlador_externo.php` e segue a regra própria de `sei-verificacao-pagina`.
 - Submeta todo `<form>` para a própria página ou para `controlador.php?acao=...` com a URL assinada via `assinarLink()`, evitando rejeição ou contorno de `validarLink()` (detalhes em `sei-verificacao-pagina`).
 - Parâmetros: normalizar tipos e aplicar whitelist/regex (negar por padrão).
 - Se a apresentação visual for criada ou alterada, aplicar `.agents/references/padrao-acessibilidade-cores-sei.md` e validar os esquemas afetados.

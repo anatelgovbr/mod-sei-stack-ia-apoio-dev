@@ -133,7 +133,7 @@ Cada pasta de primeiro nível em `.agents/skills/` corresponde a uma skill da ta
 | `sei-revisao-tecnica` | Revisar alterações, arquivos ou módulos e emitir parecer técnico. | Ao solicitar revisão técnica ou de conformidade |
 | `sei-tipagem-phpdoc` | Revisar tipos e documentação PHPDoc com compatibilidade de assinaturas. | Por pedido explícito de tipagem ou PHPDoc |
 | `sei-validacao-padrao` | Validar código PHP, interação visual, cores e contraste. | Em toda entrega PHP ou alteração visual do SEI |
-| `sei-verificacao-banco-dados` | Conferir persistência e acesso ao banco de dados. | Ao criar ou alterar uma classe BD |
+| `sei-verificacao-banco-dados` | Conferir modelagem, DTO e acesso ao banco de dados. | Ao criar ou alterar uma classe BD, um DTO ou o DDL |
 | `sei-verificacao-controladores` | Conferir controladores Ajax e de serviços web. | Ao alterar controladores de integração |
 | `sei-verificacao-pagina` | Verificar permissões, links assinados e padrões de tela. | Ao criar ou alterar páginas PHP |
 | `sei-verificacao-rn` | Verificar regras de negócio, auditoria e transações. | Ao criar ou alterar uma classe RN |
@@ -160,7 +160,7 @@ Consulte os [exemplos de uso de `grill-me` e `caveman`](prompts-exemplo.md#inter
 
 Use `sei-revisao-tecnica` diretamente para revisão técnica, security review, compliance, gates ou módulo SEI, inclusive sobre worktree ou diff fornecido. Os aliases históricos são resolvidos textualmente conforme a matriz de roteamento em [`.agents/references/roteamento-de-skills.md`](../../.agents/references/roteamento-de-skills.md).
 
-Cada revisão salva o relatório executivo em Markdown e o JSON correspondente em `specs/relatorios/`. Guarde os dois arquivos juntos. O HTML opcional oferece busca com `Ctrl+K`, filtros por dimensão e severidade, marcadores por revisão, temas claro e escuro e impressão. O último capítulo traz as issues prontas para copiar quando houver achados acionáveis. Consulte os [exemplos de PDF e HTML](prompts-exemplo.md#variações-de-saída-da-revisão-técnica) para solicitar um ou ambos na revisão inicial ou [reemitir uma revisão salva](prompts-exemplo.md#para-uma-revisão-já-entregue) sem consultar o código novamente.
+Cada revisão salva o relatório executivo em Markdown e o JSON correspondente em `specs/relatorios/`. Guarde os dois arquivos juntos. O HTML opcional oferece busca com `Ctrl+K`, filtros por dimensão e severidade, marcadores por revisão, temas claro e escuro e impressão. O último capítulo traz as issues prontas para copiar quando houver achados acionáveis. Consulte os [exemplos de PDF e HTML](prompts-exemplo.md#variações-de-saída-da-revisão-técnica) para solicitar um ou ambos na revisão inicial ou [reemitir uma revisão salva](prompts-exemplo.md#para-uma-revisão-técnica-já-entregue) sem consultar o código novamente.
 
 > **Glossário rápido:** CRUD = conjunto de operações de criar, ler, atualizar e deletar registros. Script de release = arquivo executado na instalação ou atualização do módulo no servidor.
 

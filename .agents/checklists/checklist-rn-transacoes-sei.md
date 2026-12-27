@@ -20,7 +20,7 @@ e efeitos colaterais em modulos SEI/SIP.
 
 | # | Item | Origem | Severidade |
 |---|---|---|---|
-| 1 | A RN implementa `inicializarObjInfraIBanco()` e retorna o banco correto | `T2` | BLOQUEANTE |
+| 1 | A RN implementa ou herda `inicializarObjInfraIBanco()` e retorna o banco correto. Controle manual e classe sem persistência seguem T4 | `T2` | BLOQUEANTE |
 | 2 | A RN acessa apenas sua propria BD; quando precisar outra entidade, delega para outra RN | `T3` | BLOQUEANTE |
 | 3 | Metodos CRUD seguem o sufixo esperado quando aplicavel: escrita `Controlado`, consulta/lista/contagem `Conectado`, bloqueio `Controlado` com recurso de consulta | `T1` | AVISO |
 | 4 | Controle manual de conexao ou transacao esta contextualizado e nao conflita com o ciclo do `InfraRN` | `T4` | AVISO |

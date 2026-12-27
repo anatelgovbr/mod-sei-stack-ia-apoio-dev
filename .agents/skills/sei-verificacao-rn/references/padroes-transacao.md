@@ -46,7 +46,7 @@ protected function cadastrarConectado($objDTO) {
 **Severidade:** Erro
 **Base:** Manual SEI MD §InfraRN
 
-No controle automático, a RN implementa ou herda `inicializarObjInfraIBanco()` com retorno de `BancoSEI::getInstance()`. O controle manual do capítulo 3, linhas 109 a 165, dispensa a herança de `InfraRN`. Nesse caso, confira T4 e T10.
+No controle automático, a RN implementa ou herda `inicializarObjInfraIBanco()` com retorno de `BancoSEI::getInstance()`. O controle manual do capítulo 3, linhas 109 a 165, dispensa a herança de `InfraRN`. Nesse caso, confira T4 e T10. Interface e classe de apoio que não persistem também dispensam a herança.
 
 **Conforme:**
 ```php
@@ -400,7 +400,7 @@ Quando a atomicidade total nao for desejada, por exemplo em processamento em lot
 
 ## T10 - Controle manual exige mecanismo auxiliar de estado
 
-**Severidade:** Alerta
+**Severidade:** Aviso
 Quando o modulo assume o controle manual pelo `BancoSEI`, o conjunto e `abrirConexao()`, `abrirTransacao()`, `confirmarTransacao()`, `cancelarTransacao()` e `fecharConexao()`.
 
 Em chamadas encadeadas entre metodos, o manual exige **implementar um mecanismo de controle auxiliar** para saber se a conexao ou a transacao ja foi aberta antes de tentar abrir de novo. Sem esse controle, o metodo interno abre uma segunda transacao ou fecha uma conexao que o chamador ainda usa.

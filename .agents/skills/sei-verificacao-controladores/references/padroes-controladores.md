@@ -4,49 +4,50 @@ Padrões e decisões do projeto para os controladores de `*Integracao.php`.
 
 ## CI1 - `tratarLinkSemAssinatura()`
 
-Deve usar `preg_match` restritivo sobre a ação recebida.
-Nunca aceitar qualquer string sem validação de formato.
+Deve usar `preg_match` restritivo sobre o link recebido, com a ação e o formato de cada parâmetro.
+Nunca aceitar qualquer string sem validação de formato. O método só decide se o core assina o link e redireciona; não executa a ação.
 
 ```php
-public function tratarLinkSemAssinatura() {
-    $strAcao = PaginaSEI::GET('acao', 'string');
-    if (!preg_match('/^md_<sigla>_[a-z_]+$/', $strAcao)) {
-        throw new InfraException('Ação inválida.');
-    }
-    // dispatch explícito por ação
+public function tratarLinkSemAssinatura($strLink) {
+    return preg_match('/^controlador\.php\?acao=md_<sigla>_item_consultar&id_md_<sigla>_item=[0-9]+$/', $strLink) === 1;
 }
 ```
 
 ## CI2 - `processarControladorWebServices()`
 
 Dispatch explícito por serviço: cada serviço mapeado individualmente.
-Nunca usar call dinâmico ou `eval`.
+Nunca usar call dinâmico ou `eval`. O método devolve o caminho do WSDL (arquivo que descreve o serviço), que o core lê e entrega.
 
 ```php
-public function processarControladorWebServices() {
-    $strServico = PaginaSEI::GET('servico', 'string');
+public function processarControladorWebServices($strServico) {
     switch ($strServico) {
-        case 'md_<sigla>_servico_a': $this->servicoA(); break;
-        case 'md_<sigla>_servico_b': $this->servicoB(); break;
-        default: throw new InfraException('Serviço não reconhecido.');
+        case 'md_<sigla>_servico_a':
+            return __DIR__ . '/ws/md_<sigla>_servico_a.wsdl';
+        case 'md_<sigla>_servico_b':
+            return __DIR__ . '/ws/md_<sigla>_servico_b.wsdl';
     }
+
+    return null;
 }
 ```
+
+**Ação ou serviço de outro módulo.** O core chama cada módulo ativo até receber um retorno diferente de `null` (`controlador_ws.php` e `controlador_ajax.php`, ramo `default`). O nome não reconhecido pode ser de outro módulo: devolva `null`. Exceção nesse ponto interrompe a busca e derruba os módulos seguintes. A assinatura mantém o parâmetro de `SeiIntegracao`; sem ele, o PHP 8.2 encerra com erro fatal.
 
 ## CI3 - `processarControladorAjax()` / `processarControladorAjaxExterno()`
 
 Dispatch explícito por ação: cada ação mapeada em um `case` próprio. A autorização de cada ação segue CI4.
 
 ```php
-public function processarControladorAjax() {
-    $strAcao = PaginaSEI::GET('acao', 'string');
-    switch ($strAcao) {
+public function processarControladorAjax($strAcaoAjax) {
+    $xml = null;
+
+    switch ($strAcaoAjax) {
         case 'md_<sigla>_item_auto_completar':
             $xml = MdXxxItemINT::autoCompletar(PaginaSEI::POST('palavras_pesquisa'));
             break;
-        default:
-            throw new InfraException('Ação não reconhecida.');
     }
+
+    return $xml;
 }
 ```
 

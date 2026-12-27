@@ -30,7 +30,7 @@ description: >
 | ID | Regra | Severidade | Base |
 |---|---|---|---|
 | P1 | `validarLink()` presente na entrada da pagina | **Erro** | `references/padroes-seguranca.md` |
-| P2 | `validarPermissao()` presente na entrada da pagina | **Erro** | `references/padroes-seguranca.md` |
+| P2 | `validarPermissao()` presente na entrada da pagina interna; na externa, filtro pelo usuario externo | **Erro** | `references/padroes-seguranca.md` |
 | P3 | arquivo sem BOM e compativel com conversao Latin-1 | **Erro** | `AGENTS.md` + `.gitattributes` |
 | P4 | links de ação em HTML/JS e `<form action="...?acao=...">` usam `assinarLink()` | **Erro** | `references/padroes-seguranca.md` |
 
@@ -53,7 +53,9 @@ P6 e P8 pesam conforme o contexto da acao, informado por `--pagina`:
 | `existente` | a pagina ja existia e esta sendo alterada | Aviso, nao bloqueia |
 | flag ausente | contexto da acao nao informado na chamada | equivale a `existente` |
 
-P1 e P2 cobrem cada ação nessa ordem. Antes do `switch`, valide a assinatura da requisição e a permissão da ação recebida. Uma permissão literal só cobre o recurso correspondente. Confira cada ramo, inclusive saídas e chamadas delegadas. O auditor separa PHP de JavaScript e ignora declarações de funções na entrada. Em P4, confira a URL efetivamente usada em cada destino, inclusive alteração por JavaScript.
+P1 e P2 cobrem cada ação nessa ordem. Antes do `switch`, valide a assinatura da requisição e a permissão da ação recebida. A ação normalmente corresponde ao recurso cadastrado (C4). Quando o recurso literal difere da ação do ramo, o auditor devolve aviso em leitura, para confirmar a associação no SIP, e erro em escrita. A guarda dentro de um `try` vale depois dele quando todo `catch` encerra a página. Confira cada ramo, inclusive saídas e chamadas delegadas. O auditor separa PHP de JavaScript e ignora declarações de funções na entrada. Em P4, confira a URL efetivamente usada em cada destino, inclusive alteração por JavaScript.
+
+Página de usuário externo entra por `controlador_externo.php?acao=` e usa `SessaoSEIExterna::getInstance()` em `validarLink()` e `assinarLink()`. `SessaoSEIExterna::validarPermissao` sempre devolve verdadeiro, então não autoriza nada: em P2, comprove que cada ação filtra os dados por `getNumIdUsuarioExterno()` ou `getNumIdAcessoExterno()`, ou que o dado é público. O auditor devolve aviso quando encontra o filtro e erro quando não encontra.
 
 P7 permanece contextual. Em P9, um sink sem fluxo dinamico confirmado gera
 `WARN`; fonte dinamica ligada ao sink gera `BLOCK`.
@@ -68,7 +70,7 @@ A regra vem de `.agents/references/padrao-interacao-telas-sei.md`, seções "Tec
 | P12 | `accesskey` com mais de um caractere, que o navegador ignora | **Erro** em pagina nova, **Aviso** em preexistente |
 | P13 | letra do `accesskey` diferente da letra em `<span class="infraTeclaAtalho">`, inclusive na caixa, ou um sem o outro; texto montado em PHP sem letra destacada e `<input>`, que não aceita destaque, ficam fora | **Erro** em pagina nova, **Aviso** em preexistente |
 | P14 | botão da tabela de comandos com letra diferente da padrão (Cancelar e Fechar `a`, Excluir `x`, Gerar Planilha `G`, Validar `V` e as demais da referência) | **Erro** em pagina nova, **Aviso** em preexistente |
-| P15 | `montarBarraComandosInferior($arrComandos)` sem `preg_replace` que retire o `accesskey` | **Erro** em pagina nova, **Aviso** em preexistente |
+| P15 | `montarBarraComandosInferior($arrComandos)` sem `preg_replace` que retire o `accesskey`, quando algum comando de `$arrComandos` tem tecla | **Erro** em pagina nova, **Aviso** em preexistente |
 | P16 | Mesma letra, sem distinção de caixa, em elementos que podem estar visíveis e habilitados ao mesmo tempo no mesmo modo. Vale para botões de mesmo texto, de textos diferentes e rótulos. | **Aviso** |
 
 Dois `if` independentes podem executar juntos. Compare as condições de cada botão, inclusive os ramos externos, e confira o conteúdo final de `$arrComandos`. A P16 reconhece alternativas de `if/elseif/else`, condições booleanas opostas, ações distintas comparadas à mesma variável ou a `PaginaSEI::GET('acao')`, e `case` separados por saída do ramo. Sem `break`, dois `case` podem executar em sequência. A análise considera atribuições booleanas literais, a reconstrução da barra com `[]` ou `array()` e os atributos estáticos `hidden`, `disabled`, `display: none` e `visibility: hidden` no próprio elemento.
@@ -174,9 +176,9 @@ dentro do `onclick`, que antes encerrava a tag e escondia o texto do botao.
 
 ## Contrato da pagina e da InfraPagina
 
-**Parametro `acao`.** A URL de uma pagina contem pelo menos o parametro obrigatorio `acao`, e o valor segue o formato `<entidade>_<acao>`, correspondente ao recurso cadastrado no SIP. Entrar sempre por `controlador.php?acao=`.
+**Parametro `acao`.** A URL de uma pagina contem pelo menos o parametro obrigatorio `acao`, e o valor segue o formato `<entidade>_<acao>`, que normalmente corresponde ao recurso cadastrado no SIP. A página interna entra sempre por `controlador.php?acao=`; a de usuário externo, por `controlador_externo.php?acao=`.
 
-**Submissão de `<form>`.** Todo `<form>` submete para a própria página ou para `controlador.php?acao=...` com a URL assinada por `SessaoSEI::getInstance()->assinarLink(...)`. Confira a assinatura do destino final depois de montar os parâmetros. Alterações posteriores na URL exigem nova assinatura.
+**Submissão de `<form>`.** Todo `<form>` submete para a própria página ou para `controlador.php?acao=...` com a URL assinada por `SessaoSEI::getInstance()->assinarLink(...)`. Na página de usuário externo, o destino é `controlador_externo.php` e a assinatura vem de `SessaoSEIExterna`. Confira a assinatura do destino final depois de montar os parâmetros. Alterações posteriores na URL exigem nova assinatura.
 
 **Nome do arquivo.** `<nome da entidade>_lista.php` para listagem ou pesquisa, `<nome da entidade>_cadastro.php` para cadastro, alteração e consulta, e `int/<Entidade>INT.php` (`InfraINT`) para elementos compartilhados de interface.
 

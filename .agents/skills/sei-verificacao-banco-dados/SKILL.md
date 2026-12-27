@@ -28,11 +28,11 @@ Skill autônoma de code review para modelagem de dados SEI/SIP.
 
 | ID | Regra | Sev | Base |
 |----|-------|-----|------|
-| DB01 | Nome `md_<sigla>_<entidade>`. Confirme siglas legadas com mais de três letras | E001 por formato, W011 por extensão da sigla | C1, Introdução e C5, Tabelas |
+| DB01 | Nome `md_<sigla>_<entidade>`. Confirme siglas legadas com mais de três letras. DTO do módulo pode projetar tabela do core | E001 por formato, W011 por extensão da sigla ou tabela do core | C1, Introdução e C5, Tabelas |
 | DB02 | N:N tradicional ou conceito comprovado conforme a seção DB02 de `references/padroes-manual-md.md` | E002 ou W009 | §Tabelas |
 | DB03 | Tabela funcional e coluna até 26 caracteres. Cada identificador físico até 30 bytes | Erro | §Regras Gerais |
-| DB04 | PK gerada `id_<tabela>`. Em PK que também é FK, conferir cada coluna de origem | Erro | C5, 38–44 |
-| DB05 | Constraint FK em snake_case identifica proprietária e referência | Erro | §Chave Estrangeira |
+| DB04 | PK gerada `id_<tabela>`. Em PK que também é FK, conferir cada coluna de origem | E004. W012 quando outra FK da PK tem o mesmo destino | C5, 38–44 |
+| DB05 | Constraint FK em snake_case identifica proprietária e referência | E005. W001 para abreviação ou papel a confirmar | §Chave Estrangeira |
 | DB06 | Declare `SinAtivo` em `sin_ativo` antes de configurar a exclusão lógica | Erro | C4, InfraDTO e C5, Colunas |
 | DB07 | Restrição de PK `pk_<tabela>` na linha da declaração | Erro | §Chave Primária |
 | DB08 | Tipos SQL-99, `numeric` com precisão e escala explícitas e nomes SQL relacionados em snake_case | Erro | §Tipos de Dados |
@@ -45,7 +45,7 @@ Skill autônoma de code review para modelagem de dados SEI/SIP.
 | DB15 | Formato, separadores e preposições | Aviso | C5, 5–15 |
 | DB16 | DTO concreto herda de `InfraDTO` e implementa ou herda `getStrNomeTabela()` e `montar()` públicos, invocáveis sem argumentos | E009 ou W010 para trait não resolvida | C4, InfraDTO e InfraDTO.php, 140–146 |
 
-Aplique DB01–DB15 ao DDL e DB16 aos DTOs. O auditor verifica declarações literais. Para nomes dinâmicos, herança externa, papéis, abreviações, significado e cobertura real, consulte a fonte e o percurso de instalação. Inspecione SQL próprio e isolamento de BD manualmente. Uma entrada sem objeto auditável gera BLOCK por falta de evidência. DTO com `return null` e montagem válida fica fora da modelagem física.
+Aplique DB01–DB15 ao DDL e DB16 aos DTOs. O auditor verifica declarações literais. Para nomes dinâmicos, herança externa, papéis, abreviações, significado e cobertura real, consulte a fonte e o percurso de instalação. Inspecione SQL próprio e isolamento de BD manualmente. Uma entrada sem objeto auditável gera BLOCK por falta de evidência. DTO com `return null` e montagem válida fica fora da modelagem física e, sozinho no escopo, resulta em PASS.
 
 Em DB12, confira `@table` e `@column` no DTO persistido. Essas tags não comprovam o `comment` no banco. O auditor sinaliza o esvaziamento explícito no DDL. Se o trecho omitir o metadado, confira o catálogo ou o dump conforme DB12 de `references/padroes-manual-md.md`.
 

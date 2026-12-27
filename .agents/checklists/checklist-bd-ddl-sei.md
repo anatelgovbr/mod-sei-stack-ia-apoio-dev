@@ -23,12 +23,12 @@ Checklist operacional para revisar `*BD.php`, DDL e scripts de release SEI/SIP.
 |---|---|---|---|
 | 1 | DDL usa tipos portaveis e evita construtos proprietarios sem necessidade; sequence nativa e criada com `criarSequencialNativa`, que gera nos quatro bancos o DDL do manual cap. 5 | `B1`, `B2`, `DB08`, `padrao-scripts-release.md` secao `Sequence / auto-incremento` | BLOQUEANTE |
 | 2 | `CREATE TABLE` usa `InfraMetaBD::tipo*()` e helpers do core quando disponiveis | `padrao-scripts-release.md` | ALTA |
-| 3 | PK gerada inclui `id_` no limite de 26. FK, AK com todos os campos, índice e sequência respeitam nome e limite de 30 bytes | `DB03`, `DB04`, `DB05`, `DB07`, `DB10`, `DB11` | DB03, DB04, DB05 e DB07 bloqueiam. DB10 e DB11 avisam |
+| 3 | PK gerada inclui `id_` no limite de 26. FK, AK com todos os campos, índice e sequência respeitam nome e limite de 30 bytes | `DB03`, `DB04`, `DB05`, `DB07`, `DB10`, `DB11` | DB03, DB07, E004 e E005 bloqueiam. DB10, DB11, W012 (papéis na PK) e W001 (abreviação de FK) avisam |
 | 4 | FK tem índice homônimo ou exceção comprovada. Índice comum usa `i01_` a `i99_` com a tabela | `DB09` | AVISO |
 | 5 | Nao ha concatenacao insegura de entrada em SQL customizado | `B6`, `V05` | BLOQUEANTE |
 | 6 | Mudanca estrutural em modulo mapeado atualiza o script existente do modulo | `R1`, `R6` | BLOQUEANTE |
 | 7 | Impacto de release no lado SEI, SIP ou ambos esta refletido no(s) script(s) correto(s) | `R1`, `R4`, `R6` | BLOQUEANTE |
-| 8 | `getVersao()` em `*Integracao.php` esta sincronizado com os scripts quando houver bump de release | `R3` | BLOQUEANTE |
+| 8 | Base `X.Y` de `getVersao()` em `*Integracao.php` esta sincronizada com os scripts | `R3` | BLOQUEANTE |
 | 9 | DDL N:N nao cria sequence desnecessaria | `padrao-modelagem-dados.md` secao `Sequências / auto-incremento` | ALTA |
 
 ## Observacoes praticas

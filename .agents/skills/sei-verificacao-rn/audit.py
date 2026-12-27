@@ -25,6 +25,12 @@ READ_RESOURCE_SUFFIX = {"consultar": "_consultar", "bloquear": "_consultar", "li
 RE_RN_CLASS = re.compile(r"\bclass\s+(\w+RN)\b")
 RE_CLASS_EXTENDS = re.compile(r"\bclass\s+\w+\s+extends\s+\\?InfraRN\b")
 RE_CLASS_PARENT = re.compile(r"\bclass\s+\w+\s+extends\s+\\?(\w+)")
+RE_RN_PROPRIA = re.compile(r"\b(?:class|interface)\s+\w+RN\b(?!\s+extends\b)")
+RE_PERSISTENCIA = re.compile(
+    r"\bBancoSEI\b|\bnew\s+\\?\w+(?:RN|BD)\b|\b\w+(?:RN|BD)\s*::\s*\w+\s*\("
+    r"|(?-i:\b\w+(?:RN|BD)(?:\s*\|\s*\w+)*\s+&?\$\w+)"
+    r"|(?:\bfunction\s+|->\s*)(?:\w+(?:Controlado|Conectado)|(?:"
+    + "|".join(CRUD_WRITE) + r"))\s*\(", re.IGNORECASE)
 RE_INIT_METHOD = re.compile(r"protected\s+function\s+inicializarObjInfraIBanco\s*\(\s*\)(\s*:\s*[\w\\]+)?\s*\{[^}]*return\s+BancoSEI\s*::\s*getInstance\s*\(\s*\)", re.DOTALL)
 RE_METHOD_SUFFIX = re.compile(r"function\s+(\w+)(Controlado|Conectado)\s*\(")
 RE_METHOD_DEF = re.compile(r"function\s+(\w+)\s*\(")
@@ -503,6 +509,9 @@ def audit_file(path):
     code = mask_php_non_code(content)
     manual = not inherits_infra_rn(code, path)
     if manual and not has_manual_control(code):
+        if RE_RN_PROPRIA.search(code) and not RE_PERSISTENCIA.search(code):
+            aviso = {"codigo": "T200", "regra": "?", "mensagem": "sem heranca de InfraRN e sem acesso a banco, RN ou BD; confirmar que nao persiste"}
+            return {"file": os.path.basename(path), "path": path, "erros": [], "avisos": [aviso], "status": "WARN"}
         return {"file": os.path.basename(path), "erros": [{"codigo": "T200", "regra": "?", "mensagem": "RN sem heranca de InfraRN nem fluxo manual completo do BancoSEI"}], "avisos": [], "status": "BLOCK"}
 
     errors = []

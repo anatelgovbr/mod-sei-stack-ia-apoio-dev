@@ -17,13 +17,13 @@ Severidade do risco e estado do gate seguem `.agents/references/gates-de-impleme
 Arquivo PHP de ação sem `validarLink()` no início permite URLs forjadas no contexto do usuário.
 
 ```php
-// VULNERÁVEL
-$objDTO->setNumId(PaginaSEI::GET('id', 'int'));
+// VULNERÁVEL ($numId validado conforme V06)
+$objDTO->setNumId($numId);
 
 // SEGURO
 SessaoSEI::getInstance()->validarLink();
 SessaoSEI::getInstance()->validarPermissao('md_ri_listar');
-$objDTO->setNumId(PaginaSEI::GET('id', 'int'));
+$objDTO->setNumId($numId);
 ```
 
 ---
@@ -102,8 +102,12 @@ Concatenação de entrada em SQL customizado dentro de `*BD.php`.
 $strSQL = "SELECT * FROM md_ri_cadastro WHERE str_nome LIKE '%" . $strBusca . "%'";
 
 // SEGURO: normalizar e limitar antes de usar como critério
-$strNome = substr(trim(PaginaSEI::GET('str_nome', 'string')), 0, 100);
-$objDTO->adicionarCriterio(array('StrNome'), array(InfraDTO::$OPER_IGUAL), array($strNome));
+$strNome = PaginaSEI::GET('str_nome');
+if (!is_string($strNome)) {
+    throw new InfraException('Nome inválido.');
+}
+$strNome = substr(trim($strNome), 0, 100);
+$objDTO->adicionarCriterio(['Nome'], [InfraDTO::$OPER_IGUAL], [$strNome]); // nome do atributo sem o prefixo Str
 
 // SEGURO: SQL próprio na BD, com cada valor formatado pelo banco
 $objBanco = $this->getObjInfraIBanco();
@@ -117,15 +121,18 @@ $strSQL = 'SELECT id_md_ri_cadastro FROM md_ri_cadastro WHERE str_nome = ' . $ob
 **Severidade**: ALTA | **Estado confirmado**: `BLOCK` | **Gate**: G5 | **Skill**: `sei-verificacao-pagina` P5/P6
 
 `$_REQUEST` mescla GET/POST/COOKIE sem distinguir origem. O mesmo gate cobre
-`$_GET` e `$_POST` diretos sem normalização explícita. Usar
-`PaginaSEI::GET/POST` com tipo.
+`$_GET` e `$_POST` diretos sem normalização explícita. `PaginaSEI::GET/POST` recebe só
+o nome do campo e devolve o valor sem tratamento, ou `null`: quem chama converte e valida o tipo.
 
 ```php
 // VULNERÁVEL
 $numId = $_REQUEST['id'];
 
 // SEGURO
-$numId = PaginaSEI::GET('id', 'int');
+$numId = filter_var(PaginaSEI::GET('id'), FILTER_VALIDATE_INT);
+if ($numId === false) {
+    throw new InfraException('Identificador inválido.');
+}
 ```
 
 ---

@@ -121,7 +121,7 @@ Teste de saída: cada item do checklist aparece na resposta final marcado, com o
    |---|---|
    | Página PHP (`*_lista.php`, `*_cadastro.php`) | `sei-verificacao-pagina` |
    | Classe RN (`*RN.php`) | `sei-verificacao-rn` |
-   | Classe BD (`*BD.php`) | `sei-verificacao-banco-dados` |
+   | Classe BD (`*BD.php`), DTO (`*DTO.php`) ou DDL | `sei-verificacao-banco-dados` |
    | Cadastro de tarefa de andamento (`TarefaDTO` ou `INSERT INTO tarefa`) | `sei-verificacao-tarefa` |
    | Controlador em `*Integracao.php` (Ajax/WS) | `sei-verificacao-controladores` |
    | Demanda ambígua ou novo padrão | `sei-guardrails-modulo` |
@@ -137,7 +137,7 @@ Teste de saída: a resposta nomeia a skill principal e os gates acionados.
 - **Dependências módulo → core**: ao criar ou alterar FK ou uso funcional de registro do core, inclusive protocolos de processos/documentos e mudança apenas em RN, acionar `sei-guardrails-modulo` para avaliar o ciclo de vida e `sei-mod-api-eventos` quando houver interceptação. Exigir matriz e evidência de eficácia conforme `.agents/skills/sei-mod-api-eventos/references/protecao-dependencias-core.md`.
 
 - Ambiguidade relevante → não assumir, não adivinhar; explicitar ou perguntar
-- **Permissão/link assinado (página)**: `validarLink` + `validarPermissao` em toda ação; `verificarPermissao` em UI condicional; `assinarLink` em links de ação
+- **Permissão/link assinado (página)**: `validarLink` + `validarPermissao` em toda ação; `verificarPermissao` em UI condicional; `assinarLink` em links de ação. Página de usuário externo usa `SessaoSEIExterna`, em que a permissão do SIP não vale, e comprova o filtro pelo usuário externo conforme `sei-verificacao-pagina`
 - **Permissão/auditoria RN (escrita)**: `validarAuditarPermissao('md_xxx_<acao>', __METHOD__, $dto)`, nunca `validarPermissao` puro
 - **Permissão/auditoria RN (leitura)**: `validarAuditarPermissao('md_xxx_<entidade>_listar', ...)` em `listar` e `contar`; `validarAuditarPermissao('md_xxx_<entidade>_consultar', ...)` em `consultar` e `bloquear`, que compartilham o mesmo recurso
 - **Permissão/auditoria RN (helpers internos)**: sem verificação quando chamados de hook/evento sem sessão de usuário
@@ -151,12 +151,12 @@ Teste de saída: a resposta nomeia a skill principal e os gates acionados.
 - **Parâmetro de módulo**: o nome do parâmetro na `infra_parametro` usa o prefixo `MODULO_<NOME_DO_MODULO>_`. No parâmetro que o órgão configura, definir no plano e nos requisitos técnicos o comportamento para parâmetro ausente, valor vazio, cada valor aceito e valor não aceito; sem essa definição na demanda, perguntar ao desenvolvedor. Detalhe em `.agents/references/padrao-classes-sistema-sei.md`, seção "InfraParametro".
 - **Esquemas de cores e contraste**: em interface visual criada ou alterada, inclusive CSS/JS, tooltips, `iframe` e componentes por hook, aplicar `.agents/references/padrao-acessibilidade-cores-sei.md`. A verificação visual é separada do auditor estático de página.
 - **Foco, Enter, atalhos e ordenação**: em página com filtro, formulário, barra de comandos ou grid criada ou alterada, aplicar `.agents/references/padrao-interacao-telas-sei.md`: foco inicial, botão padrão do Enter, barra de comandos repetida no rodapé, teclas de atalho que funcionam no Chrome, no Edge e no Firefox e grid com coluna e direção padrão nas setas do core.
-- **Camadas de módulo**: `dto/`, `rn/`, `bd/`, `int/`, páginas, `css/`, `js/`, `svg/`, `imagens/`, `menu/`
+- **Camadas de módulo**: `dto/`, `rn/`, `bd/`, `int/`, páginas, `css/`, `js/`, `svg/`, `imagens/`, `menu/`, `ws/`
 - **Integração**: SEI estende `SeiIntegracao`; `SipIntegracao` só quando houver suporte explícito no contexto SIP; não extrapolar regras de ativação do SEI para scripts SIP
 - **Assets**: se `css/` ou `js/` já existirem, editar; nunca criar novos
 - **Core**: `ConfiguracaoSEI.php` é configuração, não código: editar só com autorização explícita do desenvolvedor, e o único caso previsto pelo manual é o registro do módulo na chave `Modulos`, passo obrigatório de ativação; sem autorização, descrever o passo e parar. Depois do registro, confirmar que o módulo aparece no menu Infra/Módulos do SEI; ausência indica erro de nome de classe ou de diretório na chave.
 - **Gabaritos**: referência mínima `abc/exemplo`; referência robusta `trf4/julgamento`
-- **CRUD com impacto de release**: quando a demanda envolver novo DTO, nova tabela, nova entidade CRUD base, alteração de colunas de DTO existente em módulo mapeado em `.agents/references/mapa-modulos-scripts.md`, avise explicitamente o desenvolvedor que a entrega também exige atualização dos scripts SEI/SIP do módulo, com sincronização de versão em `*Integracao.php` quando aplicável.
+- **CRUD com impacto de release**: quando a demanda envolver novo DTO cuja tabela ainda não existe, nova tabela, nova entidade CRUD base ou coluna física nova em DTO existente em módulo mapeado em `.agents/references/mapa-modulos-scripts.md`, avise explicitamente o desenvolvedor que a entrega também exige atualização dos scripts SEI/SIP do módulo, com sincronização de versão em `*Integracao.php` quando aplicável.
 - **Gerador de CRUD**: `sei-gerador-crud` só com escolha explícita do desenvolvedor; quando usado, a própria skill cobre a fase de release.
 - **Segredos e credenciais**: nunca commitar senhas, chaves de API, tokens ou arquivos `.env`. Se identificado em código existente, alertar o desenvolvedor antes de qualquer ação.
 - **Achado de segurança**: saída de scanner é triagem, não achado. Item só vira achado confirmado com o caminho do dado demonstrado, da entrada até o ponto de uso, citando arquivo e linha de cada salto. Sem esse rastro, reportar como hipótese e nunca como confirmado.
@@ -185,7 +185,7 @@ Os padrões abaixo são obrigatórios no SEI/InfraPHP. Não substituir por equiv
 - **Gate obrigatório**: `php -l <arquivo>` antes de qualquer resposta com PHP alterado. Todo PHP novo ou alterado abre com `<?php`; arquivo legado que abre com `<?` recebe a troca da abertura antes do lint, porque com `short_open_tag=Off` o `php -l` passa sem analisar. Lint com falha: corrigir antes de prosseguir.
 - **Encoding**: PHP e arquivos textuais próprios de módulo (`.js` e `.css` sob `modulos/**`) em ISO-8859-1 (Latin-1); bibliotecas de terceiros já versionadas em UTF-8 (ex.: `*/ws/swagger-ui/*`) permanecem em UTF-8; qualquer `.md` do repositório é UTF-8. `Edit` e `Write` corrompem acentos em ISO-8859-1 (U+FFFD): nunca usar em `.php`, `.js` ou `.css` próprios com caractere fora de ASCII; em `.md` podem ser usados. Antes de editar, conferir o encoding real com `file <arquivo>`, porque há `.php` isentos do filtro do Git tanto em Latin-1 quanto em UTF-8; editar com `python3` no encoding que o arquivo tem (`latin-1` ou `utf-8`) ou com `sed`. Validar Latin-1 sem BOM e sem caractere fora de Latin-1; nunca salvar o blob manualmente em ISO-8859-1 quando a worktree estiver em UTF-8 sob o Git.
 - **Busca em arquivo Latin-1**: usar sempre `grep -a` em `.php`; sem `-a`, o `grep` (inclusive ugrep, mesmo com `LC_ALL=C`) trata o arquivo como binário e devolve vazio em silêncio. Resultado vazio sem `-a` é falso-negativo, nunca ausência.
-- **Sanitização**: saída HTML por `PaginaSEI::tratarHTML`, atributos e URLs por `formatarXHTML` e `assinarLink`, SQL só por DTO e classe BD; nunca concatenar entrada do usuário em HTML, JS, SQL ou URL
+- **Sanitização**: saída HTML, inclusive atributo, por `PaginaSEI::tratarHTML`, URL de ação por `assinarLink`, SQL só por DTO e classe BD; nunca concatenar entrada do usuário em HTML, JS, SQL ou URL
 - **PHP moderno**: em código PHP novo e nas linhas que a demanda já altera, usar `[]` em vez de `array()`
 - **Tipagem/PHPDoc**: em código PHP novo ou alterado, preferir type hints seguros e PHPDoc breve nos métodos alterados, preservando compatibilidade com assinaturas herdadas
 - **SOLID com bom senso**: em código PHP novo ou alterado, aplicar os princípios SOLID onde couberem, na medida do problema. Exemplo: dependência por parâmetro tipado, com a instância criada por quem chama. Detalhe e limites da InfraPHP em `.agents/references/padrao-codificacao-php.md`, seção "SOLID".
@@ -262,7 +262,7 @@ Salvo solicitação explícita em contrário, aplique estas regras às mensagens
 
 Em prosa Markdown, mantenha cada parágrafo em uma única linha no conteúdo-fonte e quebre linhas apenas entre parágrafos ou quando a estrutura do formato exigir. Use português brasileiro correto, linguagem clara, objetiva, respeitosa e profissional, voz ativa e frases completas. Não use travessão. Prefira palavras comuns, verbos diretos e afirmações precisas. Evite preâmbulos, redundâncias, coloquialismos, metáforas, clichês, hipérboles, construções rebuscadas, excesso de negativas e perguntas retóricas.
 
-Use termos técnicos quando forem necessários à precisão ou forem a denominação canônica no contexto de desenvolvimento. Explique na primeira ocorrência os termos que possam não ser conhecidos pelo público do texto. Use siglas somente quando úteis e apresente o nome por extenso na primeira ocorrência, salvo siglas amplamente conhecidas. Não traduza nem adapte código, identificadores, comandos, nomes próprios de tecnologias ou outros termos que precisem permanecer literais.
+Use termos técnicos quando forem necessários à precisão ou forem a denominação padrão no contexto de desenvolvimento. Explique na primeira ocorrência os termos que possam não ser conhecidos pelo público do texto. Use siglas somente quando úteis e apresente o nome por extenso na primeira ocorrência, salvo siglas amplamente conhecidas. Não traduza nem adapte código, identificadores, comandos, nomes próprios de tecnologias ou outros termos que precisem permanecer literais.
 
 Apresente primeiro a informação mais importante e evite introduções ou resumos que apenas repitam o conteúdo. Use subtítulos, listas e tabelas quando melhorarem a leitura, especialmente em textos longos ou sequências extensas, sem fragmentar artificialmente o texto. Siga a norma-padrão do português brasileiro e não crie flexões incompatíveis com ela.
 
@@ -273,7 +273,7 @@ Link relativo em Markdown aponta só para arquivo versionado: antes de criar o l
 ## Fontes de Contexto
 
 - **Regra de negócio ou contexto funcional**: README do módulo e documentos específicos do repositório primeiro; se a regra não estiver documentada, perguntar ao desenvolvedor.
-- **Comportamento vigente do módulo**: `docs/requisitos-ancorados/<modulo>/`; leitura e atualização conforme a seção "Requisitos dos Módulos".
+- **Comportamento vigente do módulo**: `docs/requisitos-ancorados/<modulo>/`; leitura e atualização conforme a seção "Requisitos Ancorados".
 - **Spec Kit**: invocação `/speckit-<fase>`, com hífen; fonte única em `.agents/skills/speckit-<fase>/SKILL.md`, 10 fases lado a lado com as demais skills; regra de manutenção em `.agents/references/speckit.md`.
 - **skill `napkin` e `.agents/memory/runbook.md`**: runbook operacional do desenvolvedor, local e fora do versionamento (`.gitignore`). Skill sempre ativa, sem gatilho: ler e curar o runbook no início de cada sessão, antes do trabalho. Lição que vale para todo o repositório sobe para este `AGENTS.md` ou para `.agents/references/`.
 - **Problema técnico crítico durante a implementação**: `.agents/references/gates-de-implementacao.md`, gates de bloqueio.

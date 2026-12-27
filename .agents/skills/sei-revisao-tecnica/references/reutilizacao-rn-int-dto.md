@@ -13,7 +13,7 @@ produto. Similaridade que dependa de semântica funcional não é achado técnic
 |---|---|---|---|
 | U1 | Existe implementação estruturalmente equivalente na mesma classe? | ALTA | evidência em ambos os métodos |
 | U2 | Existe implementação estruturalmente equivalente em RN, INT ou DTO relacionado? | MEDIA | evidência em ambos os arquivos |
-| U3 | A dependência respeita as camadas RN, INT, DTO, página e operação? | ALTA | `sei-verificacao-rn` T3/T5 |
+| U3 | A dependência respeita as camadas RN, INT, DTO, página e operação? | ALTA | `sei-verificacao-rn` T3 |
 | U4 | Nome e sufixo seguem os contratos `Controlado`, `Conectado` e recursos `md_<sigla>_*`? | MEDIA | `sei-verificacao-rn` T1 |
 | U5 | Há bloco de orquestração, validação técnica ou transformação literalmente repetido? | MEDIA | trechos e linhas comparadas |
 | U6 | SQL cru pode ser substituído por DTO e critérios já disponíveis? | ALTA | matriz V05 |

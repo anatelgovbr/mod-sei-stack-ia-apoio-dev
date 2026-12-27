@@ -27,6 +27,8 @@ SKILL_NAME = "sei-verificacao-banco-dados"
 # REGEX PATTERNS: PHP (InfraPHP DTO/BD)
 # ═══════════════════════════════════════════════════════════════
 
+RE_SEM_TABELA = re.compile(
+    r"getStrNomeTabela\s*\([^)]*\)\s*(?::\s*\??string)?\s*\{\s*return\s+null\s*;", re.IGNORECASE)
 RE_TABELA = re.compile(
     r"getStrNomeTabela\s*\([^)]*\)\s*(?::\s*\??string)?\s*\{[^}]*?return\s+['\"]([^'\"]+)['\"]",
     re.DOTALL
@@ -564,13 +566,54 @@ def normalize_column_ref(coluna_ref: str) -> str:
     return coluna_ref.strip().split('.')[-1]
 
 
-def abreviacao_fk(sufixo, destino):
-    """Uma abreviação possível exige prova de correspondência no contrato."""
-    partes = sufixo.split("_")
-    termos = destino.split("_")
-    return len(partes) == len(termos) and all(
-        parte and termo.startswith(parte) for parte, termo in zip(partes, termos)
-    )
+def abrevia(partes, termos):
+    """Cada parte começa no início de um termo, na ordem, e suas letras seguem a ordem do texto dali em diante."""
+    texto = "".join(termos)
+    inicios = [sum(map(len, termos[:i])) for i in range(len(termos))]
+    pos = 0
+    for parte in partes:
+        for inicio in inicios:
+            fim = inicio
+            for letra in parte:
+                fim = texto.find(letra, fim) + 1
+                if not fim:
+                    break
+            if inicio >= pos and fim and texto[inicio] == parte[0]:
+                pos = fim
+                break
+        else:
+            return False
+    return True
+
+
+def abreviacao_fk(partes, proprietaria, destino, coluna=None):
+    """Uma abreviação possível exige prova de correspondência no contrato.
+
+    A coluna só vem quando duas FKs da tabela têm o mesmo destino: o papel local entra no fim do nome.
+    """
+    for i in range(1, len(partes)):
+        if not abrevia(partes[:i], proprietaria):
+            continue
+        if abrevia(partes[i:], destino):
+            return True
+        if coluna and any(abrevia(partes[i:j], destino) and abrevia(partes[j:], coluna.split("_"))
+                          for j in range(i + 1, len(partes))):
+            return True
+    return False
+
+
+def tabela_do_core(entity):
+    """Um DTO do módulo pode projetar tabela do core. A prova é o DTO do core que devolve o mesmo nome, sem DDL no escopo."""
+    if not all(arquivo.endswith(("DTO.php", "BD.php")) for arquivo in entity.arquivos):
+        return False
+    nome = "".join(termo.capitalize() for termo in entity.nome_tabela.split("_")) + "DTO.php"
+    for arquivo in entity.arquivos:
+        partes = Path(arquivo).resolve().parts
+        dto = Path(*partes[:partes.index("modulos")]) / "dto" / nome if "modulos" in partes else None
+        tabela = dto and dto.is_file() and RE_TABELA.search(dto.read_text(encoding="utf-8", errors="replace"))
+        if tabela and tabela[1] == entity.nome_tabela:
+            return True
+    return False
 
 
 def merge_entity(base: Entity, extra: Entity):
@@ -1461,7 +1504,11 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
     skip_table_rules = is_malformed_seq_only or is_orphan_seq_only
     is_sequence_table = tbl.startswith("seq_") or skip_table_rules
 
-    if not is_sequence_table and not re.fullmatch(r"md_[a-z]+_[a-z][a-z0-9_]*", tbl):
+    if not is_sequence_table and not tbl.startswith("md_") and tabela_do_core(entity):
+        avisos.append(dict(codigo="W011", regra="DB01", mensagem=f"DTO do módulo sobre a tabela '{tbl}' do core",
+                           remedio="Conferir em sei-direcionador-integracao se há contrato oficial para o dado",
+                           base="Manual SEI, capítulo 5, Tabelas"))
+    elif not is_sequence_table and not re.fullmatch(r"md_[a-z]+_[a-z][a-z0-9_]*", tbl):
         erros.append({
             "codigo": "E001", "regra": "DB01",
             "mensagem": f"Nome de tabela '{tbl}' nao segue padrao md_<sigla>_<entidade>",
@@ -1562,17 +1609,22 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
             if tipos and list(tipos) != colunas:
                 erros.append(dict(codigo="E004", regra="DB04", mensagem=f"PK do DTO {arquivo} diverge da PK declarada em {origem}",
                                   remedio="Conferir a chave completa", base="Manual SEI MD §Colunas", **entity.obter_evidencia("pk", colunas[0])))
-    # O mesmo destino em duas FKs não prova, por si só, papéis diferentes.
+    # O mesmo destino em duas FKs não prova, por si só, papéis diferentes: sem a prova, pede confirmação.
     papeis = papeis or {}
     for fk in entity.fk_constraints:
         destino = fk["tabela_ref"]
         for local, origem in zip(fk["colunas"], fk["referenciadas"]):
             if local not in pk_columns or local == origem or not destino:
                 continue
-            if papeis.get(local) == destino and any(
-                    outra is not fk and outra["tabela_ref"] == destino and any(
-                        col != local and col in pk_columns and papeis.get(col) == destino for col in outra["colunas"])
-                    for outra in entity.fk_constraints):
+            irmas = [col for outra in entity.fk_constraints if outra is not fk and outra["tabela_ref"] == destino
+                     for col, ref in zip(outra["colunas"], outra["referenciadas"])
+                     if col != local and col in pk_columns and ref == origem]
+            if irmas:
+                if papeis.get(local) != destino or all(papeis.get(col) != destino for col in irmas):
+                    avisos.append(dict(codigo="W012", regra="DB04",
+                                       mensagem=f"PK/FK '{local}' repete o destino de {', '.join(irmas)}: confirmar o papel de cada coluna",
+                                       remedio="Registrar a fonte que comprova os papéis distintos",
+                                       base="Manual SEI MD §Colunas", **entity.obter_evidencia("constraint", fk["nome"])))
                 continue
             erros.append(dict(codigo="E004", regra="DB04", mensagem=f"PK/FK '{local}' diverge da origem '{origem}'",
                               remedio="Repetir a PK de origem ou comprovar os papéis distintos",
@@ -1594,12 +1646,16 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
             referenced_tables = [relation["tabela_ref"] for relation in relations]
             if not referenced_tables:
                 referenced_tables = [fk["tabela_ref_base"] for fk in entity.fks]
-            prefixo = "fk_" + tbl + "_"
-            sufixo = constraint[len(prefixo):] if constraint.startswith(prefixo) else ""
+            sigla, proprietaria = re.fullmatch(r"(md_[a-z0-9]+_)?(.*)", tbl).groups()
+            prefixo = "fk_" + (sigla or "md_")
+            resto = constraint[len(prefixo):] if constraint.startswith(prefixo) else ""
             destinos = [re.sub(r"^md_[a-z0-9]+_", "", ref) for ref in referenced_tables]
-            if not destinos or (sufixo in destinos and not sufixo.startswith("md_")):
+            if not destinos or resto in [f"{proprietaria}_{ref}" for ref in destinos]:
                 continue
-            if sufixo and not sufixo.startswith("md_") and any(abreviacao_fk(sufixo, ref) for ref in destinos):
+            todos = [relation["tabela_ref"] for relation in entity.fk_constraints]
+            colunas = relations[0]["colunas"] if relations and todos.count(referenced_tables[0]) > 1 else []
+            coluna = colunas[0] if colunas else None
+            if resto and any(abreviacao_fk(resto.split("_"), proprietaria.split("_"), ref.split("_"), coluna) for ref in destinos):
                 avisos.append(dict(codigo="W001", regra="DB05", mensagem=f"Confirmar abreviação de {constraint} para {destinos}",
                                    remedio="Conferir correspondência documentada", base="Manual SEI MD §Chave Estrangeira",
                                    **entity.obter_evidencia("constraint", constraint)))
@@ -2020,6 +2076,27 @@ def audit_content(content: str, source_type: str = "raw", caminho: str = "input"
     return []
 
 
+def dtos_transitorios(input_path: str, input_type: str = None) -> list:
+    """DTO não persistido retorna null e não tem modelagem a conferir. Outro DTO sem tabela legível impede o PASS."""
+    if input_type not in (None, "php"):
+        return []
+    if os.path.isdir(input_path):
+        pasta = Path(input_path)
+        arquivos = sorted((pasta / "dto" if (pasta / "dto").is_dir() else pasta).glob("*.php"))
+    else:
+        arquivos = [Path(p.strip()) for p in input_path.split(",") if os.path.isfile(p.strip())]
+    fontes = [(arquivo, arquivo.read_text(encoding="utf-8", errors="replace")) for arquivo in arquivos]
+    if not fontes and input_type == "php":
+        fontes = [("input", input_path)]
+    resultados = {}
+    for arquivo, fonte in fontes:
+        for trecho, classe, _ in classes_dto(fonte):
+            if not classe or not RE_SEM_TABELA.search(mascarar_php_codigo(trecho)):
+                return []
+            resultados[classe[2]] = dict(entidade=classe[2], arquivos=[str(arquivo)], erros=[], avisos=[], status="PASS")
+    return list(resultados.values())
+
+
 def run_audit(input_path: str, input_type: str = None, mode: str = "adhoc", *,
               escopo=None, provas=None) -> tuple[list, dict, str, dict]:
     input_info = {"type": input_type or "unknown", "path": input_path, "mode": mode}
@@ -2082,7 +2159,7 @@ def run_audit(input_path: str, input_type: str = None, mode: str = "adhoc", *,
             found = audit_file(p) if os.path.isfile(p) else []
             if not found and os.path.isfile(p) and p.lower().endswith(".php"):
                 fonte = Path(p).read_text(encoding="utf-8", errors="replace")
-                if re.search(r"getStrNomeTabela\s*\([^)]*\)\s*(?::\s*\??string)?\s*\{\s*return\s+null\s*;", mascarar_php_codigo(fonte)):
+                if RE_SEM_TABELA.search(mascarar_php_codigo(fonte)):
                     continue
             if not found:
                 motivo = "Entrada ausente" if not os.path.isfile(p) else "Nenhum objeto auditável identificado"
@@ -2155,6 +2232,8 @@ def run_audit(input_path: str, input_type: str = None, mode: str = "adhoc", *,
             "status": status
         })
 
+    if not results:
+        results = dtos_transitorios(input_path, input_type)
     if not results:
         input_info["motivo"] = "Nenhum objeto auditável identificado no escopo"
     stats = calcular_stats(results)

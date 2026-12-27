@@ -762,12 +762,18 @@ class GeradorCrudTest(unittest.TestCase):
             contrato["colunas"][0][campo] = valor
             with self.assertRaises(ValueError):
                 motor.validate_supported_input(contrato)
-        for nome in ("md_abcd_projeto", "md_a1_projeto"):
+        for nome, aceito in (("md_abcd_projeto", True), ("md_abc_projeto", True), ("md_a1_projeto", False)):
             contrato = contrato_projeto()
             contrato["entidade"]["tabela"] = nome
             contrato["colunas"][0]["nome"] = "id_" + nome
-            with self.assertRaises(ValueError):
-                motor.validate_supported_input(contrato)
+            if not aceito:
+                with self.assertRaises(ValueError):
+                    motor.validate_supported_input(contrato)
+                continue
+            motor.validate_supported_input(contrato)
+            # C1 recomenda ate tres letras: sigla maior so existe em modulo legado e pede confirmacao.
+            self.assertEqual(nome == "md_abcd_projeto",
+                             any("sigla" in alerta for alerta in motor.developer_alerts(contrato)))
         contrato = contrato_projeto()
         contrato["colunas"][-1]["tamanho"] = 4
         with self.assertRaises(ValueError):
