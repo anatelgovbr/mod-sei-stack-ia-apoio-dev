@@ -15,7 +15,7 @@
     - **Nova `id_md_lit_lancamento_inicial`**: adicionada como `tipoNumero() NULL`.
     - **Alterada `sequencial`**: `tipoTextoVariavel(45) NOT NULL` para `tipoTextoVariavel(45) NULL`.
   - **Chaves estrangeiras**
-    - **Nova `fk11_md_lit_historic_lancamento`**: `id_md_lit_lancamento_inicial` → `md_lit_lancamento.id_md_lit_lancamento`.
+    - **Nova `fk11_md_lit_historic_lancamento`**: `id_md_lit_lancamento_inicial` → `md_lit_lancamento.id_md_lit_lancamento`. TODO: alinhar a chave na Anatel após resolver a colisão prevista na `2.7.0`: o nome `fk11_md_lit_hist_lancamento` já pertence à chave de `id_situacao_recurso`, e a chave de `id_md_lit_lancamento_inicial` mantém o nome longo.
 - **Tabela `md_lit_decisao`**
   - **Colunas**
     - **Nova `id_md_lit_decisao_origem`**: adicionada como `tipoNumero() NULL`.
@@ -32,7 +32,7 @@
 
 - **Tabela `md_lit_tp_info_add`**
 - **Tabela `seq_md_lit_tp_info_add`**
-- **Tabela `md_lit_campos_ad`**
+- **Tabela `md_lit_campos_ad`** (TODO: alinhar a estrutura física na Anatel. Conferir os dados e as dependências antes de retirar as colunas legadas `id_campo_pai` e `id_md_lit_tipo_controle` e o índice `fk1_md_lit_campos_ad`. Conferir também a chave estrangeira `fk1_md_lit_tp_info_add`, presente apenas como índice na Anatel, os tamanhos de `ajuda`, `valor_minimo` e `valor_maximo` e o tipo de `sin_obrigatorio`.)
 - **Tabela `seq_md_lit_campos_ad`**
 - **Tabela `md_lit_campos_ad_sel`**
 - **Tabela `seq_md_lit_campos_ad_sel`**

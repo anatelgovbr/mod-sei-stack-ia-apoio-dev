@@ -106,7 +106,7 @@ pontos abaixo, cada um com a regra que o justifica.
   - `id_md_abc_aquisicao` (`int`, PK)
   - `id_md_abc_projeto` (`int`, FK)
   - `descricao` (`varchar`)
-  - `din_custo` (`numeric`)
+  - `din_custo` (`numeric(15,2)`, com `precisao: 15` e `escala: 2` no contrato)
 - caracteristicas obrigatorias:
   - sem `sin_ativo`
   - blocos de desativar/reativar/bloquear comentados
@@ -119,10 +119,8 @@ pontos abaixo, cada um com a regra que o justifica.
 
 - nao sintetizar comentario de cabecalho institucional apenas para "parecer oficial"
 - quando o arquivo de referencia tiver bloco de identificacao, tratar isso como detalhe historico do artefato, nao como requisito estrutural do gerador
-- nomes fisicos de PK/FK seguem o nome completo da tabela de origem
-  (ex.: `id_md_abc_contrato`, `id_md_abc_projeto`); FK com outro nome e aceita
-  quando houver duas FKs para a mesma tabela (papeis distintos)
-- relacoes N:N seguem o padrao `md_<sigla>_rel_<a>_<b>` com PK composta pelas FKs
+- Na PK composta, cada FK repete o nome da chave de origem (`id_md_abc_contrato`, `id_md_abc_projeto`). Fora da PK, outro nome gera alerta para conferência do papel.
+- relações N:N usam `md_<sigla>_rel_<a>_<b>` ou conceito forte comprovado segundo DB02, com PK composta pelas FKs
 - na estrutura final do modulo, classes ficam em `dto/`, `bd/`, `rn/`, `int/`
 - na estrutura final do modulo em `modulos/<inst>/<modulo>/`, classes usam `require_once __DIR__ . '/../../../../SEI.php';` e paginas `require_once __DIR__ . '/../../../SEI.php';` (um nivel a menos em `modulos/<modulo>/`)
 - paginas sao procedurais e usam `PaginaSEI::getInstance()` extensivamente

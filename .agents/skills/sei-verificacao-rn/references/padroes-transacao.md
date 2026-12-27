@@ -10,8 +10,7 @@ Baseado em `sei_modulos_manual_dev_4_infraphp.md`, Seção "InfraRN (2ª Camada)
 **Base:** Manual SEI MD §InfraRN - Mecanismo de Controle de Transacao
 
 A classe `InfraRN` implementa controle automatico de conexao e transacao.
-Para CRUD padronizado, metodos de **escrita** tendem a usar o sufixo
-`Controlado` e metodos de **leitura** tendem a usar o sufixo `Conectado`.
+O capítulo 4 exige `Controlado` em `cadastrar`, `alterar`, `excluir`, `desativar`, `reativar` e `bloquear`. Use `Conectado` em `consultar`, `listar` e `contar`. O bloqueio é leitura com lock e usa `Controlado` até o fim da transação.
 Aplicar esta regra apenas quando o nome do metodo realmente representar um CRUD
 padrao.
 
@@ -19,6 +18,7 @@ padrao.
 |------|--------|------|-----|
 | Escrita | `Controlado` | Conexao + Transacao | insert, update, delete |
 | Leitura | `Conectado` | Conexao apenas | select, count |
+| Bloqueio | `Controlado` | Conexão + transação | `bloquear` mantém o lock até o fim da transação |
 
 **Conforme:**
 ```php
@@ -46,9 +46,7 @@ protected function cadastrarConectado($objDTO) {
 **Severidade:** Erro
 **Base:** Manual SEI MD §InfraRN
 
-A classe RN **deve** implementar o metodo `inicializarObjInfraIBanco()`
-retornando `BancoSEI::getInstance()`. Sem isso, o controle de transacao
-nao funciona.
+No controle automático, a RN implementa ou herda `inicializarObjInfraIBanco()` com retorno de `BancoSEI::getInstance()`. O controle manual do capítulo 3, linhas 109 a 165, dispensa a herança de `InfraRN`. Nesse caso, confira T4 e T10.
 
 **Conforme:**
 ```php
@@ -124,12 +122,9 @@ protected function cadastrarControlado($objDTO) {
 ## T5 - `try/catch` com `InfraException` e encadeamento de erro
 
 **Severidade:** Aviso
-**Base:** padrao recorrente nos exemplos do manual
+**Base:** Manual 4, seção InfraException
 
-Usar `try/catch` com `InfraException` encadeando o erro original e um padrao
-recorrente nos exemplos do manual. Tratar como recomendacao contextual; nao
-inferir erro automaticamente quando a excecao pode propagar com contexto
-suficiente.
+O manual exige tratamento com `try/catch` e orienta encadear o erro original em `InfraException` com mensagem contextual. A ausência detectada pelo auditor é aviso de triagem. Confira o fluxo e o tratamento existente antes de concluir a revisão.
 
 **Conforme:**
 ```php
@@ -163,49 +158,11 @@ Motivo: efeito colateral que falha dentro da transacao pode acionar `cancelarTra
 e desfazer silenciosamente a persistencia critica. Alem disso, efeito lento dentro da
 transacao aumenta o tempo de lock no banco.
 
-**Conforme:**
-```php
-public function gerarProcedimentoComEfeitos(MdAbcProcedimentoDTO $objDTO)
-{
-    FeedSEIProtocolos::getInstance()->setBolAcumularFeeds(true);
+O exemplo do capítulo 3, linhas 225–244, acumula feeds e envia efeitos no método protegido. O padrão transacional do projeto exige o disparo após o commit. Se a transação pertencer ao chamador, delegue a ele o disparo.
 
-    $retorno = $this->gerarProcedimento($objDTO);
+Ao acumular feeds, confira também o caminho de rollback. Restaurar `setBolAcumularFeeds` apenas altera o indicador e não descarta a fila. Uma exceção tratada pelo chamador pode deixar feeds da transação cancelada disponíveis para indexação posterior. Antes de adotar acumulação, comprove isolamento ou descarte da fila no fluxo efetivo e preserve feeds anteriores. Sem mecanismo comprovado, registre a limitação e não apresente a acumulação como solução completa.
 
-    FeedSEIProtocolos::getInstance()->setBolAcumularFeeds(false);
-    FeedSEIProtocolos::getInstance()->indexarFeeds();
-
-    try {
-        $objEmailRN = new MdAbcEmailNotificacaoRN();
-        $objEmailRN->notificar($retorno->getArrParametrosEmail());
-    } catch (Exception $e) {
-        // falha de notificacao nao desfaz o que ja foi persistido
-    }
-
-    return $retorno;
-}
-
-protected function gerarProcedimentoControlado(MdAbcProcedimentoDTO $objDTO)
-{
-    $objBD = new MdAbcProcedimentoBD($this->getObjInfraIBanco());
-    return $objBD->cadastrar($objDTO);
-}
-```
-
-`gerarProcedimento()` e a operacao publica resolvida pela `InfraRN` para
-`gerarProcedimentoControlado()`. O wrapper nao chama o metodo protegido
-diretamente.
-
-### Tres tecnicas que o wrapper precisa aplicar
-
-1. **Acumular indexacao do Solr.** Ligar `setBolAcumularFeeds(true)` antes da operacao
-   transacional, desligar depois e so entao chamar `indexarFeeds()`. Sem isso cada
-   protocolo indexa individualmente durante a transacao.
-2. **Isolar a notificacao em `try/catch`.** Falha de e-mail nao pode propagar erro para
-   o fluxo que ja persistiu. O manual usa `catch` vazio nesse ponto; registrar o erro em
-   log e preferivel a engolir silenciosamente.
-3. **Extrair um metodo interno quando o `Controlado` crescer.** Se a persistencia tiver
-   varios passos, mover para `<operacao>Interno()` e deixar o `Controlado` chamando so
-   esse metodo. E organizacao de leitura, nao muda o limite da transacao.
+Para notificações após o commit, trate e registre falhas sem desfazer a persistência concluída. Para vários passos de persistência, um método interno pode organizar o código dentro da mesma fronteira transacional.
 
 **Nao conforme, chamada direta ao metodo protegido:**
 ```php
@@ -243,12 +200,12 @@ A decomposicao em `<operacao>Interno` e adotada como organizacao de leitura, nao
 **Severidade:** Erro
 **Base:** padrao observado em todos os modulos SEI com trilha de auditoria ativa
 
-Metodos de escrita (`cadastrar`, `alterar`, `excluir` e variantes) devem chamar
+Métodos de escrita com sessão de usuário devem chamar
 `SessaoSEI::getInstance()->validarAuditarPermissao(...)`, nunca `validarPermissao`
 puro. O `validarPermissao` valida o acesso mas nao grava trilha; a omissao da
 auditoria e silenciosa e so descoberta em auditoria forense posterior.
 
-O terceiro argumento e o DTO ou array de DTOs da operacao.
+O terceiro argumento é o DTO ou a lista de DTOs da operação. O recurso precisa estar na regra SIP para gravar trilha. Sem essa regra, a chamada valida a permissão. Em métodos próprios, confira o recurso correspondente ao fluxo.
 
 **Conforme:**
 ```php
@@ -299,13 +256,15 @@ protected function substituirConteudoDocumentoControlado(array $arrParametros): 
 
 **Revisar (A002, WARN):**
 ```php
-protected function excluirControlado(array $arrObjDTO): void
+public function excluirEmLote(array $arrObjDTO): void
 {
-    // sem validarAuditarPermissao e sem validarPermissao
-    $objBD = new MdAptEtapaPlDocModeloBD($this->getObjInfraIBanco());
-    // ...
+    foreach ($arrObjDTO as $objDTO) {
+        $this->excluir($objDTO);
+    }
 }
 ```
+
+Confira a permissão e a auditoria em cada chamada de `excluir` antes de classificar o aviso.
 
 ---
 
@@ -373,12 +332,14 @@ A T1 fixa qual sufixo usar por tipo de operacao. Esta regra fixa o resto do cont
 
 | Item | Regra |
 |---|---|
-| Classe | A classe de regra de negocio herda de `InfraRN`, direta ou indiretamente |
+| Classe | Para usar os sufixos, a classe de regra de negócio herda de `InfraRN`, direta ou indiretamente |
 | Visibilidade | O metodo com sufixo e `protected`, nunca `public` nem `private` |
-| Parametro | O metodo aceita **um unico parametro**: o DTO da entidade ou um array encapsulador. Nao aceita multiplos parametros |
+| Parâmetro | No CRUD, use um DTO ou lista conforme a operação. Para outros métodos, encapsule os dados de negócio em um argumento. `InfraRN::__call` admite zero argumentos e, em RN de módulo, um segundo argumento `InfraException`. As exceções internas de infraestrutura têm escopo próprio. |
 | `Conectado` | Abre conexao **se ainda nao estiver aberta**. Nao abre transacao |
 | `Controlado` | Abre conexao **e** transacao, cada uma **se ainda nao estiver aberta** |
 | Chamada | O consumidor chama o metodo publico sem sufixo, resolvido pela `InfraRN`. Nunca o metodo protegido |
+
+Em `InfraRN.php:95–197,230`, quem abre a transação confirma ou cancela. A conexão aberta pela chamada é fechada ao sair se `isBolManterConexaoAberta()` for falso. `BancoSEI` retorna verdadeiro nos quatro adaptadores. Confira o estado anterior no controle manual.
 
 O detalhe do "se ainda nao estiver aberta" importa em chamada encadeada: uma RN que chama outra RN nao abre uma segunda transacao, reaproveita a que ja existe.
 

@@ -15,6 +15,9 @@ description: Guardrails obrigatorios para qualquer trabalho em modulos SEI — v
 - `.agents/references/padrao-codificacao-php.md`
 - `references/arquitetura-sei-modulos.md` (criação, ativação em `ConfiguracaoSEI`, métodos abstratos obrigatórios de `SeiIntegracao` e estrutura de pastas do módulo, incluindo `ws/`)
 
+- Upload: aplique `.agents/references/padrao-ambiente-modulo.md` antes de definir limites e valide no servidor.
+- Sessão, cache, parâmetros, log, configuração e banco: consulte `.agents/references/padrao-classes-sistema-sei.md`.
+
 ## Passo a passo
 1. Confirmar **módulo-alvo** e escopo (ver `AGENTS.md`).
 2. **Verificar scripts de instalacao existentes** consultando
@@ -48,13 +51,13 @@ description: Guardrails obrigatorios para qualquer trabalho em modulos SEI — v
      - `sei-verificacao-controladores` — para metodos de controlador em `*Integracao.php`
      - `sei-verificacao-rn` — para `*RN.php`
      - `sei-verificacao-banco-dados` — para `*DTO.php`, `*BD.php` ou DDL de release
-     - `sei-verificacao-tarefa` — quando houver atribuicao de andamento/tarefa
+     - `sei-verificacao-tarefa` para cadastro de tarefa (`TarefaDTO` passado a `cadastrar()` ou `INSERT INTO tarefa`) ou definição `*_tarefa.php`. Se houver apenas lançamento de andamento, revise o uso da tarefa e dos atributos pelo capítulo 3 do manual de Módulos, seção "Andamentos", sem acionar o gate de cadastro.
    - Se o desenvolvedor escolheu `sei-gerador-crud` para o CRUD, delegar
      ao gerador e considerar que a skill dele deve cobrir tambem a fase de
      release.
    - Se o CRUD for manual, manter esta skill como guardrail central e acionar
      `sei-gerador-scripts-release` e/ou `sip-gerador-scripts-release` para a parte de release.
-7. Validar a entrega contra escopo, segurança, impacto de release e gates obrigatórios aplicáveis.
+7. Validar a entrega contra escopo, segurança e impacto de release. Para DDL ou dicionário afetado, aplicar o [Gate R7](../../references/gates-de-implementacao.md#gate-r7) antes de concluir, inclusive no CRUD manual.
 
 ## Saída esperada
 - Uma implementação (ou revisão) que respeita escopo, camadas, guardrails de segurança e impacto de release do módulo, com evidências de validação.

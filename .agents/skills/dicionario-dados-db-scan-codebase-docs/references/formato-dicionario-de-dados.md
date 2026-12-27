@@ -46,7 +46,7 @@ Os dois dicionarios sao mantidos juntos e descrevem o mesmo conjunto de tabelas 
 - `dicionario_tabelas.md` contem uma linha por tabela.
 - `dicionario_colunas.md` contem indice, uma secao por tabela e uma linha por coluna.
 - Uma tabela aparece exatamente uma vez em cada arquivo.
-- A descricao da tabela e textualmente igual nos dois arquivos: compare a sequencia UTF-8 depois de remover apenas espacos externos. Marcacao HTML, pontuacao e capitalizacao tambem precisam coincidir.
+- Escreva a descrição da tabela em `dicionario_tabelas.md` e copie literalmente o conteúdo da célula de descrição para a seção correspondente de `dicionario_colunas.md`. Compare a sequência UTF-8 depois de remover apenas espaços externos. Marcação HTML, pontuação e capitalização também precisam coincidir.
 
 ## Estrutura de dicionario_tabelas.md
 

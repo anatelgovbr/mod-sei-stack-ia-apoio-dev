@@ -10,10 +10,10 @@ Combina o manual SEI-Módulos v5.0 com orientações adicionais do projeto.
 
 - **Limite para tabelas e colunas**: **26 caracteres** (limite absoluto — os 4 chars restantes
   até o cap Oracle de 30 são reservados para prefixos de objetos derivados: `seq_`, `fk_`, `iNN_`).
-- **Limite para índices, FKs e sequences**: **30 caracteres** (cap Oracle).
+- **Limite físico**. Confira cada identificador, inclusive índices, constraints e sequências, em até 30 bytes na codificação do banco.
 - Usar apenas letras minúsculas, números e sublinhado.
 - Usar singular; suprimir preposições; separar termos por sublinhado.
-- Toda tabela e toda coluna têm descrição negocial no docblock do DTO: `@table` para a tabela e `@column` para cada coluna.
+- O capítulo 5 exige descrição negocial da tabela e de cada coluna no metadado `comment`. Confira o catálogo ou um dump com metadados. `InfraMetaBD` não grava esse campo. O projeto exige também `@table` e `@column` no DTO persistido. Essas tags não comprovam o metadado físico (DB12).
   - Colunas de status multi-valorado: documentar as opções (ex.: `P=Processo, G=Doc. Gerado`).
 
 ---
@@ -28,8 +28,9 @@ Combina o manual SEI-Módulos v5.0 com orientações adicionais do projeto.
 | `md_<sigla>_tipo_<entidade>` | conjunto de valores (lookup) |
 | `seq_md_<sigla>_<funcao>` | controle de sequencial (nome derivado por `InfraDTO::getStrNomeSequenciaNativa()`; criada no script com `criarSequencialNativa()`) |
 
-- `<sigla>`: identifica o módulo — **máximo 3 caracteres** (ex: `ri`, `pet`, `lit`).
-- Preferir substantivos, nunca verbos.
+- `<sigla>`: identifica o módulo — **até três letras** em novos nomes (ex: `ri`, `pet`, `lit`).
+- C1, linha 15, recomenda `md` seguido de até três letras. A stack aplica esse padrão a novos artefatos. Para sigla atípica de módulo existente, confirme a convenção e a evidência de legado antes de exigir renomeação. Números podem integrar o nome da entidade. Preserve abreviações documentadas.
+- Use substantivos, sem verbos. Em conjuntos de valores, indique o tipo de conjunto antes da entidade, como `tipo_pedido`. O prefixo `adm_` é convenção local. Confira singular e preposições por termo. O final em s pede revisão semântica, como em `pais`.
 - Para N:N, o padrao e `md_<sigla>_rel_<entidade_a>_<entidade_b>`.
 - Se a tabela representar um conceito forte do dominio, o nome pode refletir esse conceito em vez do formato `rel_*_*`, desde que permaneça claro e dentro do limite de tamanho. Antes de nomear ou revisar, aplique DB02 de `sei-verificacao-banco-dados/references/padroes-manual-md.md`.
 
@@ -46,17 +47,67 @@ Exemplos:
 | `sta_` | status multi-valorado | documentar opções |
 | `dta_` | data | — |
 | `dth_` | data/hora | — |
-| `din_` | dinheiro / decimal | — |
+| `din_` | dinheiro | `Din` |
+| `dbl_` | decimal sem milhar, quando adotado pelo módulo | `Dbl` |
 | `str_` | texto | — |
 | `num_` | número inteiro | — |
 
-- **PK gerada por sequence nativa**: `id_<nome_tabela_completo>` (ex.: `md_ri_restaurante` -> `id_md_ri_restaurante`)
-- **FK**: repetir exatamente o nome da PK de origem (ex.: `id_md_ri_restaurante` na tabela filha)
-- **N:N**: usar nome tradicional ou conceitual conforme DB02 e preferir PK composta pelas duas FKs de origem
-- **Exclusão lógica padrão**: `sin_ativo` com valores `S`/`N`
+- **PK gerada por sequência nativa ou InfraSequencia**: `id_<nome_tabela_completo>` (ex.: `md_ri_restaurante` -> `id_md_ri_restaurante`)
+- **PK também FK**. Repita o nome da PK de origem em cada posição da chave, salvo papéis distintos documentados. Para FK simples fora da PK, a repetição é convenção local. Confira a referência real.
+- **Limite derivado**. Para PK gerada, `id_<tabela>` também cabe em 26 caracteres. A tabela nesse caso cabe em 23. Confira cada nome físico em até 30 bytes.
+- **N:N**. Use nome tradicional ou conceitual conforme DB02 e prefira PK composta pelas duas FKs de origem. O capítulo 5, linhas 31–33, admite o conceito forte comprovado. Valide o tamanho separadamente.
+- **Exclusão lógica**. Use `sin_ativo char(1)` com `S`/`N`. O default `S` é convenção local. A presença da coluna sozinha não comprova configuração de exclusão lógica.
 - **Busca textual**: para modelar ou alterar uma coluna `idx_<entidade>`, aplique a seção [Coluna derivada para busca textual](padrao-metodos-crud-infraphp.md#coluna-derivada-para-busca-textual).
 
 ## DTO, PK e FK
+
+Implemente ou herde `getStrNomeTabela()` e `montar()` públicos e invocáveis sem argumentos conforme `InfraDTO.php`, 140–146. Retorne `null` para DTO não persistido. Na montagem, use `adicionarAtributo(prefixo, nome)` para valor transitório, `adicionarAtributoTabela(prefixo, nome, coluna)` para coluna própria e `adicionarAtributoTabelaRelacionada(prefixo, nome, colunaRelacionada, tabelaRelacionada)` para projeção de outra tabela.
+
+Confira a unicidade de `nome` entre os atributos, inclusive os relacionados. O prefixo de tipo não distingue dois atributos chamados `Inicio`. Declare `SinAtivo` na coluna `sin_ativo` antes de configurar a exclusão lógica.
+
+Declare `configurarPK(atributo, tipo)` sobre um atributo da tabela. Use `TIPO_PK_INFORMADO` para ID fornecido, `TIPO_PK_SEQUENCIAL` para InfraSequencia e `TIPO_PK_NATIVA` para sequência nativa. Para exclusão lógica, `configurarExclusaoLogica('SinAtivo', 'N')` equivale à chamada sem argumentos. Em `configurarFK(atributo, tabela, coluna, tipo, filtro)`, use um atributo já declarado. O capítulo 4, linhas 106–116, cita `adicionarAtributo` e `adicionarAtributoTabelaRelacionada`. No exemplo do próprio capítulo, a FK parte de uma coluna da tabela principal declarada com `adicionarAtributoTabela`. Para gerar a junção, confira a coluna SQL da origem. Um atributo transitório declarado apenas com `adicionarAtributo` carece dessa coluna. Confira a tabela e o alias exatos em ambas as chamadas. O vínculo de consulta por si só não comprova FK física. Em dúvida, aplique B5 de `checklist-seguranca.md`.
+
+```php
+$this->adicionarAtributoTabela(InfraDTO::$PREFIXO_NUM, 'IdSerie', 'id_serie');
+$this->adicionarAtributoTabelaRelacionada(InfraDTO::$PREFIXO_STR, 'NomeSerie', 'nome', 'serie');
+$this->configurarFK('IdSerie', 'serie', 'id_serie', InfraDTO::$TIPO_FK_OPCIONAL, InfraDTO::$FILTRO_FK_ON);
+```
+
+A FK obrigatória padrão gera INNER JOIN. A opcional gera LEFT JOIN. Com filtro ON padrão, o registro principal permanece quando a série falta ou não atende ao filtro. Com WHERE, um predicado como `serie.nome = 'Ofício'` elimina também registros sem série. Em dois papéis, qualifique cada campo e use o mesmo alias na projeção e na FK.
+
+**Junção encadeada.** C4, linhas 99–116, permite usar um atributo relacionado como origem da próxima junção. Em `trf4/julgamento/dto/ColegiadoComposicaoDTO.php`, linhas 30, 40, 41 e 56–57, `IdCargo` liga a tabela principal a `cargo`. O campo `IdTituloCargo` de `cargo` liga a `titulo`. A projeção de `AbreviaturaTitulo` usa esse caminho. Confira cada origem até a tabela principal. Em `InfraDTO.php`, linhas 405–440, a montagem carrega as dependências de cada junção.
+
+```php
+$this->adicionarAtributoTabela(InfraDTO::$PREFIXO_NUM, 'IdCargo', 'id_cargo');
+$this->adicionarAtributoTabelaRelacionada(InfraDTO::$PREFIXO_NUM, 'IdTituloCargo', 'id_titulo', 'cargo');
+$this->adicionarAtributoTabelaRelacionada(InfraDTO::$PREFIXO_STR, 'AbreviaturaTitulo', 'abreviatura', 'titulo');
+$this->configurarFK('IdCargo', 'cargo', 'id_cargo', InfraDTO::$TIPO_FK_OPCIONAL);
+$this->configurarFK('IdTituloCargo', 'titulo', 'id_titulo', InfraDTO::$TIPO_FK_OPCIONAL);
+```
+
+### Valores, projeção e ordenação
+
+`set<Atributo>` define o valor para INSERT, SET de UPDATE ou WHERE de consulta. `get` lê o valor, `isSet` verifica a configuração e `unSet` a desfaz. `unSetTodos()` limpa todos os valores. Em consulta, o segundo argumento usa uma constante de `InfraDTO`. Igualdade é padrão.
+
+- `InfraDTO::$OPER_IGUAL`, `InfraDTO::$OPER_DIFERENTE`, `InfraDTO::$OPER_LIKE`, `InfraDTO::$OPER_NOT_LIKE`.
+- `InfraDTO::$OPER_MAIOR`, `InfraDTO::$OPER_MENOR`, `InfraDTO::$OPER_MAIOR_IGUAL`, `InfraDTO::$OPER_MENOR_IGUAL`.
+- `InfraDTO::$OPER_IN` e `InfraDTO::$OPER_NOT_IN` exigem arrays não vazios. Para autocomplete e índice de busca, consulte `padrao-metodos-crud-infraphp.md`.
+
+`ret` seleciona o atributo para retorno, `isRet` verifica e `unRet` remove. `retTodos()` exclui relacionados por padrão, salvo DTO composto. `retTodos(true)` inclui relacionados. `unRetTodos()` limpa a projeção. Em scripts antigos, declare os retornos explicitamente.
+
+`setOrd` define a ordem na sequência de configuração. `getOrd` lê a direção, `isOrd` verifica a configuração e `unOrd` a remove. `unOrdTodos()` limpa a ordenação. Coloque o critério principal primeiro.
+
+```php
+$objDocumentoDTO->setNumIdSerie([18, 20], InfraDTO::$OPER_IN);
+$objDocumentoDTO->retStrNomeSerie();
+$objDocumentoDTO->retStrNumero();
+$objDocumentoDTO->setOrdStrNomeSerie(InfraDTO::$TIPO_ORDENACAO_ASC);
+$objDocumentoDTO->setOrdStrNumero(InfraDTO::$TIPO_ORDENACAO_DESC);
+```
+
+Antes de usar `consultar`, demonstre os três resultados em teste. Zero registros retorna `null`, um retorna o DTO e múltiplos geram exceção. Use `listar` quando houver vários resultados esperados.
+
+### Regras de vínculo
 
 - Em DTOs InfraPHP, `adicionarAtributoTabelaRelacionada(...)` deve vir acompanhado da configuracao explicita da FK correspondente com `configurarFK(...)`, e o parametro `strNome` segue o formato `<campo><tabela relacionada>` (ex.: `NomeSerie`, `SiglaOrgao`), conforme Manual SEI Cap. 4.
 - Use `InfraDTO::$TIPO_FK_OBRIGATORIA` quando a relacao for obrigatoria e `InfraDTO::$TIPO_FK_OPCIONAL` quando a relacao puder ser nula.
@@ -88,17 +139,19 @@ Use sempre as constantes de `InfraDTO` (nunca strings literais) ao adicionar atr
 
 ## Tipos (portabilidade multi-SGBD)
 
-Preferir tipos SQL-99 comuns; evitar tipos proprietários sem equivalente:
+C5, 62–75, recomenda tipos SQL-99 para portabilidade. Confira os limites dos helpers em `padrao-scripts-release.md` e o subconjunto da v1 em `sei-gerador-crud/references/mapeamento-tipos-e-widgets.md`.
 
-| Tipo preferido | Evitar |
-|----------------|--------|
-| `integer` | `int4`, `tinyint` |
-| `numeric(p,s)` | `money`, `float` |
-| `varchar(n)` | `text` (sem limite) |
-| `char(n)` | — |
-| `date` | — |
-| `timestamp` | `datetime` (proprietário) |
+| Tipo | Uso e condições |
+|---|---|
+| `integer`, `smallint` | Inteiros com sinal, normalmente de 32 e 16 bits |
+| `numeric(p,s)`, `decimal(p,s)` | Ao criar `numeric`, informe a precisão total p e a escala s, mesmo quando s for zero. Use numeric para dinheiro. Decimal admite precisão maior |
+| `float(p)`, `double` | Ponto flutuante simples e duplo, com faixa e precisão dependentes do banco. Double tem precisão igual ou superior |
+| `blob`, `clob` | Dados binários e caracteres, com unidade de tamanho dependente do banco |
+| `char(n)`, `varchar(n)` | Texto fixo e variável. Evite char acima de 1000. Os helpers locais limitam a 255 e 4000 |
+| `date`, `time(p)`, `timestamp(p)` | Data física YYYY-MM-DD, hora hh:mm:ss.nnn e combinação das duas. Frações normalmente de 0 a 6 casas. Na entrada do DTO, use os formatos brasileiros acima |
+| `boolean` | Verdadeiro ou falso. Para sinalizadores SEI use S/N |
 
+Evite tipos proprietários como `money` e `text` no DDL manual. O helper de texto grande escolhe o equivalente por banco. Para PK grande, confira a coluna da própria chave e use `true` no terceiro argumento de `criarSequencialNativa`.
 ---
 
 ## Chaves e índices (naming)
@@ -111,14 +164,14 @@ Preferir tipos SQL-99 comuns; evitar tipos proprietários sem equivalente:
 | Índice que não representa FK | `iNN_<tabela>`, com `NN` de `01` a `99` | `i01_md_ri_filme` |
 | Índice que representa FK | o nome da FK | `fk_md_ri_rel_fa_filme` |
 
-- Nomes de FK e índice também respeitam o limite de 30 caracteres — use abreviações quando necessário.
+- Use abreviações quando necessário para manter nomes de FK e índice em até 30 caracteres e 30 bytes na codificação do banco.
 
 ---
 
 ## Sequências / auto-incremento
 
 O InfraPHP usa o padrao `seq_<tabela_funcional>` para sequences nativas.
-Toda tabela funcional com PK gerada deve ter uma sequence correspondente.
+Para PK nativa, comprove a criação da sequência correspondente. Para PK sequencial via InfraSequencia, confira o controle em `infra_sequencia`.
 **Tabelas N:N com PK composta não usam sequence.**
 
 DTOs que usam `seq_<tabela_funcional>` devem configurar a PK com
@@ -204,7 +257,7 @@ Os métodos `tipo*()` da `InfraMetaBD`, o tipo que cada um gera em cada banco e 
 > Para padrões completos de código dos métodos `instalarv*` (DDL, FKs, boilerplate SIP),
 > consultar: `.agents/references/padrao-scripts-release.md`
 
-> Para regras de auditoria de modelagem (DB01-DB15) com verificação automatizada,
+> Para regras de auditoria de modelagem (DB01–DB15 no DDL e DB01–DB16 com DTO), com verificações automáticas e manuais,
 > consultar: `.agents/skills/sei-verificacao-banco-dados/references/padroes-manual-md.md`
 
 

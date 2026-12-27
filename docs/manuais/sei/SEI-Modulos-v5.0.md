@@ -1314,7 +1314,7 @@ A montagem do DTO pode utilizar os métodos do InfraDTO descritos abaixo:
 
 Método abstrato, que retorna o nome da tabela correspondente no banco de dados (retorna *null* se o DTO não é persistido em uma tabela). Essa tabela será a principal na geração de SQLs com inner e left joins montados em relação a ela.
 
-- **`montarDTO`**
+- **`montar`**
 
 Método abstrato, usado para adicionar e configurar os atributos do DTO.
 
@@ -1375,7 +1375,7 @@ class DocumentoDTO extends InfraDTO {
     return "documento";
   }
 
-  public function montarDTO() {
+  public function montar() {
     $this->adicionarAtributoTabela(InfraDTO::$PREFIXO_DBL, "IdDocumento", "id_documento");
     $this->adicionarAtributoTabela(InfraDTO::$PREFIXO_NUM, "IdSerie", "id_serie");
     $this->adicionarAtributoTabela(InfraDTO::$PREFIXO_STR, "Numero", "numero");

@@ -26,7 +26,7 @@ APROVADO = """## Revisao tecnica
 | `sei-verificacao-pagina` | 5 páginas `*_exemplo.php` | ❌ BLOCK | P1 e P2 ok em 4 de 5; P5 e P6 violados nas 5, com 53 leituras cruas de superglobal e zero uso de `PaginaSEI::GET/POST`; P8 ok, saída com `tratarHTML` |
 | `sei-verificacao-controladores` | `MdAbcExemploIntegracao.php` | ❌ BLOCK | CI4 ok: `md_abc_auto_completar` chega pela `AssuntoINT` a `AssuntoRN::listarRN0247`, que valida `assunto_listar`; CI10 violado em `:407`, achado 1 |
 | `sei-verificacao-rn` | `rn/MdAbcTesteRN.php`, `rn/ABCTesteRN.php` | ⚠️ WARN | T1 ok em `MdAbcTesteRN.php:6`; `validarAuditarPermissao` nos 2 métodos de escrita; `ABCTesteRN.php` é órfão com as validações comentadas |
-| `sei-verificacao-tarefa` | `rn/MdAbcTesteRN.php` | ✅ PASS | `ID_TAREFA=65` com atributo `DESCRIÇÃO`, exceção documentada, linhas 24 e 70 |
+| Lançamento de andamento (revisão manual) | `rn/MdAbcTesteRN.php` | ✅ PASS | `ID_TAREFA=65` com atributo `DESCRICAO`, linhas 24, 29, 70 e 75. Sem cadastro de tarefa |
 
 ### Achados
 
@@ -43,7 +43,7 @@ APROVADO = """## Revisao tecnica
 
 **Achado 1**: `MdAbcExemploIntegracao.php:406` entra no case `md_abc_auto_completar` -> `:407` lê `$_POST['palavras_pesquisa']` sem normalização -> `AssuntoINT.php:38` em `setStrPalavrasPesquisa()` -> `AssuntoINT.php:45` em `pesquisarRN0246`. Trafega por DTO, então não é SQL injection: o risco é ausência de normalização de tipo
 
-**Achado 4**: `$_POST['txtTextoAndamento']` em `controle_processos_exemplo.php:49` -> `MdAbcTesteRN.php:10` parâmetro `$strTextoAndamento` -> `MdAbcTesteRN.php:30` em `setValor()` do atributo `DESCRIÇÃO` -> `MdAbcTesteRN.php:36` em `SeiRN::lancarAndamento()`, persistindo no andamento do processo
+**Achado 4**: `$_POST['txtTextoAndamento']` em `controle_processos_exemplo.php:49` -> `MdAbcTesteRN.php:10` parâmetro `$strTextoAndamento` -> `MdAbcTesteRN.php:30` em `setValor()` do atributo `DESCRICAO` -> `MdAbcTesteRN.php:36` em `SeiRN::lancarAndamento()`, persistindo no andamento do processo
 """
 
 

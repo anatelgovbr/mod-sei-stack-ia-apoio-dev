@@ -65,6 +65,21 @@ class TestPlaysAplicaveis(unittest.TestCase):
                 self.assertIn("llm-risk-assess", plays)
                 self.assertIn("prompt-injection-testing (parte estatica)", plays)
 
+    def test_integracao_minima_so_dispensa_gate_sem_endpoint_no_modulo(self):
+        caminho = self.escrever("modulos/ia/IaIntegracao.php", """<?php
+class IaIntegracao extends SeiIntegracao {
+    public function getNome() { return 'IA'; }
+    public function getVersao() { return '1.0.0'; }
+    public function getInstituicao() { return 'ABC'; }
+}
+""")
+        plays, gates = detectar([caminho], [caminho])
+        self.assertIn("llm-risk-assess", plays)
+        self.assertNotIn("sei-verificacao-controladores", gates)
+        self.escrever("modulos/ia/ws/Publicar.php", "<?php $soap = new SoapServer(null);")
+        _, gates = detectar([caminho], [caminho])
+        self.assertEqual([caminho.as_posix()], gates["sei-verificacao-controladores"])
+
     def test_dockerfile_com_sufixo_aciona_iac(self):
         for nome in ("Dockerfile", "Dockerfile.pw", "Dockerfile.dev"):
             with self.subTest(nome=nome):

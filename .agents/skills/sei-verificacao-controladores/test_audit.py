@@ -78,6 +78,77 @@ class ControladoresAuditTest(unittest.TestCase):
         self.assertEqual(2, process.returncode)
         self.assertEqual("BLOCK", payload["verdict"])
 
+    @staticmethod
+    def integracao_manual():
+        manual = ROOT / "docs/manuais/sei/manual_md/sei_modulos_manual_dev_2_criacao_e_ativacao.md"
+        return "<?php\n" + manual.read_text(encoding="utf-8").split("```php\n", 1)[1].split("```", 1)[0]
+
+    def test_integracao_minima_do_manual_nao_e_controlador_aprovado_nem_ausente(self):
+        target = self.write("AbcExemploIntegracao.php", self.integracao_manual())
+        process, payload = self.run_auditor("controladores", target)
+        self.assertEqual(0, process.returncode, payload)
+        self.assertEqual("NOT_APPLICABLE", payload["verdict"])
+        self.assertEqual("NOT_APPLICABLE", payload["results"][0]["status"])
+        self.assertEqual({"arquivos": 1, "erros": 0, "avisos": 0}, payload["stats"])
+
+        self.write(target.name, self.integracao_manual().replace("1.0.0", "function processarControladorAjax() {}"))
+        _, payload = self.run_auditor("controladores", target)
+        self.assertEqual("NOT_APPLICABLE", payload["verdict"])
+
+        process, payload = self.run_auditor("controladores", f"{target},{self.work / 'InexistenteIntegracao.php'}")
+        self.assertEqual(2, process.returncode, payload)
+        self.assertIn("CI000", self.codes(payload))
+
+        for body, expected in (("return [];", "PASS"), ("return ['token' => $strToken];", "WARN"),
+                               ("return $this->listar();", "BLOCK")):
+            with self.subTest(expected=expected):
+                self.write("MdTsIntegracao.php", self.AJAX_TEMPLATE % (body, ""))
+                _, payload = self.run_auditor("controladores", self.work)
+                self.assertEqual(expected, payload["verdict"], payload)
+
+    def test_integracao_inconclusiva_continua_bloqueada(self):
+        simple = self.integracao_manual().rstrip()
+        target = self.write("SeiIntegracao.php", simple.replace("AbcExemploIntegracao", "SeiIntegracao"))
+        _, payload = self.run_auditor("controladores", target)
+        self.assertIn("CI000", self.codes(payload))
+
+        for name, source in {
+            "vazia": "",
+            "classe truncada": simple[:-1],
+            "retorno quebrado": simple.replace("'1.0.0';", "'1.0.0'"),
+            "nome diferente": simple.replace("AbcExemplo", "Outra"),
+            "herança indireta": simple.replace("extends SeiIntegracao", "extends BaseIntegracao"),
+            "trait": simple[:-1] + "use Portas; }",
+            "getter duplicado": simple.replace("getVersao", "getNome"),
+            "controlador não extraído": simple[:-1] + "public function &processarControladorAjax() {} }",
+            "ação sem login": simple[:-1] + "public function obterAcoesExternasSemLogin() {return ['abc'];} }",
+        }.items():
+            with self.subTest(case=name):
+                target = self.write("AbcExemploIntegracao.php", source)
+                process, payload = self.run_auditor("controladores", target)
+                self.assertEqual(2, process.returncode, payload)
+                self.assertIn("CI000", self.codes(payload))
+
+    def test_integracao_minima_nao_dispensa_endpoint_soap_separado(self):
+        target = self.write("AbcExemploIntegracao.php", self.integracao_manual())
+        endpoint = """<?php
+class ExemploWS { %s }
+$servidor = new SoapServer(null);
+$servidor->setClass('ExemploWS');
+"""
+        self.write("ws/ExemploWS.php", endpoint % "public function listar() {}")
+        process, payload = self.run_auditor("controladores", target)
+        self.assertEqual(2, process.returncode, payload)
+        self.assertEqual({"CI008"}, self.codes(payload))
+
+        self.write("ws/ExemploWS.php", endpoint % "public function __call($nome, $params) {}")
+        _, payload = self.run_auditor("controladores", target)
+        self.assertEqual("PASS", payload["verdict"], payload)
+
+        self.write("ws/ExemploWS.php", "<?php $servidor = new SoapServer(null);")
+        _, payload = self.run_auditor("controladores", target)
+        self.assertIn("CI000", self.codes(payload))
+
     def test_controller_ci1_requires_restrictive_pattern_in_method_body(self):
         template = """<?php
 class MdTsIntegracao extends SeiIntegracao {

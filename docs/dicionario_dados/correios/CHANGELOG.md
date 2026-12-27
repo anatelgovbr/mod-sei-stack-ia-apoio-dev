@@ -6,11 +6,11 @@
 
 - **Tabela `md_cor_adm_parametro_ar`**
   - **Colunas**
-    - **Nova `sin_niv_ace_doc_princ_ar`**: texto variável de 1 caractere, `DEFAULT 'S'`, `NOT NULL`.
+    - **Nova `sin_niv_ace_doc_princ_ar`**: texto variável de 1 caractere, `DEFAULT 'S'`, `NOT NULL`. TODO: alinhar a definição física na Anatel, onde a coluna está anulável, com `DEFAULT NULL`.
     - **Nova `nivel_acesso_ar`**: texto fixo de 1 caractere, `NULL`.
     - **Nova `id_hipotese_legal_ar`**: numérica, `NULL`.
   - **Chaves estrangeiras**
-    - **Nova `md_cor_p_ar_hip_leg_fk`**: `id_hipotese_legal_ar` referencia `hipotese_legal.id_hipotese_legal`.
+    - **Nova `md_cor_p_ar_hip_leg_fk`**: `id_hipotese_legal_ar` referencia `hipotese_legal.id_hipotese_legal`. TODO: alinhar o nome da chave estrangeira na Anatel, onde ela se chama `md_cor_adm_parametro_ar_hipotese_legal_FK`, preservando a coluna e a referência.
 
 ## [2.5.0]
 

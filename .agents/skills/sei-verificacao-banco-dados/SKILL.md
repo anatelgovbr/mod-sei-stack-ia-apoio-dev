@@ -21,28 +21,35 @@ Skill autônoma de code review para modelagem de dados SEI/SIP.
 ## Como funciona
 
 1. **Parse**: extrai estrutura de dados de PHP (DTO/BD) ou SQL (DDL)
-2. **Valida**: verifica cada entidade contra as 15 regras dos manuais TRF4
+2. **Valida**: verifica cada entidade contra as 16 regras de modelagem e contrato InfraPHP
 3. **Reporta**: retorna erros (bloqueantes) e avisos (informativos)
 
 ## Regras de auditoria
 
 | ID | Regra | Sev | Base |
 |----|-------|-----|------|
-| DB01 | Nome tabela `md_<sigla>_<entidade>` | Erro | §Tabela |
+| DB01 | Nome `md_<sigla>_<entidade>`. Confirme siglas legadas com mais de três letras | E001 por formato, W011 por extensão da sigla | C1, Introdução e C5, Tabelas |
 | DB02 | N:N tradicional ou conceito comprovado conforme a seção DB02 de `references/padroes-manual-md.md` | E002 ou W009 | §Tabelas |
 | DB03 | Tabela funcional e coluna até 26 caracteres. Cada identificador físico até 30 bytes | Erro | §Regras Gerais |
-| DB04 | PK simples com geração automática usa exatamente `id_<tabela>` | Erro | §Colunas |
+| DB04 | PK gerada `id_<tabela>`. Em PK que também é FK, conferir cada coluna de origem | Erro | C5, 38–44 |
 | DB05 | Constraint FK em snake_case identifica proprietária e referência | Erro | §Chave Estrangeira |
-| DB06 | `sin_ativo` em exclusão lógica | Erro | §Colunas |
+| DB06 | Declare `SinAtivo` em `sin_ativo` antes de configurar a exclusão lógica | Erro | C4, InfraDTO e C5, Colunas |
 | DB07 | Restrição de PK `pk_<tabela>` na linha da declaração | Erro | §Chave Primária |
-| DB08 | Tipos SQL-99 e nomes SQL relacionados em snake_case | Erro | §Tipos de Dados |
-| DB09 | Índice em FK | Aviso | §Índices |
-| DB10 | Sequence `seq_<nome>` | Aviso | §Sequências |
+| DB08 | Tipos SQL-99, `numeric` com precisão e escala explícitas e nomes SQL relacionados em snake_case | Erro | §Tipos de Dados |
+| DB09 | Índice de FK e nome de índice comum | Aviso | §Índices |
+| DB10 | Sequence `seq_<tabela_funcional>` | Aviso | §Sequências |
 | DB11 | AK constraint `ak_<nome>_<campos>` | Aviso | §Chave Alternativa |
-| DB12 | Docblock `@table`/`@column` no DTO | Aviso | §Regras Gerais |
+| DB12 | Descrições no DocBlock do DTO e no metadado físico `comment`, verificados separadamente | Aviso | §Regras Gerais |
 | DB13 | Sem verbos | Aviso | §Tabela |
 | DB14 | Singular | Aviso | §Regras Gerais |
-| DB15 | Formato minúsculas + sublinhado | Aviso | §Regras Gerais |
+| DB15 | Formato, separadores e preposições | Aviso | C5, 5–15 |
+| DB16 | DTO concreto herda de `InfraDTO` e implementa ou herda `getStrNomeTabela()` e `montar()` públicos, invocáveis sem argumentos | E009 ou W010 para trait não resolvida | C4, InfraDTO e InfraDTO.php, 140–146 |
+
+Aplique DB01–DB15 ao DDL e DB16 aos DTOs. O auditor verifica declarações literais. Para nomes dinâmicos, herança externa, papéis, abreviações, significado e cobertura real, consulte a fonte e o percurso de instalação. Inspecione SQL próprio e isolamento de BD manualmente. Uma entrada sem objeto auditável gera BLOCK por falta de evidência. DTO com `return null` e montagem válida fica fora da modelagem física.
+
+Em DB12, confira `@table` e `@column` no DTO persistido. Essas tags não comprovam o `comment` no banco. O auditor sinaliza o esvaziamento explícito no DDL. Se o trecho omitir o metadado, confira o catálogo ou o dump conforme DB12 de `references/padroes-manual-md.md`.
+
+Em release, rode `python -B audit.py --input "<script>" --mode release_check --format json` e depois `python -B audit.py --input "<dto>,<script>" --mode release_check --format json`. A leitura da pasta pode enriquecer vínculos. Confira separadamente as sequências de cada versão e lado, inclusive ausência de sequência em N:N com PK composta. Compare o nome, a estratégia, o tipo e o percurso de criação. Para PK nativa nova, demonstre a criação efetiva.
 
 **Erro** = bloqueante (impede conformidade)
 **Aviso** = informativo (não bloqueia mas indica desvio)
@@ -141,17 +148,19 @@ O parser extrai de DTOs:
 - `getStrNomeTabela()` → nome da tabela
 - `adicionarAtributoTabela($pref, $nome, $campoSql)` → colunas
 - `configurarPK($attr, $tipo)` → tipo SEQUENCIAL/NATIVA/INFORMADO
-- `configurarFK($attr, $tabela, $campo)` → FK
-- `configurarExclusaoLogica($attr, $valor)` → presença de sin_ativo
+- `configurarFK($attr, $tabela, $campo)` → vínculo de consulta. A origem pode ser local ou relacionada. Aplique B5 ao caminho completo.
+- `configurarExclusaoLogica($attr, $valor)` → SinAtivo em sin_ativo, inclusive com os argumentos padrão
 - `adicionarAtributoTabelaRelacionada(...)` → colunas de join
 
-Todo erro ou aviso estrutural inclui `arquivo` e `linha` da evidência analisada.
+Para operadores, aliases, filtros e projeções, aplique a seção “DTO, PK e FK” de `.agents/references/padrao-modelagem-dados.md`. Confira a classe concreta e os métodos herdados. Em caso de dúvida sobre associação de consulta, aplique B5 de `.agents/checklists/checklist-seguranca.md`.
+
+Todo erro ou aviso estrutural inclui `arquivo` e `linha` da evidência analisada. B5 sinaliza uma junção sem caminho comprovado por destino. Em FK encadeada, confira o atributo relacionado de origem. Separe esse caso da cobertura física de índices em DB09.
 
 O parser extrai de BDs:
 - `fk_md_...` → constraints de FK
 - `pk_md_...` → constraint de PK
 - `ak_md_...` → constraints AK/unique
-- `InfraSequencia` → uso de sequences
+- `InfraSequencia` exige conferência da estratégia de PK. A menção isolada ou em comentário não comprova sequência nativa.
 
 Nome de classe BD é pista. Confirme a tabela no DTO correspondente ou em declaração física. BD isolada sem evidência suficiente mantém o bloqueio por falta de leitura. Para DB09, confira também as FKs declaradas por `REFERENCES` na própria coluna. Compare o vínculo completo e o prefixo ordenado do índice na proprietária. No módulo mapeado, consulte `relacoes_db09` e os avisos `W001` no JSON. Destino fora do inventário não comprova associação exclusivamente lógica. Confronte o resultado com o catálogo quando disponível.
 

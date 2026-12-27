@@ -35,7 +35,7 @@ nao como skill principal de triagem.
 3. **Montar objetos da API**: usar `Entrada*API` / `*API` preenchendo apenas os campos necessarios. Nao usar classes internas.
 4. **Executar via `SeiRN`**: instanciar `SeiRN` e chamar o metodo correspondente.
 5. **Tratar erro**: nao expor stacktrace ao usuario; retornar mensagens faceis de entender; logar sem PII/segredos.
-6. **Transacao**: se a operacao envolver multiplas escritas ou efeitos colaterais, garantir transacao coerente (manual ou metodo `*Controlado`).
+6. **Transação**: em múltiplas escritas, controle o lote. Para efeitos externos, aplique T6 de `sei-verificacao-rn/references/padroes-transacao.md`. O responsável pelo commit dispara os efeitos após confirmação.
 7. **Testes**: criar casos com payloads minimos e realistas em homolog (cURL/Postman) e negativos (permissao/parametros invalidos).
 
 ## Critérios de validação
@@ -51,7 +51,7 @@ nao como skill principal de triagem.
 ## Referências
 
 - Catalogo de operacoes: `references/catalogo-operacoes.md`
-- Regras de andamentos: `references/andamentos.md`
+- Lançamento de andamento e atributos reservados: `references/andamentos.md`
 - Triagem ambigua entre API, evento e operacao: `sei-direcionador-integracao`
 - Classes API (entrada/saida): `sei-mod-api-classes` / `references/catalogo-api.md`
 

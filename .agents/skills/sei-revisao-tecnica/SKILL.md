@@ -164,7 +164,7 @@ Antes da etapa 1, selecione apenas os formatos de relatório pedidos explicitame
 | `*_lista.php`, `*_cadastro.php` ou página PHP de ação | `sei-verificacao-pagina` | controles P aplicáveis, link, permissão, entrada, saída e encoding |
 | `*RN.php` | `sei-verificacao-rn` | T1-T12 e A1-A3 aplicáveis, auditoria, transação e pos-commit |
 | `*BD.php`, DTO ou DDL | `sei-verificacao-banco-dados` | controles DB aplicáveis, mapeamento, SQL e multi-SGBD |
-| controlador Ajax/WS ou `tratarLinkSemAssinatura` em `*Integracao.php` | `sei-verificacao-controladores` | controles CI aplicáveis e autorização por ação ou serviço |
+| controlador Ajax/WS, `tratarLinkSemAssinatura`, ação sem login ou endpoint SOAP do módulo | `sei-verificacao-controladores` | controles CI aplicáveis e autorização por ação ou serviço |
 | cadastro de tarefa (`TarefaDTO` ou `INSERT INTO tarefa`) ou definição `*_tarefa.php` | `sei-verificacao-tarefa` | controles K aplicáveis e unicidade |
 | qualquer PHP no delta ou interface visual criada/alterada, inclusive CSS/JS e hook | `sei-validacao-padrao` | `php -l` quando houver PHP, encoding, checks locais e contraste quando aplicável |
 | DDL ou alteração de modelo em script SEI/SIP | `sei-verificacao-banco-dados` com `release_check` | somente DB01-DB15 aplicáveis aos objetos extraídos |
@@ -175,6 +175,8 @@ Antes da etapa 1, selecione apenas os formatos de relatório pedidos explicitame
 Acionar um gate significa carregar suas instruções, executar os checks
 compatíveis e incorporar a evidência. Não substitua o gate por uma avaliação
 informal desta skill.
+
+Mantenha a integração no inventário de cada lado. Para a integração mínima do capítulo 2, item b, forneça em `conteudos` também os arquivos PHP do módulo necessários para verificar se há endpoint SOAP separado. Só dispense o mapa de ações e o gate quando a seleção comprovar a ausência de porta de entrada conforme `sei-verificacao-controladores`, seção “Aplicabilidade”. Preserve toda ação ou serviço mapeado, inclusive por dependência indireta. Se faltar uma fonte necessária, registre `NOT_EXECUTED`.
 
 ## Inspeção técnica de release
 

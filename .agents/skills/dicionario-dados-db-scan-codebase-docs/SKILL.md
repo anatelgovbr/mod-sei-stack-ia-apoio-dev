@@ -6,6 +6,7 @@ description: >
 
   Use quando o pedido envolver dicionário de dados, descrição de tabelas e colunas ou changelog
   estrutural de banco, seja para criar, atualizar, revisar ou auditar.
+  No release com DDL, complemente a skill principal pelo gate R7, mesmo sem pedido explícito de documentação.
 ---
 
 # dicionario-dados-db-scan-codebase-docs
@@ -38,7 +39,9 @@ O usuário não precisa conhecer nomes de operação, arquivos ou termos interno
 3. **Artefatos:** dicionário semântico, histórico estrutural ou ambos.
 4. **Versão-alvo:** versão declarada pela fonte indicada no adaptador.
 
-Crie quando os artefatos não existirem ou houver pedido de reconstrução; atualize quando existirem e houver mudanças posteriores; verifique sem escrever quando o pedido for de auditoria, revisão ou comparação. Intenção explícita do pedido prevalece sobre o estado dos arquivos: um pedido de verificação nunca cria artefato, mesmo quando ele ainda não existe. Investigue antes de perguntar e agrupe apenas ambiguidades que possam mudar o resultado.
+Quando o [Gate R7](../../references/gates-de-implementacao.md#gate-r7) acionar a skill, use o delta da entrega: alvo, base, versão e efeitos físicos confirmados. Concilie o histórico e o par de dicionários no mesmo escopo.
+
+Crie quando os artefatos não existirem ou houver pedido de reconstrução; atualize quando existirem e houver mudança ainda não documentada; verifique sem escrever quando o pedido for de auditoria, revisão ou comparação. Intenção explícita do pedido prevalece sobre o estado dos arquivos: um pedido de verificação nunca cria artefato, mesmo quando ele ainda não existe. Investigue antes de perguntar e agrupe apenas ambiguidades que possam mudar o resultado.
 
 Em pedido semântico sem insumos, convide uma vez e prossiga sem aguardar:
 
@@ -52,7 +55,7 @@ Use conteúdo colado, anexos e arquivos locais indicados sem nova autorização.
 
 1. Infira alvo, intenção e artefatos; selecione o adaptador e resolva a versão-alvo.
 2. Inventarie insumos fornecidos e leia a fonte estrutural até a versão-alvo.
-3. Em criação, processe o alcance necessário; em atualização, extraia somente blocos posteriores com mudança estrutural. Quando o alcance passar de algumas dezenas de tabelas, **particione-o em rodadas** e trate uma rodada por vez: agrupe as tabelas pela coesão do escritor, ou seja, o mesmo módulo, a mesma rotina de carga, o mesmo conjunto de procedures de gravação, para que uma leitura de escritor amortize entre muitas colunas. Cada rodada termina em publicação e portão, nunca em pacote acumulado: alcance amplo tratado como entrega única não é publicado e o trabalho se perde.
+3. Em criação, processe o alcance necessário; em atualização, extraia o delta estrutural líquido de cada etapa posterior. Se houver novo DDL na própria versão em preparação, compare com a base da entrega e incorpore o delta à seção dessa versão, sem duplicar cabeçalho. Quando o alcance passar de algumas dezenas de tabelas, **particione-o em rodadas** e trate uma rodada por vez: agrupe as tabelas pela coesão do escritor, ou seja, o mesmo módulo, a mesma rotina de carga, o mesmo conjunto de procedures de gravação, para que uma leitura de escritor amortize entre muitas colunas. Cada rodada termina em publicação e portão, nunca em pacote acumulado: alcance amplo tratado como entrega única não é publicado e o trabalho se perde.
 4. Para descrições, investigue a codebase conforme o adaptador e confronte os insumos pelo processo semântico.
 5. Escreva ou verifique somente os artefatos inferidos, seguindo formato, princípios e fórmulas obrigatórias.
 6. Avalie A1 a A10 e execute os subcomandos aplicáveis; marque um critério como não aplicável somente quando seu artefato estiver fora do escopo inferido.
@@ -78,7 +81,9 @@ python3 -m unittest discover -s <skill>/scripts -p 'test_*.py'
 
 Rode `python3 -m unittest discover -s <skill>/scripts -p 'test_*.py'` somente depois de alterar `verificar_dicionario.py`. Essa suíte valida a ferramenta em si, não o dicionário de um alvo; não faz parte da verificação rotineira de `formato`, `tabelas-colunas`, `changelog` ou `diff`.
 Passe `--padrao-pk`, `--padrao-versao` e `--ordem-versoes` somente quando o adaptador declarar os respectivos valores, e use apenas as convenções que ele declara.
-Rode `tabelas-colunas` quando o dicionário for escrito ou verificado. Rode `lacunas` ao fim de cada rodada e ao fim da execução, nos dois dicionários: ele conta os marcadores por termo da fórmula e por objeto e devolve 0 sem lacuna e 1 com lacuna, sem que isso bloqueie a entrega. Depois que as células deixam de ficar vazias, `formato` não sinaliza mais ausência de descrição: a medida de completude passa a ser a contagem de `lacunas`. Antes de atualizar `dicionario_colunas.md`, preserve um snapshot temporário do estado anterior e gere o relatório com esse snapshot em `--antigo` e o arquivo atualizado em `--novo`.
+Rode `tabelas-colunas` quando o dicionário for escrito ou verificado. Na conferência geral, use `tabelas-colunas --raiz <pasta-dos-dicionarios>` no lugar do par de opções. A varredura não escreve e retorna `2` se não houver pares ou se um par estiver incompleto. No release, informe o par exato esperado para detectar também quando os dois arquivos faltarem.
+
+Rode `lacunas` ao fim de cada rodada e ao fim da execução, nos dois dicionários: ele conta os marcadores por termo da fórmula e por objeto e devolve 0 sem lacuna e 1 com lacuna, sem que isso bloqueie a entrega. Depois que as células deixam de ficar vazias, `formato` não sinaliza mais ausência de descrição: a medida de completude passa a ser a contagem de `lacunas`. Antes de atualizar `dicionario_colunas.md`, preserve um snapshot temporário do estado anterior e gere o relatório com esse snapshot em `--antigo` e o arquivo atualizado em `--novo`.
 O verificador lê somente Markdown: A8 continua sendo medido por comparação com a fonte estrutural. Trate código 2 como entrada inválida, nunca como divergência de conteúdo.
 
 ## Gates

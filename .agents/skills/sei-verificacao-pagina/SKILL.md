@@ -53,9 +53,7 @@ P6 e P8 pesam conforme o contexto da acao, informado por `--pagina`:
 | `existente` | a pagina ja existia e esta sendo alterada | Aviso, nao bloqueia |
 | flag ausente | contexto da acao nao informado na chamada | equivale a `existente` |
 
-P1 e P2 devem cobrir cada acao e ocorrer nessa ordem. Uma validacao global antes
-do `switch` cobre todas as acoes; quando ela nao existe, o auditor verifica cada
-`case` que puder extrair. P4 examina todos os links de acao encontrados.
+P1 e P2 cobrem cada ação nessa ordem. Antes do `switch`, valide a assinatura da requisição e a permissão da ação recebida. Uma permissão literal só cobre o recurso correspondente. Confira cada ramo, inclusive saídas e chamadas delegadas. O auditor separa PHP de JavaScript e ignora declarações de funções na entrada. Em P4, confira a URL efetivamente usada em cada destino, inclusive alteração por JavaScript.
 
 P7 permanece contextual. Em P9, um sink sem fluxo dinamico confirmado gera
 `WARN`; fonte dinamica ligada ao sink gera `BLOCK`.
@@ -147,7 +145,7 @@ Nao gravar contagem nesta skill.
 cd .agents/skills/sei-verificacao-pagina && python3 -m unittest test_audit
 ```
 
-15 testes sobre `audit.py`. O arquivo e independente de proposito: nao importa helper de
+Os testes de `audit.py` são independentes. O arquivo não importa helper de
 outra skill nem de pasta compartilhada. A duplicacao de andaime e o preco de a skill
 poder ser levada inteira para outro lugar.
 
@@ -160,13 +158,7 @@ de saida e a linha certa. O outro impede falso positivo, e cada um desses e um c
 ja aconteceu. Falso positivo importa porque auditor que grita a toa e desligado pela
 equipe, e ai o gate para de proteger tudo, nao so o caso barulhento.
 
-Quatro testes estao com `@unittest.expectedFailure`. Nao estao quebrados: descrevem
-capacidade que este `audit.py` nunca implementou, embora a tabela de regras acima a
-descreva. Sao P1, P2 e P4 precisando varrer comentario sem estragar string literal,
-iterar todo link de acao em vez do primeiro, exigir guard antes da acao e reconhecer
-`assinarLink()` quebrado em varias linhas. Ficam marcados para a suite ser sinal em vez
-de vermelho permanente; se alguem implementar, o unittest reporta `unexpected success`
-e o marcador sai junto.
+Os testes de P1, P2 e P4 cobrem comentários, ordem, ações e destinos. Confirme manualmente os caminhos condicionais, valores dinâmicos e alterações de destino em JavaScript. A leitura estática não prova o fluxo completo.
 
 `test_page_p6_and_p8_severity_follows_action_context` fixa as duas severidades de P6 e
 P8 e o padrao aplicado quando a flag nao vem.
@@ -184,10 +176,14 @@ dentro do `onclick`, que antes encerrava a tag e escondia o texto do botao.
 
 **Parametro `acao`.** A URL de uma pagina contem pelo menos o parametro obrigatorio `acao`, e o valor segue o formato `<entidade>_<acao>`, correspondente ao recurso cadastrado no SIP. Entrar sempre por `controlador.php?acao=`.
 
-**Submissão de `<form>`.** Todo `<form>` submete para a própria página ou para `controlador.php?acao=...` com a URL assinada por `SessaoSEI::getInstance()->assinarLink(...)`. Essa assinatura evita links de ação sem hash válido, que são rejeitados ou contornam `validarLink()`.
+**Submissão de `<form>`.** Todo `<form>` submete para a própria página ou para `controlador.php?acao=...` com a URL assinada por `SessaoSEI::getInstance()->assinarLink(...)`. Confira a assinatura do destino final depois de montar os parâmetros. Alterações posteriores na URL exigem nova assinatura.
 
 **Nome do arquivo.** `<nome da entidade>_lista.php` para listagem ou pesquisa, `<nome da entidade>_cadastro.php` para cadastro, alteração e consulta, e `int/<Entidade>INT.php` (`InfraINT`) para elementos compartilhados de interface.
 
+**Sequência de montagem.** Siga C4, 202–297. Abra com `<?php`, carregue o SEI e a sessão, valide link e permissão da ação, processe o caso e trate exceções com `PaginaSEI::getInstance()->processarExcecao($e)`. Leia entradas com `PaginaSEI::GET/POST`. Monte doctype, HTML, head, metadados, título, estilos e JavaScript. Feche o head e abra o body. No formulário assinado, monte a barra superior, a área de validação quando aplicável, abra e feche a área de dados, monte a tabela quando houver listagem e repita os comandos no rodapé. Feche formulário, body e HTML. Use o cadastro para consulta e INT para controles comuns.
+
 **Classes CSS.** A montagem da interface usa as classes CSS do proprio SEI, com prefixo `infra`. Nao criar classe equivalente no CSS do modulo quando a do core existir; ver o `AGENTS.md` sobre nao criar `css/` novo quando ja houver.
+
+Selecione a classe pelo controle conforme C4, 299–321. Use `infraButton` para botões, `infraLabelOpcional` ou `infraLabelObrigatorio` para rótulos, `infraFieldset` com `infraLegendOpcional` ou `infraLegendObrigatorio` para grupos e `infraTeclaAtalho` para a letra destacada. Aplique `infraForm`, `infraText`, `infraPassword`, `infraCheckbox`, `infraRadio`, `infraTextarea` e `infraSelect` aos controles correspondentes. Em resultados use `infraTable`, `infraCaption`, `infraTh` e alterne `infraTrClara` e `infraTrEscura`. A folha `infra/infra_css/infra-global-esquema.css`, linha 390, confirma `infraTrEscura` para a linha escura citada como `infraTrEscula` no manual.
 
 **`InfraPagina`.** A classe monta elementos padronizados de interface. Prefira seus metodos a HTML escrito a mao e verifique a apresentação renderizada, inclusive o contraste, sem presumir que o componente do core esteja acessível em todo esquema.

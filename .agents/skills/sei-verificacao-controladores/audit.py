@@ -2,7 +2,7 @@
 """
 sei-verificacao-controladores
 Valida dispatch e regex de controladores de integração SEI.
-Com --exit-code: 0=PASS, 1=WARN, 2=BLOCK
+Com --exit-code: 0=PASS ou NOT_APPLICABLE, 1=WARN, 2=BLOCK
 """
 
 import argparse
@@ -11,6 +11,8 @@ import json
 import os
 import re
 import sys
+
+from aplicabilidade import SINAL_SOAP, TEST_DIRECTORIES, integracao_minima, pastas_php
 
 VERSION = "1.0.0"
 SKILL_NAME = "sei-verificacao-controladores"
@@ -255,7 +257,6 @@ UTILITY_CLASSES = {
     "Exception", "Throwable", "Error", "DateTime", "DateTimeImmutable", "DateInterval", "DOMDocument", "DOMXPath", "SimpleXMLElement", "stdClass",
 }
 BUILTIN_TYPES = {"int", "float", "string", "bool", "array", "mixed", "object", "iterable", "callable", "void", "null", "false", "true", "never", "static", "readonly"}
-TEST_DIRECTORIES = {"tests", "test"}
 IGNORED_METHODS = {"getInstance", "__construct"}
 CONTROLLER_PORTS = (
     ("processarControladorWebServices", "ws"),
@@ -399,10 +400,13 @@ def statement_after(text, start):
     return text[start:]
 
 
-def read_php(path):
+def read_php(path, onerror=None):
     try:
-        return mask_php_comments(open(path, "r", encoding="latin-1").read())
-    except OSError:
+        with open(path, encoding="latin-1") as handle:
+            return mask_php_comments(handle.read())
+    except OSError as error:
+        if onerror:
+            onerror(error)
         return ""
 
 
@@ -904,19 +908,27 @@ def public_methods(index, class_name, depth=0):
     return found
 
 
-def validar_ci8(path, index):
+def validar_ci8(path, index, *, minima=False):
     """Endpoint SOAP do módulo: toda operação passa pelo gateway `__call`, e os métodos `...Monitorado` ficam protegidos."""
     errors, warnings = [], []
+    endpoint = False
     module_dir = os.path.dirname(os.path.abspath(path))
-    for directory, subdirs, names in os.walk(module_dir):
-        subdirs[:] = sorted(name for name in subdirs if name.lower() not in TEST_DIRECTORIES)
-        for name in sorted(names):
-            if not name.endswith(".php"):
+
+    def incompleta(error):
+        if minima:
+            errors.append(build_issue("CI000", "CI8", f"Verificação SOAP incompleta: {error}", ""))
+
+    for directory, names in pastas_php(module_dir, incompleta):
+        for name in names:
+            if minima and directory == module_dir and name == os.path.basename(path):
                 continue
-            source = read_php(os.path.join(directory, name))
+            source = read_php(os.path.join(directory, name), onerror=incompleta)
             servers = [server.group(1).strip() for server in RE_SOAP_SERVER.finditer(source)]
+            if minima and SINAL_SOAP.search(source) and (not servers or not RE_SET_CLASS.search(source)):
+                incompleta(name)
             if not servers:
                 continue
+            endpoint = True
             relative = os.path.relpath(os.path.join(directory, name), module_dir)
             operations, without_wsdl = set(), False
             for argument in servers:
@@ -944,7 +956,7 @@ def validar_ci8(path, index):
                         errors.append(build_issue("CI008", "CI8", f"{relative}: a operação '{method}' do WSDL é método público de {owner}, e a chamada SOAP pula a validação do __call", source))
                     elif method.endswith("Monitorado"):
                         warnings.append(build_issue("CI008", "CI8", f"{relative}: {owner}::{method} é público; declarar protected para o método só ser alcançado pelo __call", source))
-    return errors, warnings
+    return errors, warnings, endpoint
 
 
 def validar_ci9(content):
@@ -1018,7 +1030,9 @@ def formatar_markdown(file_results, verdict):
             for warning in warnings:
                 suffix = f" (linha {warning['linha']})" if warning.get("linha") else ""
                 lines.append(f"   ⚠ {warning['codigo']} - {warning['mensagem']}{suffix}")
-        if not errors and not warnings:
+        if result["status"] == "NOT_APPLICABLE":
+            lines.append(f"\n{result['file']} - NOT_APPLICABLE por ausência de controladores no escopo.")
+        elif not errors and not warnings:
             lines.append(f"\n✓ {result['file']} - conformidade total")
         lines.append(sep)
     total_errors = sum(len(item.get("erros", [])) for item in file_results)
@@ -1055,6 +1069,8 @@ def determinar_verdict(file_results):
         return "BLOCK"
     if any(result.get("avisos") for result in file_results):
         return "WARN"
+    if all(result["status"] == "NOT_APPLICABLE" for result in file_results):
+        return "NOT_APPLICABLE"
     return "PASS"
 
 
@@ -1065,28 +1081,31 @@ def audit_file(path):
         return {"file": os.path.basename(path), "erros": [{"codigo": "CI000", "regra": "?", "mensagem": f"Erro ao ler arquivo: {error}"}], "avisos": [], "status": "BLOCK"}
 
     code = mask_php_comments(content)
-    method_names = ("tratarLinkSemAssinatura", "processarControladorWebServices", "processarControladorAjax", "processarControladorAjaxExterno")
-    if not any(extract_method(code, name)[0] is not None for name in method_names):
-        return {"file": os.path.basename(path), "path": path, "erros": [{"codigo": "CI000", "regra": "?", "mensagem": "parser não extraiu método controlador"}], "avisos": [], "status": "BLOCK"}
-
-    errors = []
-    warnings = []
-    for validator in (validar_ci1, validar_ci2):
-        result = validator(code)
-        if result:
-            errors.append(result)
-    errors.extend(validar_ci3(code))
+    minima = integracao_minima(os.path.basename(path), content)
     index = build_index(path, code)
-    ci4_errors, ci4_warnings, bodies = validar_ci4(code, index, actions_without_login(code))
-    errors.extend(ci4_errors)
-    warnings.extend(ci4_warnings)
-    ci5 = validar_ci5(code)
-    if ci5:
-        warnings.append(ci5)
-    for found_errors, found_warnings in (validar_ci8(path, index), ([], validar_ci9(code)), validar_ci10(code, bodies)):
-        errors.extend(found_errors)
-        warnings.extend(found_warnings)
-    status = "BLOCK" if errors else ("WARN" if warnings else "PASS")
+    errors, warnings, endpoint = validar_ci8(path, index, minima=minima)
+    if not minima:
+        method_names = ["tratarLinkSemAssinatura", *(name for name, _ in CONTROLLER_PORTS)]
+        if not any(extract_method(code, name)[0] is not None for name in method_names):
+            errors.append(build_issue("CI000", "?", "parser não extraiu método controlador", code))
+        for validator in (validar_ci1, validar_ci2):
+            result = validator(code)
+            if result:
+                errors.append(result)
+        errors.extend(validar_ci3(code))
+        ci4_errors, ci4_warnings, bodies = validar_ci4(code, index, actions_without_login(code))
+        errors.extend(ci4_errors)
+        warnings.extend(ci4_warnings)
+        ci5 = validar_ci5(code)
+        if ci5:
+            warnings.append(ci5)
+        warnings.extend(validar_ci9(code))
+        ci10_errors, ci10_warnings = validar_ci10(code, bodies)
+        errors.extend(ci10_errors)
+        warnings.extend(ci10_warnings)
+    status = "NOT_APPLICABLE" if minima and not endpoint else "PASS"
+    if errors or warnings:
+        status = "BLOCK" if errors else "WARN"
     return {"file": os.path.basename(path), "path": path, "erros": errors, "avisos": warnings, "status": status}
 
 
@@ -1096,6 +1115,15 @@ def is_code_file(path):
 
 def run_audit(input_path, output_format="markdown", output_dir=None):
     file_results = []
+
+    def invalid_target(path):
+        return {
+            "file": os.path.basename(path) or path,
+            "erros": [{"codigo": "CI000", "regra": "?", "mensagem": "nenhum controlador de integração elegível analisado", "linha": None}],
+            "avisos": [],
+            "status": "BLOCK",
+        }
+
     if os.path.isfile(input_path):
         if is_code_file(input_path):
             file_results.append(audit_file(input_path))
@@ -1109,13 +1137,10 @@ def run_audit(input_path, output_format="markdown", output_dir=None):
             current = raw_path.strip()
             if os.path.isfile(current) and is_code_file(current):
                 file_results.append(audit_file(current))
+            else:
+                file_results.append(invalid_target(current))
     if not file_results:
-        file_results.append({
-            "file": os.path.basename(input_path) or input_path,
-            "erros": [{"codigo": "CI000", "regra": "?", "mensagem": "nenhum controlador de integração elegível analisado", "linha": None}],
-            "avisos": [],
-            "status": "BLOCK",
-        })
+        file_results.append(invalid_target(input_path))
     verdict = determinar_verdict(file_results)
     json_output = formatar_json(file_results, verdict)
     if output_dir and output_format == "json":
@@ -1145,7 +1170,7 @@ def main():
     elif not args.output:
         print(output)
     if args.exit_code:
-        sys.exit({"PASS": 0, "WARN": 1, "BLOCK": 2}.get(verdict, 0))
+        sys.exit({"PASS": 0, "NOT_APPLICABLE": 0, "WARN": 1, "BLOCK": 2}[verdict])
 
 
 if __name__ == "__main__":

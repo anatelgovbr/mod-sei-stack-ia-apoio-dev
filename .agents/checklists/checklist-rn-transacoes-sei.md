@@ -6,7 +6,7 @@ e efeitos colaterais em modulos SEI/SIP.
 ## Fontes de verdade
 
 - `AGENTS.md` - `Padrão Transacional Obrigatório`, `Guardrails Universais`
-- `.agents/skills/sei-verificacao-rn/SKILL.md` - `T1-T5`
+- `.agents/skills/sei-verificacao-rn/SKILL.md` - `T1-T12` e `A1-A3`
 - `.agents/security/matriz-vulnerabilidades-sei.md` - `V07`
 - `.agents/checklists/checklist-seguranca.md` - secoes `1.3`, `1.6`
 
@@ -21,12 +21,14 @@ e efeitos colaterais em modulos SEI/SIP.
 | # | Item | Origem | Severidade |
 |---|---|---|---|
 | 1 | A RN implementa `inicializarObjInfraIBanco()` e retorna o banco correto | `T2` | BLOQUEANTE |
-| 2 | A RN acessa apenas sua propria BD; quando precisar outra entidade, delega para outra RN ou explicita excecao consciente | `T3` | BLOQUEANTE |
-| 3 | Metodos CRUD seguem o sufixo esperado quando aplicavel: escrita `Controlado`, leitura `Conectado` | `T1` | AVISO |
+| 2 | A RN acessa apenas sua propria BD; quando precisar outra entidade, delega para outra RN | `T3` | BLOQUEANTE |
+| 3 | Metodos CRUD seguem o sufixo esperado quando aplicavel: escrita `Controlado`, consulta/lista/contagem `Conectado`, bloqueio `Controlado` com recurso de consulta | `T1` | AVISO |
 | 4 | Controle manual de conexao ou transacao esta contextualizado e nao conflita com o ciclo do `InfraRN` | `T4` | AVISO |
-| 5 | Efeitos colaterais irreversiveis ficam fora da transacao critica e rodam apos a persistencia | `V07`, `E2` | ALTA |
+| 5 | Efeitos externos ocorrem após o commit efetivo, pelo responsável pela transação | `V07`, `E2` | ALTA |
 | 6 | Excecoes preservam contexto com `InfraException` encadeada quando o metodo faz orchestracao relevante | `T5` (padrao recorrente nos exemplos do manual) | AVISO |
-| 7 | Escrita critica registra auditoria e nao depende apenas da pagina para proteger a operacao | `L3` | ALTA |
+| 7 | RN valida e audita o recurso da operação. A regra SIP determina a gravação da trilha | `L3` | ALTA |
+
+Confira manualmente T7 a T12, inclusive assinatura, escopo de transação, lote e repetição das validações de tamanho e datas na RN.
 
 ## Sinais de risco comuns
 

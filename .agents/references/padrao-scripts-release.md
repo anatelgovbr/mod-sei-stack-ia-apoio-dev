@@ -68,10 +68,10 @@ Com `setBolValidarIdentificador(true)`, a `InfraMetaBD` recusa, antes de executa
 $this->logar('CRIANDO A TABELA md_xx_entidade');
 BancoSEI::getInstance()->executarSql('CREATE TABLE md_xx_entidade (
     id_md_xx_entidade ' . $objInfraMetaBD->tipoNumero() . ' NOT NULL,
-    str_campo        ' . $objInfraMetaBD->tipoTextoVariavel(100) . ' NOT NULL,
-    num_campo        ' . $objInfraMetaBD->tipoNumero() . ' NULL,
-    din_campo        ' . $objInfraMetaBD->tipoNumeroDecimal(15,2) . ' NULL,
-    dta_campo        ' . $objInfraMetaBD->tipoDataHora() . ' NULL,
+    str_titulo       ' . $objInfraMetaBD->tipoTextoVariavel(100) . ' NOT NULL,
+    num_ordem        ' . $objInfraMetaBD->tipoNumero() . ' NULL,
+    din_valor        ' . $objInfraMetaBD->tipoNumeroDecimal(15,2) . ' NULL,
+    dta_inicio       ' . $objInfraMetaBD->tipoDataHora() . ' NULL,
     sin_ativo        ' . $objInfraMetaBD->tipoTextoFixo(1) . ' NOT NULL )');
 ```
 
@@ -102,7 +102,7 @@ Métodos de tipo disponíveis em `InfraMetaBD`:
 | `date` | `tipoDataHora()` | `InfraMetaBD` não tem tipo de data pura; a coluna `dta_*` guarda data e hora e o atributo `Dta` do DTO trata só a data |
 | `timestamp` | `tipoDataHora()` | Data e hora (coluna `dth_*`) |
 | `datetime` | `tipoDataHora()` | Data e hora; proprietário MySQL, preferir `date` ou `timestamp` |
-| `numeric` | `tipoNumeroDecimal(p,s)` | Usar `precisao` e `escala` do contrato (chaves opcionais da coluna) |
+| `numeric` | `tipoNumeroDecimal(p,s)` | Para criar a coluna, informe `precisao` e `escala` no contrato, mesmo com escala zero (cap. 5, linha 64). A projeção no DTO sem DDL dispensa essas chaves. |
 
 ### Chave primária simples
 
@@ -217,7 +217,7 @@ $objInfraMetaBD->adicionarChaveEstrangeira('fk_md_xx_ent_ext_entidade', 'md_xx_e
 $objInfraMetaBD->criarIndice('md_xx_entidade', 'i01_md_xx_entidade', array('dta_cadastro'));
 ```
 
-Assinatura: `criarIndice(tabela, nomeIndice, colunas[], unico = false)`. O auditor de banco não enxerga o índice que `adicionarChaveEstrangeira` cria, então o aviso DB09 sobre a FK continua mesmo com a FK criada no script; nesse caso, o aviso é esperado.
+Assinatura de `criarIndice(tabela, nomeIndice, colunas[], unico = false)`. Com o sexto argumento omitido ou `true`, `adicionarChaveEstrangeira` prevê índice homônimo. O auditor reconhece essa declaração. Com `false`, procure outra cobertura. Para valor dinâmico, rastreie o percurso. Confira a ordem física, o reaproveitamento de índices e a exceção Oracle para FK coincidente com a PK. Consulte DB09 em `sei-verificacao-banco-dados/references/rastreabilidade.md`.
 
 ### Índice único
 

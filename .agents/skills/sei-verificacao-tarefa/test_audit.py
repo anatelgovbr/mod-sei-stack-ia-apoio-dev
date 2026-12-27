@@ -79,6 +79,68 @@ class TarefaAuditTest(unittest.TestCase):
         self.assertEqual(2, process.returncode)
         self.assertEqual("BLOCK", payload["verdict"])
 
+    def test_lancamento_nao_e_cadastro_nem_evidencia_de_auditoria(self):
+        uso = self.write("MdTsTarefaRN.php", """<?php
+$entrada = new EntradaLancarAndamentoAPI();
+$entrada->setIdTarefaModulo('MD_TS_ITEM');
+$sei->lancarAndamento($entrada);
+$sei->lancarAndamento($entrada);
+""")
+        process, payload = self.run_auditor("tarefa", uso)
+        self.assertEqual(2, process.returncode)
+        self.assertEqual({"K000"}, self.codes(payload))
+
+        definicao = self.write("md_ts_tarefa.php", "<?php return [1001 => 'MD_TS_ITEM'];")
+        process, payload = self.run_auditor("tarefa", self.work)
+        self.assertEqual(0, process.returncode, payload)
+        self.assertEqual([definicao.name], [r["file"] for r in payload["results"]])
+
+    def test_definicoes_independem_da_ordem_e_lancamentos_da_65_podem_se_repetir(self):
+        path = self.write("md_ts_tarefa.php", """<?php
+return [
+    ['id_tarefa_modulo' => 'MD_TS_ITEM',
+     'id_tarefa' => 1001],
+    array('DESCRICAO' => 'Registro d\\'agua', 'id_tarefa' => 65),
+    ['atributos' => ['DESCRICAO' => 'Segunda'], 'id_tarefa' => 65],
+];
+""")
+        process, payload = self.run_auditor("tarefa", path)
+        self.assertEqual(0, process.returncode, payload)
+        tarefas = payload["results"][0]["tarefas"]
+        self.assertEqual([(1001, "MD_TS_ITEM"), (65, None), (65, None)], [(t["id"], t["nome"]) for t in tarefas])
+        self.assertEqual((4, 3), (tarefas[0]["linha"], tarefas[0]["linha_nome"]))
+
+    def test_descricao_e_nome_nao_passam_de_uma_definicao_para_outra(self):
+        path = self.write("md_ts_tarefa.php", """<?php
+return [
+    ['id_tarefa' => 65],
+    ['DESCRICAO' => 'Texto', 'id_tarefa' => 65],
+    ['id_tarefa_modulo' => 'MD_TS_ITEM'],
+    ['id_tarefa' => 1001],
+];
+""")
+        process, payload = self.run_auditor("tarefa", path)
+        self.assertEqual(2, process.returncode)
+        erros = payload["results"][0]["erros"]
+        self.assertCountEqual([("K007", 3), ("K001", 5), ("K003", 6)], [(e["codigo"], e["linha"]) for e in erros])
+
+    def test_setters_pertencem_ao_mesmo_objeto_ate_o_reset(self):
+        path = self.write("md_ts_tarefa.php", """<?php
+$a->setStrIdTarefaModulo('MD_TS_A');
+$b->setNumIdTarefa(1002);
+$a->setNumIdTarefa(1001);
+$b->setStrIdTarefaModulo('MD_TS_B');
+$a->setNumIdTarefa(1003);
+$a->unSetTodos();
+$a->setStrIdTarefaModulo('MD_TS_C');
+""")
+        process, payload = self.run_auditor("tarefa", path)
+        self.assertEqual(2, process.returncode)
+        tarefas = payload["results"][0]["tarefas"]
+        self.assertCountEqual([(1001, "MD_TS_A"), (1002, "MD_TS_B"), (1003, None), (None, "MD_TS_C")],
+                              [(t["id"], t["nome"]) for t in tarefas])
+        self.assertEqual({"K001", "K003"}, self.codes(payload))
+
     def test_task_example_arrays_and_setters_are_accepted(self):
         example = SKILLS / "sei-verificacao-tarefa" / "examples" / "scripts" / "md_ri_tarefa.php.example"
         process, payload = self.run_auditor("tarefa", example)
@@ -160,6 +222,19 @@ $objTarefaDTO->setStrIdTarefaModulo('MD_TS_ITEM_LISTAR');
         )
         self.assertEqual(2, markdown.returncode)
         self.assertRegex(markdown.stdout, r"K006.*\(linha 3\)")
+
+        livre = self.write("md_ts_livre_tarefa.php", "<?php return [['id_tarefa'=>65, 'DESCRICAO'=>'Texto']];")
+        process, payload = self.run_auditor("tarefa", livre)
+        self.assertEqual(0, process.returncode, payload)
+        self.assertEqual(65, payload["results"][0]["tarefas"][0]["id"])
+
+        fornecido = self.write("md_ts_fornecido_tarefa.php", """<?php
+$obj->setNumIdTarefa(65);
+$obj->setStrIdTarefaModulo($id);
+$arr = ['DESCRICAO' => 'Texto'];
+""")
+        _, payload = self.run_auditor("tarefa", fornecido)
+        self.assertIn("K003", self.codes(payload))
 
         empty_description = self.write(
             "md_ts_empty_65_tarefa.php",
@@ -288,7 +363,7 @@ $objTarefaDTO->setStrIdTarefaModulo('MD_TS_ITEM_RECEBIDO');
 
         realinhamentos = {
             "k8": ("BancoSEI::getInstance()->criarSequencialNativa('seq_tarefa', $numIdTarefa + 1);", 0, set()),
-            "script_rn": ("$objScriptRN = new ScriptRN();\n$objScriptRN->atualizarSequencias();", 0, set()),
+            "script_rn": ("$objScriptRN = new ScriptRN();\n$objScriptRN->atualizarSequencias();", 2, set()),
             "sql_proprio": ("BancoSEI::getInstance()->executarSql('INSERT INTO seq_tarefa (id) VALUES (' . $numIdTarefa . ')');", 1, {"K008"}),
         }
         for nome, (realinhamento, retorno, avisos) in realinhamentos.items():
@@ -296,8 +371,65 @@ $objTarefaDTO->setStrIdTarefaModulo('MD_TS_ITEM_RECEBIDO');
                 path = self.write(f"{nome}/sei_atualizar_versao_modulo_ts.php", cadastro.replace("REALINHAMENTO", realinhamento))
                 process, payload = self.run_auditor("tarefa", path)
                 self.assertEqual(retorno, process.returncode, payload)
-                self.assertEqual(set(), self.codes(payload))
+                self.assertEqual({"K008"} if retorno == 2 else set(), self.codes(payload))
                 self.assertEqual(avisos, self.codes(payload, "avisos"))
+
+    def test_atualizar_sequencias_so_rele_o_maximo_depois_do_cadastro(self):
+        dto = """$objTarefaDTO = new TarefaDTO();
+$objTarefaDTO->setNumIdTarefa(1500);
+$objTarefaDTO->setStrIdTarefaModulo('MD_TS_ITEM');
+""" + self.SINALIZADORES_SN
+        gravar = "$rn->cadastrar($objTarefaDTO);\n"
+        atualizar = "$objScriptRN->atualizarSequencias();\n"
+        recriar = "BancoSEI::getInstance()->criarSequencialNativa('seq_tarefa', 1501);\n"
+        for caso, (corpo, retorno) in {
+            "declaracao": (dto + gravar + "function atualizarSequencias() {}", 2),
+            "chamada apenas no log": (dto + gravar + "$this->logar('ScriptRN::atualizarSequencias()');", 2),
+            "antes do setter": (atualizar + dto + gravar, 2),
+            "entre setter e cadastro": (dto + atualizar + gravar, 2),
+            "depois do cadastro": (dto + gravar + atualizar, 0),
+            "proximo ja conhecido": (recriar + dto + gravar, 0),
+            "recria com o mesmo id": (dto + gravar + recriar.replace("1501", "1500"), 2),
+        }.items():
+            with self.subTest(caso):
+                path = self.write("release.php", "<?php\n" + corpo)
+                process, payload = self.run_auditor("tarefa", path)
+                self.assertEqual(retorno, process.returncode, payload)
+                self.assertEqual({"K008"} if retorno else set(), self.codes(payload))
+
+    def test_realinhamento_nao_cobre_insert_posterior(self):
+        insert = f"""$banco->executarSql("INSERT INTO tarefa ({self.COLUNAS}) VALUES (1500,'Item','S','S','N','N','N','MD_TS_ITEM')");\n"""
+        path = self.write("release.php", "<?php\n" + insert + "$objScriptRN->atualizarSequencias();\n"
+                          + insert.replace("1500", "1501").replace("MD_TS_ITEM", "MD_TS_OUTRO"))
+        process, payload = self.run_auditor("tarefa", path)
+        self.assertEqual(2, process.returncode)
+        self.assertEqual([("K008", 1501)], [(e["codigo"], e["id"]) for e in payload["results"][0]["erros"]])
+
+    def test_cada_cadastro_precisa_de_uma_nova_obtencao_da_sequencia(self):
+        chamada = "$banco->getValorSequencia('seq_tarefa')"
+        obter = f"$id = {chamada};\n"
+        dto = """$objTarefaDTO = new TarefaDTO();
+$objTarefaDTO->setNumIdTarefa($id);
+$objTarefaDTO->setStrIdTarefaModulo('MD_TS_A');
+""" + self.SINALIZADORES_SN + "$rn->cadastrar($objTarefaDTO);\n"
+        tupla = """(" . $id . ",'Item','S','S','N','N','N','MD_TS_B')"""
+        insert = f"""$banco->executarSql("INSERT INTO tarefa ({self.COLUNAS}) VALUES {tupla}");\n"""
+        duplo = insert.replace(tupla, tupla + "," + tupla.replace("MD_TS_B", "MD_TS_C"))
+        for caso, (corpo, retorno) in {
+            "dois DTOs": (obter + dto + dto.replace("MD_TS_A", "MD_TS_B"), 2),
+            "DTO e INSERT": (obter + dto + insert, 2),
+            "duas tuplas": (obter + duplo, 2),
+            "mesmo setter sem nova chamada": (dto.replace("$id", chamada) +
+                "$objTarefaDTO->setStrIdTarefaModulo('MD_TS_B');\n$rn->cadastrar($objTarefaDTO);", 2),
+            "nova atribuicao": (obter + dto + obter + insert, 0),
+            "chamada por tupla": (duplo.replace("$id", chamada), 0),
+        }.items():
+            with self.subTest(caso):
+                path = self.write("release.php", "<?php\n" + corpo)
+                process, payload = self.run_auditor("tarefa", path)
+                self.assertEqual(retorno, process.returncode, payload)
+                self.assertEqual({"K006"} if retorno else set(), self.codes(payload))
+                self.assertEqual(2, len(payload["results"][0]["tarefas"]))
 
     def test_registration_blocks_task_65_and_unresolved_insert_and_reads_literal_insert(self):
         """A 65 e tarefa do core: o modulo lanca andamento com ela, nunca a cadastra."""

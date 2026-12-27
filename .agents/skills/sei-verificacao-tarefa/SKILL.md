@@ -1,16 +1,7 @@
 ---
 name: sei-verificacao-tarefa
 description: |
-  Audita o cadastro de tarefa de andamento de modulo SEI: `id_tarefa`
-  numerico, `id_tarefa_modulo` textual, origem do id em `seq_tarefa` e
-  sinalizadores S/N. Gate para script de release que cadastra tarefa
-  (`TarefaDTO` ou `INSERT INTO tarefa`) e para definicao `*_tarefa.php`.
-
-  Use quando:
-  - Cadastro de tarefa criado ou alterado no script de release do modulo
-  - Code review de tarefas de modulo
-  - Gate automatico disparado por `sei-guardrails-modulo`
-  - Pergunta como "valide as tarefas deste modulo" ou "check task IDs"
+  Audita identificadores, seq_tarefa e sinalizadores S/N na criação ou revisão de cadastros de tarefa de módulo SEI (TarefaDTO passado a cadastrar ou INSERT INTO tarefa) e definições *_tarefa.php. O lançamento isolado de andamento requer revisão manual de uso, fora deste gate.
 ---
 
 # sei-verificacao-tarefa
@@ -23,11 +14,11 @@ Skill de gate para validar o cadastro de tarefa de andamento de modulo SEI. Regr
 |----|-------|------------|----------------|
 | K1 | `id_tarefa` >= 1000 | **Erro** | Valor numerico >= 1000; no cadastro, a 65 tambem e erro |
 | K2 | `id_tarefa` < 1000 reservado | **Erro** | Bloqueia valor menor que 1000 que nao seja o lancamento da 65 |
-| K3 | Prefixo de `id_tarefa_modulo` | **Erro** | Texto segue `MD_<SIGLA>_<NOME>` em maiusculas |
+| K3 | Prefixo de `id_tarefa_modulo` | **Erro** | Tarefa própria usa `MD_<SIGLA>_<NOME>` em maiúsculas. No lançamento da 65, o identificador de módulo é dispensado |
 | K4 | Maximo 50 caracteres | **Erro** | `id_tarefa_modulo` tem ate 50 caracteres |
-| K6 | Unicidade nas duas dimensoes | **Erro** | Nao repete `id_tarefa` nem `id_tarefa_modulo` no modulo |
+| K6 | Unicidade no módulo | **Erro** | Cada tarefa própria tem `id_tarefa` e `id_tarefa_modulo` únicos. Cada cadastro por sequência exige uma nova obtenção. Lançamentos da 65 podem se repetir |
 | K7 | Tarefa 65 so no lancamento, com DESCRICAO | **Erro** | Na definicao `*_tarefa.php`, a entrada 65 exige `DESCRICAO` nao vazio |
-| K8 | Id por `seq_tarefa` ou com realinhamento | **Erro** | Id fixo ou calculado fora de `getValorSequencia('seq_tarefa')` exige recriar `seq_tarefa` no arquivo por `criarSequencialNativa` ou `ScriptRN::atualizarSequencias()`; o ajuste por SQL proprio e aviso |
+| K8 | ID por `seq_tarefa` ou com realinhamento | **Erro** | ID fixo ou calculado exige chamada a `ScriptRN::atualizarSequencias()` após o cadastro ou recriação explícita de `seq_tarefa` com o próximo valor conhecido. Ajuste por SQL próprio gera aviso |
 | K9 | Cinco sinalizadores explicitos | **Erro** | Cadastro define os cinco `sin_*` da tabela `tarefa`, com `S` ou `N` quando literal |
 
 ## Ranges de ID
@@ -48,7 +39,9 @@ Skill de gate para validar o cadastro de tarefa de andamento de modulo SEI. Regr
 
 ## Uso
 
-Rode sobre o script de release do modulo. O script do core, `atualizar_versao_sei.php`, cadastra tarefas abaixo de 1000 e fica fora do alvo. Em diretorio, o auditor le o primeiro nivel e analisa os arquivos que cadastram tarefa ou tem `tarefa` no nome.
+Rode o auditor sobre o script de release do módulo ou a definição `*_tarefa.php`. O script do core, `atualizar_versao_sei.php`, cadastra tarefas abaixo de 1000 e fica fora do alvo. Em diretório, o auditor lê o primeiro nível e procura cadastros ou arquivos com `tarefa` no nome.
+
+No lançamento de andamento, confira manualmente o identificador e os atributos conforme o capítulo 3 do manual de Módulos, seção "Andamentos". Para tarefa própria, use `id_tarefa_modulo`. Para a tarefa 65, confira `DESCRICAO` com texto não vazio. O auditor exclui arquivos de mero lançamento pela API. Se a entrada não contiver cadastro ou definição analisável, `K000` bloqueia a execução. Esse resultado não avalia a conformidade do lançamento.
 
 ```bash
 # Script de release do modulo
@@ -67,7 +60,7 @@ python3 audit.py --input md_ri_tarefa.php --format json
   "file": "md_ri_tarefa.php",
   "tarefas": [
     {"id": 1001, "nome": "MD_RI_RESTAURANTE_CADASTRAR", "status": "OK"},
-    {"id": 65, "nome": "MD_RI_ANDAMENTO_LIVRE", "descr": true, "status": "OK (65 + DESCRICAO)"},
+    {"id": 65, "nome": null, "descr": true, "status": "OK (65 + DESCRICAO)"},
     {"id": 999, "nome": "MD_RI_TESTE", "status": "ERRO (ID < 1000)"}
   ],
   "erros": [
@@ -96,7 +89,9 @@ $objTarefaDTO->setNumIdTarefa(1001)
 $objTarefaDTO->setStrIdTarefaModulo('MD_RI_RESTAURANTE_CADASTRAR')
 ```
 
-O parser reconhece `array()` e `[]`. Devolvem BLOCK: `INSERT INTO tarefa` com lista de colunas ou de valores que o parser nao interpreta, inclusive lista alterada por expressao nao literal ou tupla seguinte nao lida, e `cadastrar(new TarefaDTO...)`. `TarefaDTO` guardado fora de variavel simples, como propriedade ou item de array, nao e lido: confira esse cadastro na revisao.
+O auditor agrupa os campos da mesma definição em `array()` ou `[]` independentemente da ordem. Nos setters, separa os objetos por variável, reatribuição ou `unSetTodos()`.
+
+Devolvem BLOCK: `INSERT INTO tarefa` com lista de colunas ou de valores que o parser não interpreta, inclusive lista alterada por expressão não literal ou tupla seguinte não lida, e `cadastrar(new TarefaDTO...)`. Confira manualmente o cadastro com `TarefaDTO` em propriedade ou item de array, pois o auditor só acompanha variáveis simples.
 
 ---
 
@@ -106,15 +101,4 @@ O parser reconhece `array()` e `[]`. Devolvem BLOCK: `INSERT INTO tarefa` com li
 cd .agents/skills/sei-verificacao-tarefa && python3 -m unittest test_audit
 ```
 
-14 testes sobre `audit.py`. O arquivo e independente de proposito: nao importa helper de
-outra skill nem de pasta compartilhada. A duplicacao de andaime e o preco de a skill
-poder ser levada inteira para outro lugar.
-
-Dois deles garantem **fail closed**: entrada inexistente, incompativel, vazia, ou
-elegivel da qual o parser nada extraiu, tem de devolver BLOCK. Detector falha verde, e
-sem essa garantia o auditor passa por cima do que nao conseguiu ler e ninguem percebe.
-
-O resto se divide em dois grupos. Um fixa que cada regra realmente barra, com o codigo
-de saida e a linha certa. O outro impede falso positivo, e cada um desses e um caso que
-ja aconteceu. Falso positivo importa porque auditor que grita a toa e desligado pela
-equipe, e ai o gate para de proteger tudo, nao so o caso barulhento.
+Os testes executam o auditor pela linha de comando e conferem veredito, código de saída e linhas dos achados. Cobrem entradas sem análise, separação entre lançamentos e cadastros, limites de cada definição e uso da sequência por registro.

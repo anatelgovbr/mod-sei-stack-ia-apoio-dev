@@ -18,8 +18,10 @@ RAIZ = Path(__file__).resolve().parents[3]
 class TestSelecao(unittest.TestCase):
     def test_prompts_e_saida_nao_alteram_escopo(self):
         exemplos = (RAIZ / "docs/stack_ai/prompts-exemplo.md").read_text(encoding="utf-8")
-        base = "\n".join(exemplos.splitlines()[547:671]) + "\n"
-        self.assertEqual("93dea8719ec6727e713764266c4ea56c5cd1ed8ec121ff4e7e04e3f5a61212fc",
+        inicio = exemplos.index("## Revisão Técnica (inclui Segurança e Vulnerabilidade)\n")
+        fim = exemplos.index("### Variações de Saída da Revisão Técnica\n", inicio)
+        base = exemplos[inicio:fim]
+        self.assertEqual("bb9bf7f742c6713d9b1e2f9dbe5cb668e64e657fccb54473f2cde644fd622304",
                          hashlib.sha256(base.encode()).hexdigest())
         self.assertNotIn("issues-<slug>", exemplos)
         self.assertIn("do módulo: Correios", exemplos)
@@ -68,6 +70,41 @@ class TestSelecao(unittest.TestCase):
             self.assertEqual("NOT_EXECUTED", selecionar([arquivo], provas, arquivos - {a[0]})["estado"])
             self.assertEqual("NOT_EXECUTED", selecionar([arquivo], {}, arquivos)["estado"])
         self.assertEqual("NOT_EXECUTED", selecionar([], {}, set())["estado"])
+
+    def test_integracao_minima_so_dispensa_mapa_com_prova_no_proprio_lado(self):
+        nome = "abc/exemplo/AbcExemploIntegracao.php"
+        manual = RAIZ / "docs/manuais/sei/manual_md/sei_modulos_manual_dev_2_criacao_e_ativacao.md"
+        exemplo = "<?php\n" + manual.read_text(encoding="utf-8").split("```php\n", 1)[1].split("```", 1)[0].rstrip()
+        antes = {"ref": "antes", "alvo": [nome], "provas": [], "conteudos": {nome: exemplo}}
+        depois = dict(antes, ref="depois", conteudos={nome: exemplo[:-1] + "function processarControladorAjax() {} }"})
+        plano = planejar({"entrada": "sei-revisao-tecnica", "delta": True, "lados": [antes, depois]})
+        minima, com_porta = plano["lados"]
+        self.assertEqual("selecionado", minima["inventario"]["estado"])
+        self.assertEqual([], minima["inventario"]["sem_mapa"])
+        self.assertEqual([nome], minima["inventario"]["alvo"])
+        self.assertNotIn("sei-verificacao-controladores", minima["gates"])
+        self.assertEqual("NOT_EXECUTED", com_porta["inventario"]["estado"])
+        self.assertEqual([nome], com_porta["gates"]["sei-verificacao-controladores"])
+
+        self.assertEqual([nome], selecionar([nome], {}, {nome})["sem_mapa"])
+        for fonte in ("", exemplo[:-1], exemplo.replace("extends Sei", "extends Base"),
+                      exemplo[:-1] + "use Portas; }", exemplo[:-1] + "function &tratarLinkSemAssinatura() {} }"):
+            with self.subTest(fonte=fonte):
+                dados, _, gates = controles([nome], {}, {nome: fonte})
+                self.assertEqual("NOT_EXECUTED", dados["estado"])
+                self.assertEqual([nome], gates["sei-verificacao-controladores"])
+
+        servico = "abc/exemplo/publicar.php"
+        for servidor in ("SoapServer", "MeuSoapServer"):
+            textos = {nome: exemplo, servico: f"<?php $servidor = new {servidor}(null);"}
+            dados, _, gates = controles([nome], {}, textos)
+            self.assertEqual([nome], dados["sem_mapa"])
+            self.assertEqual([nome], gates["sei-verificacao-controladores"])
+        acao = (nome, "listar")
+        dados, _, gates = controles([nome], {acao: [servico]}, {nome: exemplo})
+        self.assertEqual([acao], dados["acoes"])
+        self.assertEqual([servico], dados["faltam"])
+        self.assertEqual([nome], gates["sei-verificacao-controladores"])
 
     def test_seletor_recebe_integracao_inalterada_e_apenas_o_alvo(self):
         integracao = "AIntegracao.php"
@@ -184,7 +221,7 @@ class TestSelecao(unittest.TestCase):
         except ModuleNotFoundError as exc:
             self.skipTest(f"ambiente de PDF ausente: {exc}")
         self.assertEqual(([], []), validar(APROVADO))
-        self.assertEqual("4c21506ab6d2c3cad09f48731794aec302b590bfdc7a2893fe7f3dacdc2b063f",
+        self.assertEqual("4b33664d66ff55c6b6c877d7f72ecae2b5ee0a490ba37eab6aa3778e0b5e32af",
                          hashlib.sha256(APROVADO.encode()).hexdigest())
         with tempfile.TemporaryDirectory() as d:
             for nome in ("original", "reemissao"):

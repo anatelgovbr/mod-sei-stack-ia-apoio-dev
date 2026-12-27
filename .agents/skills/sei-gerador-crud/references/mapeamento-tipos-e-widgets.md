@@ -15,9 +15,14 @@ Separar claramente tipo SQL, tipo semântico do nome do campo, prefixo DTO, widg
 | `date` | `dta_*` | `Dta` | `input` + calendário com `infraMascaraData` | `InfraData::validarData` | `infraValidarData` |
 | `timestamp` | `dth_*` (obrigatório) | `Dth` | `input` + calendário com `infraMascaraDataHora` | `InfraData::validarDataHora` | `infraValidarDataHora` |
 | `datetime` | `dta_*` ou `dth_*` (discrimina pelo nome) | `Dta` ou `Dth` | como acima | como acima | como acima |
-| `char(1)` | `sin_*` | `Str` | não entra no formulário (`sin_ativo` é fixado em `S` no cadastro) | `InfraUtil::isBolSinalizadorValido` | nenhum |
+| `char(1)` | `sin_*` | `Str` | `sin_ativo` é fixado em `S` no cadastro. Demais sinalizadores recebem campo de entrada | `InfraUtil::isBolSinalizadorValido` | nenhum |
 | `numeric` | `din_*` | `Din` | `input` com `infraMascaraDinheiro` | `InfraUtil::validarDin` (aceita `1.234,56`, rejeita negativo); o valor não é alterado na RN, `InfraBD` converte na gravação | vazio quando obrigatório |
-| `numeric` | sem `din_` | `Dbl` | `input` com `infraMascaraNumero` | `is_numeric` | vazio quando obrigatório |
+| `numeric` | sem `din_` | `Dbl` | `infraMascaraNumero` com vírgula e sinal de menos | decimal brasileiro sem milhar, com sinal negativo opcional | vazio quando obrigatório |
+| `char(n)` | texto fixo, como `sigla` | `Str` | campo com `maxlength` | trim e tamanho máximo de 1 a 255 | vazio quando obrigatório |
+
+Para cada nova coluna `numeric` em `colunas[]`, declare `precisao` inteira positiva e `escala` inteira entre zero e a precisão, inclusive (cap. 5, linha 64). A parte inteira comporta `precisao - escala` dígitos. A RN confere os dois limites antes de gravar. A projeção de uma coluna existente por `tipoExibicao: numeric` não cria coluna e dispensa essas chaves.
+
+Para `Dbl`, aceite `12,50`, `0,01` e `-1,20` quando couberem nos limites declarados. Recuse ponto, milhar e notação exponencial. Preserve o valor até a conversão pela BD. Para `Din`, use `InfraUtil::validarDin` e mantenha a máscara monetária. O helper monetário limita a duas casas.
 
 ## Regras semânticas
 

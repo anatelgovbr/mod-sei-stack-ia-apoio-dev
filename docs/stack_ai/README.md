@@ -110,7 +110,7 @@ Cada pasta de primeiro nível em `.agents/skills/` corresponde a uma skill da ta
 | `caveman` | Encurtar respostas e preservar os detalhes técnicos. | Explícito por nome |
 | `cloudflare-security-audit` | Comparar evidências de segurança durante a homologação. | Por nome ou na etapa 7 da revisão com Segurança no escopo |
 | `configuracao-de-testes-unitarios` | Diagnosticar o ambiente e planejar testes unitários e cobertura. | Ao planejar a configuração de testes |
-| `dicionario-dados-db-scan-codebase-docs` | Criar, atualizar ou verificar dicionários de dados e históricos de alterações. | A pedido ou ao identificar lacuna no dicionário |
+| `dicionario-dados-db-scan-codebase-docs` | Criar, atualizar ou verificar dicionários de dados e históricos de alterações. | A pedido, ao identificar lacuna no dicionário ou em release com DDL (R7) |
 | `docx` | Criar, ler e revisar documentos e modelos do Word. | Explícito por nome |
 | `frontend-design` | Definir a direção visual, a tipografia e a hierarquia de interfaces. | Explícito por nome |
 | `gauntlet-loop-forge` | Criar ou revisar um prompt de execução com critérios de aceite e revisão independente. | Ao preparar um Gauntlet Loop |

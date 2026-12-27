@@ -130,6 +130,7 @@ Leia nesta ordem:
 - confirme que a skill nao puxou responsabilidades do SEI para o SIP
 - confirme que o script final continua no padrao estrutural da referencia escolhida
 - confirme que os lookups de `SEI`, `Principal`, rotulo exato do item de menu pai, `Administrador` e `Basico` aparecem antes das criacoes dependentes
+- Classifique o delta do release e aplique o [Gate R7](../../references/gates-de-implementacao.md#gate-r7) antes de concluir.
 
 ## Checklist
 

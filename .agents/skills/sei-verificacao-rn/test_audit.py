@@ -103,6 +103,19 @@ class MdTsItemRN extends InfraRN
         self.assertEqual(2, process.returncode)
         self.assertEqual("BLOCK", payload["verdict"])
 
+    def test_t1_apenas_operacao_exata(self):
+        import audit
+        for nome in ("listarConectado", "listarPorNomeControlado", "bloquearControlado"):
+            self.assertIsNone(audit.validar_t1("protected function " + nome + "() {}"))
+        self.assertEqual("T001", audit.validar_t1("function cadastrarConectado() {}")[0]["codigo"])
+
+    def test_metodos_proprios_nao_herdam_recurso_por_prefixo(self):
+        import audit
+        for metodo in ("listarPorNomeConectado", "consultarHistoricoConectado", "alterarOrdemControlado"):
+            fonte = f"protected function {metodo}($dto) {{ SessaoSEI::getInstance()->validarAuditarPermissao('md_ts_item_proprio', __METHOD__, $dto); }}"
+            self.assertIsNone(audit.validar_a1(fonte))
+            self.assertIsNone(audit.validar_a3(fonte))
+
     def test_rn_follows_inheritance_to_infra_rn_in_same_folder(self):
         self.write("MdTsBaseRN.php", self.rn_base().replace("MdTsItemRN", "MdTsBaseRN"))
         child = self.write("MdTsFilhoRN.php", """<?php
@@ -162,6 +175,152 @@ class MdTsAtividadeRN extends AtividadeRN
 
                 self.assertEqual(self.codes(payload), {"T200"})
                 self.assertEqual(process.returncode, 2)
+
+    def test_controle_manual_no_mesmo_metodo_exige_revisao_e_mantem_auditoria(self):
+        manual = """<?php
+class MdTsItemRN {
+    public function cadastrar($dto) {
+        try {
+            BancoSEI::getInstance()->abrirConexao();
+            BancoSEI::getInstance()->abrirTransacao();
+            SessaoSEI::getInstance()->validarAuditarPermissao('md_ts_item_cadastrar', __METHOD__, $dto);
+            BancoSEI::getInstance()->confirmarTransacao();
+            BancoSEI::getInstance()->fecharConexao();
+        } catch (Exception $erro) {
+            try { BancoSEI::getInstance()->cancelarTransacao(); } catch (Exception $e) {}
+            try { BancoSEI::getInstance()->fecharConexao(); } catch (Exception $e) {}
+            throw new InfraException('Falha', $erro);
+        }
+    }
+}
+"""
+        casos = {
+            "manual": (manual, 1, "T004"),
+            "sem auditoria": (manual.replace("validarAuditarPermissao", "validarPermissao"), 2, "A001"),
+            "leitura sem auditoria": (manual.replace("cadastrar", "consultar").replace("__METHOD__, $dto", "__METHOD__"), 2, "A003"),
+            "outra BD": (manual.replace("try {", "try { new OutroBD();", 1), 2, "T003"),
+            "sem transação": (manual.replace("abrirTransacao()", "abrirConexao()"), 2, "T200"),
+            "nomes soltos": (manual.replace("BancoSEI::getInstance()->", ""), 2, "T200"),
+            "nomes entre aspas": (manual.replace("BancoSEI::getInstance()->cancelarTransacao()", "'BancoSEI::getInstance()->cancelarTransacao()'"), 2, "T200"),
+            "controle dividido": (manual.replace("BancoSEI::getInstance()->abrirConexao();", "")
+                                  .replace("public function cadastrar", "function abrir() { BancoSEI::getInstance()->abrirConexao(); } public function cadastrar"), 2, "T200"),
+        }
+        for caso, (fonte, saida, codigo) in casos.items():
+            with self.subTest(caso=caso):
+                processo, resultado = self.run_auditor("rn", self.write("MdTsItemRN.php", fonte))
+                self.assertEqual(saida, processo.returncode, resultado)
+                self.assertIn(codigo, self.codes(resultado, "avisos" if saida == 1 else "erros"))
+
+    def test_controle_manual_com_instancia_local_e_fechamento_em_finally(self):
+        fonte = """<?php
+class MdTsItemRN {
+    public function processar($dados) {
+        $banco = BancoSEI::getInstance();
+        $banco->abrirConexao();
+        try {
+            $banco->abrirTransacao();
+            $this->processarDados($dados);
+            $banco->confirmarTransacao();
+        } catch (Throwable $erro) {
+            $banco->cancelarTransacao();
+            throw $erro;
+        } finally {
+            $banco->fecharConexao();
+        }
+    }
+}
+"""
+        processo, resultado = self.run_auditor("rn", self.write("MdTsItemRN.php", fonte))
+        self.assertEqual(1, processo.returncode, resultado)
+        self.assertEqual({"T004"}, self.codes(resultado, "avisos"))
+
+    def test_t3_e_t6_distinguem_literais_de_chamadas_reais(self):
+        metodo = r"""
+    protected function gravarControlado() {
+        $exemplo = 'new OutraBD(); } mail();';
+        $texto = "new \\OutraBD(); curl_exec();";
+        /* $this->emitir(); */
+        new \MdTsItemBD();
+    }
+"""
+        for chamada, erros in (("", set()), (r"new \OutraBD();", {"T003"}), ("mail();", {"T006"})):
+            with self.subTest(chamada=chamada):
+                fonte = self.rn_base(metodo.replace(r"new \MdTsItemBD();", r"new \MdTsItemBD(); " + chamada))
+                _, resultado = self.run_auditor("rn", self.write("MdTsItemRN.php", fonte))
+                self.assertEqual(erros, self.codes(resultado))
+
+    def test_t6_segue_auxiliares_locais_sem_confundir_ciclo_ou_pos_commit(self):
+        metodos = """
+    protected function gravarControlado() {
+        // $this->emitir();
+        $exemplo = '$this->emitir();';
+        $this->passo();
+    }
+    private function passo() { $this->terminar(); }
+    private function terminar() { if ($repetir) $this->passo(); }
+    private function emitir() { $objEmail->notificar(); }
+    public function concluir() { $this->gravar(); $this->emitir(); }
+"""
+        for chamada, erros in (("", set()), ("$this->emitir();", {"T006"}), ("$outro->emitir();", set())):
+            with self.subTest(chamada=chamada):
+                fonte = self.rn_base(metodos.replace("if ($repetir) $this->passo();", "if ($repetir) $this->passo(); " + chamada))
+                _, resultado = self.run_auditor("rn", self.write("MdTsItemRN.php", fonte))
+                self.assertEqual(erros, self.codes(resultado))
+
+    def test_t5_confere_a_causa_de_cada_catch(self):
+        metodo = """
+    protected function gravarControlado() {
+        try { $this->gravarDados(); }
+        catch (InfraException $e) { throw $e; }
+        catch (Throwable $falha) { throw new InfraException(sprintf('Falha %s', $id), $falha); }
+    }
+"""
+        for causa in (", $falha", "", ", $e", ", $falha->getMessage()"):
+            with self.subTest(causa=causa):
+                trecho = metodo.replace(", $falha);", causa + ");")
+                fonte = self.rn_base(trecho)
+                _, resultado = self.run_auditor("rn", self.write("MdTsItemRN.php", fonte))
+                linhas = [aviso["linha"] for aviso in resultado["results"][0]["avisos"] if aviso["codigo"] == "T005"]
+                linha_catch = fonte[:fonte.index("catch (Throwable")].count("\n") + 1
+                self.assertEqual([] if causa == ", $falha" else [linha_catch], linhas)
+
+        fonte = self.rn_base().replace("throw new InfraException('Erro consultando.', $e);", "throw $e;")
+        _, resultado = self.run_auditor("rn", self.write("MdTsItemRN.php", fonte))
+        self.assertNotIn("T005", self.codes(resultado, "avisos"))
+
+    def test_t5_nao_atribui_ao_catch_externo_o_erro_do_catch_interno(self):
+        tratamento = """
+            try { $this->registrar($e); }
+            catch (Exception $log) { throw new InfraException('Erro de log', $log); }
+            throw $e;
+"""
+        fonte = self.rn_base().replace("throw new InfraException('Erro consultando.', $e);", tratamento)
+        _, resultado = self.run_auditor("rn", self.write("MdTsItemRN.php", fonte))
+        self.assertNotIn("T005", self.codes(resultado, "avisos"))
+
+    def test_t6_resolve_nome_publico_de_auxiliar_conectado(self):
+        metodos = """
+    protected function gravarControlado() { $this->preparar(); }
+    protected function prepararConectado() { $http->post('/evento'); }
+"""
+        _, resultado = self.run_auditor("rn", self.write("MdTsItemRN.php", self.rn_base(metodos)))
+        self.assertIn("T006", self.codes(resultado))
+
+    def test_t6_distingue_indice_em_memoria_de_indexacao_externa(self):
+        metodos = r"""
+    protected function gravarControlado() { $this->preparar(); }
+    private function preparar() {
+        $porId = InfraArray::indexarArrInfraDTO($itens, 'IdItem');
+        $porNome = \InfraArray :: indexarArrInfraDTO($itens, 'Nome');
+        %s
+    }
+"""
+        for chamada in ("", "FeedSEIProtocolos::getInstance()->indexarFeeds();",
+                        "OutroInfraArray::indexarArrInfraDTO($itens);"):
+            with self.subTest(chamada=chamada):
+                fonte = self.rn_base(metodos % chamada)
+                _, resultado = self.run_auditor("rn", self.write("MdTsItemRN.php", fonte))
+                self.assertEqual({"T006"} if chamada else set(), self.codes(resultado))
 
     def test_rn_accepts_external_effect_after_controlled_return(self):
         methods = """
@@ -308,6 +467,65 @@ class MdTsAtividadeRN extends AtividadeRN
         self.assertEqual(2, process.returncode)
         self.assertIn("A003", self.codes(payload))
 
+    def test_auditoria_exige_recurso_metodo_e_dados_na_mesma_chamada(self):
+        for metodo, operacao, codigo in (("cadastrarControlado", "cadastrar", "A001"), ("listarConectado", "listar", "A003")):
+            recurso = f"'md_ts_item_{operacao}'"
+            for argumentos in (recurso, recurso + ", __METHOD__", recurso + ", null, $dto",
+                               recurso + ", __METHOD__, null", recurso + ", __METHOD__, []",
+                               recurso + " . '_extra', __METHOD__, $dto", "Outra::RECURSO, __METHOD__, $dto"):
+                with self.subTest(metodo=metodo, argumentos=argumentos):
+                    trecho = f"""
+    const RECURSO = {recurso};
+    protected function {metodo}($dto) {{
+        $texto = "validarAuditarPermissao({recurso}, __METHOD__, $dto)";
+        SessaoSEI::getInstance()->validarAuditarPermissao({argumentos});
+    }}
+"""
+                    _, resultado = self.run_auditor("rn", self.write("MdTsItemRN.php", self.rn_base(trecho)))
+                    self.assertIn(codigo, self.codes(resultado))
+
+    def test_pares_compartilham_recurso_inteiro_inclusive_constante_local(self):
+        for primario, secundario, sufixo, codigo in (
+            ("listarConectado", "contarConectado", "listar", "A003"),
+            ("consultarConectado", "bloquearControlado", "consultar", "A001"),
+        ):
+            for entidade in ("item", "outra"):
+                with self.subTest(par=(primario, secundario), entidade=entidade):
+                    fonte = self.rn_base(f"""
+    private const RECURSO = "md_ts_item_{sufixo}";
+    protected function {secundario}($dto) {{
+        SessaoSEI::getInstance()->validarAuditarPermissao('md_ts_{entidade}_{sufixo}', __METHOD__, [$dto]);
+    }}
+""").replace("consultarConectado", primario).replace("'md_ts_item_consultar'", "self::RECURSO")
+                    processo, resultado = self.run_auditor("rn", self.write("MdTsItemRN.php", fonte))
+                    self.assertEqual(set() if entidade == "item" else {codigo}, self.codes(resultado))
+                    self.assertEqual(0 if entidade == "item" else 2, processo.returncode, resultado)
+
+    def test_sigla_da_instituicao_nao_comprova_sigla_do_modulo(self):
+        for classe, recurso in (("MdAbcAnaCategoria", "md_ana_categoria_consultar"), ("PenItem", "pen_item_consultar")):
+            with self.subTest(classe=classe):
+                fonte = self.rn_base().replace("MdTsItem", classe).replace("md_ts_item_consultar", recurso)
+                processo, resultado = self.run_auditor("rn", self.write(classe + "RN.php", fonte))
+                self.assertEqual(1 if classe.startswith("Md") else 0, processo.returncode, resultado)
+                self.assertFalse(self.codes(resultado))
+
+    def test_constante_de_outra_classe_nao_comprova_recurso_local(self):
+        fonte = self.rn_base().replace("'md_ts_item_consultar'", "self::CONSULTAR")
+        fonte += "class Outra { const CONSULTAR = 'md_ts_item_consultar'; }\n"
+        _, resultado = self.run_auditor("rn", self.write("MdTsItemRN.php", fonte))
+        self.assertIn("A003", self.codes(resultado))
+
+    def test_recurso_de_outra_entidade_nao_comprova_a_sigla_da_escrita(self):
+        fonte = self.rn_base("""
+    const CADASTRAR = 'md_ana_categoria_cadastrar';
+    protected function cadastrarControlado($dto) {
+        SessaoSEI::getInstance()->validarAuditarPermissao(self::CADASTRAR, __METHOD__, $dto);
+    }
+""").replace("MdTsItem", "MdAbcAnaCategoria").replace("md_ts_item_consultar", "md_abc_item_consultar")
+        processo, resultado = self.run_auditor("rn", self.write("MdAbcAnaCategoriaRN.php", fonte))
+        self.assertEqual(1, processo.returncode, resultado)
+        self.assertEqual({"A001"}, self.codes(resultado, "avisos"))
+
     def test_rn_internal_helper_does_not_require_user_session(self):
         helper = """
     protected function sincronizarInterno($objDTO)
@@ -431,8 +649,8 @@ class MdTsAtividadeRN extends AtividadeRN
             self.rn_base().replace("MdTsItemRN", "MdTsWrongModuleRN").replace("MdTsItemBD", "MdTsWrongModuleBD").replace("md_ts_item_consultar", "md_zz_item_consultar"),
         )
         process, payload = self.run_auditor("rn", wrong_module)
-        self.assertEqual(2, process.returncode)
-        self.assertIn("A003", self.codes(payload))
+        self.assertEqual(1, process.returncode)
+        self.assertIn("A003", self.codes(payload, "avisos"))
 
         for sigla, class_prefix in (("ia", "MdIa"), ("apt", "MdApt")):
             with self.subTest(sigla=sigla):

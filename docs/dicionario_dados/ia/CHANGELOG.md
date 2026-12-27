@@ -2,8 +2,17 @@
 
 ## [1.6.0]
 
+### Adicionado
+
+- **Tabela `md_ia_inter_arq_gerado`**
+- **Tabela `seq_md_ia_inter_arq_gerado`** (sequencial nativo)
+
 ### Alterado
 
+- **Tabela `md_ia_adm_config_assist_ia`**
+  - **Colunas**
+    - **Nova `modelos_assistente`**: adicionada como `longtext NULL` no MySQL.
+    - **Nova `sin_gerar_arquivos`**: adicionada como `char(1) NULL`.
 - **Tabela `md_ia_interacao_chat`**
   - **Colunas**
     - **Nova `idx_md_ia_interacao_chat`**: adicionada como `tipoTextoGrande() NULL`.

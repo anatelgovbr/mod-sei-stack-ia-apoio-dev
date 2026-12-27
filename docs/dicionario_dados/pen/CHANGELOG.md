@@ -1,5 +1,27 @@
 # Changelog do Módulo Integração Tramita GOV.BR
 
+## [4.1.0]
+
+### Adicionado
+
+- **Tabela `md_pen_anexo_documento`**
+- **Tabela `md_pen_seq_anexo_documento`** (sequencial nativo)
+
+### Alterado
+
+- **Tabela `md_pen_componente_digital`**
+  - **Chaves estrangeiras**
+    - **Alterada `fk_md_pen_comp_dig_anexo`**: regra de exclusão: sem cláusula `ON DELETE` para `ON DELETE SET NULL`.
+  - **Índices**
+    - **Novo `i01_md_pen_comp_dig_anexo_imut`**: não único, sobre `id_anexo_imutavel`.
+    - **Novo `i02_md_pen_comp_dig_anexo`**: índice sobre `id_anexo`, criado ou obtido pela renomeação de um índice com a mesma composição; não único no MySQL.
+- **Tabela `md_pen_processo_eletronico`**
+  - **Índices**
+    - **Novo `i03_md_pen_proc_eletr_proced`**: índice sobre `id_procedimento`, criado ou obtido pela renomeação de um índice com a mesma composição; não único no MySQL.
+- **Tabela `md_pen_rel_doc_map_enviado`**
+  - **Índices**
+    - **Alterado `ak1_rel_doc_map_enviado`**: índice único sobre `id_serie`, criado ou recriado quando a cobertura anterior não era única.
+
 ## [3.7.0]
 
 ### Observações

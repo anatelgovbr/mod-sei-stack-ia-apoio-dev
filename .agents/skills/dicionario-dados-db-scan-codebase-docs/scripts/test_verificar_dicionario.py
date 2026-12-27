@@ -347,6 +347,50 @@ class TabelasColunasTest(unittest.TestCase):
         self.assertEqual(codigo, 1)
         self.assertIn("Titulo ou versao diverge", saida)
 
+    def test_raiz_confere_todos_os_pares_inclusive_em_subpastas(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for pasta in (Path(tmp, "primeiro"), Path(tmp, "grupo", "segundo")):
+                pasta.mkdir(parents=True)
+                (pasta / "dicionario_tabelas.md").write_text(DICIONARIO_TABELAS, encoding="utf-8")
+                (pasta / "dicionario_colunas.md").write_text(DICIONARIO_COLUNAS, encoding="utf-8")
+            argv = ["tabelas-colunas", "--raiz", tmp]
+            codigo, saida = rodar(argv)
+            self.assertEqual(codigo, 0, saida)
+
+            colunas = DICIONARIO_COLUNAS.replace("Armazena algo.", "**Armazena algo.**")
+            (pasta / "dicionario_colunas.md").write_text(colunas, encoding="utf-8")
+            codigo, saida = rodar(argv)
+            self.assertEqual(codigo, 1, saida)
+            self.assertIn(str(Path("grupo", "segundo")), saida)
+            self.assertIn("schema.tabela-a", saida)
+
+    def test_raiz_com_par_valido_reprova_pares_incompletos_dos_dois_lados(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for pasta, arquivos in (
+                ("a-sem-colunas", {"dicionario_tabelas.md": DICIONARIO_TABELAS}),
+                ("b-sem-tabelas", {"dicionario_colunas.md": DICIONARIO_COLUNAS}),
+                ("c-completo", {
+                    "dicionario_tabelas.md": DICIONARIO_TABELAS,
+                    "dicionario_colunas.md": DICIONARIO_COLUNAS,
+                }),
+            ):
+                alvo = Path(tmp, pasta)
+                alvo.mkdir()
+                for nome, texto in arquivos.items():
+                    (alvo / nome).write_text(texto, encoding="utf-8")
+
+            codigo, saida = rodar(["tabelas-colunas", "--raiz", tmp])
+            self.assertEqual(codigo, 2, saida)
+            self.assertIn(str(Path(tmp, "a-sem-colunas", "dicionario_colunas.md")), saida)
+            self.assertIn(str(Path(tmp, "b-sem-tabelas", "dicionario_tabelas.md")), saida)
+            self.assertIn("OK: dicionario_tabelas.md e dicionario_colunas.md consistentes.", saida)
+
+    def test_raiz_sem_pares_nao_aprova_cobertura_vazia(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            codigo, saida = rodar(["tabelas-colunas", "--raiz", tmp])
+            self.assertEqual(codigo, 2, saida)
+            self.assertIn("nenhum par de dicionarios", saida)
+
 
 class ChangelogTest(unittest.TestCase):
     def executar(self, changelog, dicionario=None, extra=None, arquivo=False):
@@ -646,9 +690,14 @@ class ChangelogTest(unittest.TestCase):
 ### Adicionado
 
 - **Tabela `seq_tabela`**
+- **Tabela `md_pen_seq_exemplo`**
 """
         codigo, saida = self.executar(texto, DICIONARIO_COLUNAS)
         self.assertEqual(codigo, 0, saida)
+
+        codigo, saida = self.executar(texto + "- **Tabela `md_pen_exemplo`**\n", DICIONARIO_COLUNAS)
+        self.assertEqual(codigo, 1, saida)
+        self.assertIn("md_pen_exemplo", saida)
 
 
 class DiffTest(unittest.TestCase):
