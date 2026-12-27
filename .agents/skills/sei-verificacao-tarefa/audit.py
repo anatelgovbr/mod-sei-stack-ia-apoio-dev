@@ -23,10 +23,11 @@ SKILL_NAME = "sei-verificacao-tarefa"
 # REGEX PATTERNS
 # ═══════════════════════════════════════════════════════════════
 
-RE_ID_TAREFA = re.compile(r"['\"]id_tarefa['\"]\s*=>\s*([^,\]\)\r\n]+)", re.IGNORECASE)
-RE_ID_TAREFA_MODULO = re.compile(r"['\"]id_tarefa_modulo['\"]\s*=>\s*([^,\]\)\r\n]+)", re.IGNORECASE)
-RE_SET_ID_TAREFA = re.compile(r"setNumIdTarefa\s*\(\s*(\d+)\s*\)")
-RE_SET_ID_TAREFA_MODULO = re.compile(r"setStrIdTarefaModulo\s*\(\s*(['\"])([^'\"]+)\1\s*\)")
+RE_CAMPO_DEFINICAO = re.compile(r"['\"]id_tarefa(_modulo)?['\"]\s*=>\s*([^,\]\)\r\n]+)", re.IGNORECASE)
+RE_SETTER_DEFINICAO = re.compile(
+    r"(\$\w+)\s*(?:=(?![=>])|->\s*(unSetTodos|setNumIdTarefa|setStrIdTarefaModulo|set\w*Atributos)\s*\()"
+)
+RE_LANCAMENTO = re.compile(r"\bEntradaLancarAndamentoAPI\b|->\s*lancarAndamento\s*\(", re.IGNORECASE)
 RE_MAP_PAIR = re.compile(r"(?<![\w'\"])\b(\d+)\s*=>\s*(['\"])(MD_[A-Z0-9_]+)\2")
 RE_DESCRICAO_VALOR = re.compile(r"['\"]DESCRICAO['\"]\s*=>\s*(['\"])(.*?)\1", re.DOTALL)
 RE_DESCRICAO_CONSTRUTOR = re.compile(r"['\"]DESCRICAO['\"]\s*,\s*(['\"])(.*?)\1", re.DOTALL)
@@ -49,9 +50,12 @@ RE_CHAMADA_SEQ_TAREFA = re.compile(
     r"getValorSequencia\s*\(\s*['\"]seq_tarefa['\"]\s*\)",
     re.IGNORECASE,
 )
-# Forma do core: recria a sequence a partir do proximo id, nos quatro bancos.
+# ScriptRN consulta o maximo ja gravado; criarSequencialNativa recebe o proximo valor.
 RE_REALINHA_PELO_CORE = re.compile(
-    r"criarSequencialNativa\s*\(\s*\\?['\"]seq_tarefa\b|atualizarSequencias\s*\(",
+    r"'(?:\\.|[^'\\])*'" r'|"(?:\\.|[^"\\])*"'  # Ignorar chamadas citadas em texto.
+    r"|(?P<atualiza>(?:->|\bScriptRN\s*::)\s*atualizarSequencias\s*\(\s*\))"
+    r"|(?:->|::)\s*criarSequencialNativa\s*\(\s*['\"]seq_tarefa['\"]\s*,\s*"
+    r"(?P<inicial>\$\w+|\d+)\s*(?P<incremento>\+\s*1)?\s*(?=[,)])",
     re.IGNORECASE,
 )
 # SQL proprio: o auditor nao le o valor, que pode ser o ultimo id gravado e colidir.
@@ -116,12 +120,15 @@ def record_end(content, start):
     stack = []
     pairs = {")": "(", "]": "[", "}": "{"}
     quote = None
+    escaped = False
     for index in range(start, len(content)):
         char = content[index]
         if quote:
-            if char == "\\":
-                continue
-            if char == quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
                 quote = None
             continue
         if char in "'\"`":
@@ -150,53 +157,51 @@ def parse_tarefas(content):
             return value[1:-1]
         return value.strip("'\"")
 
-    def has_description(segment):
-        match = RE_DESCRICAO_VALOR.search(segment) or RE_DESCRICAO_CONSTRUTOR.search(segment)
-        return bool(match and match.group(2).strip())
-
-    consumed_module_positions = set()
+    def nova_tarefa():
+        return {"id": None, "nome": None, "descr": False, "linha": None, "linha_nome": None}
 
     for match in RE_MAP_PAIR.finditer(content):
         tarefas.append({"id": int(match.group(1)), "nome": match.group(3), "descr": False, "linha": line(match.start()), "linha_nome": line(match.start())})
 
-    id_matches = list(RE_ID_TAREFA.finditer(content))
-    for match in id_matches:
-        end = record_end(content, match.end())
-        segment = content[match.end():end]
-        module_match = RE_ID_TAREFA_MODULO.search(segment)
-        if module_match:
-            consumed_module_positions.add(match.end() + module_match.start())
-        tarefas.append({
-            "id": parse_value(match.group(1)),
-            "nome": parse_value(module_match.group(1)) if module_match else None,
-            "descr": has_description(segment),
-            "linha": line(match.start()),
-            "linha_nome": line(match.end() + module_match.start()) if module_match else None,
-        })
+    # Campos do mesmo array compartilham o fechamento, qualquer que seja a ordem.
+    por_fim = {}
+    for match in RE_CAMPO_DEFINICAO.finditer(content):
+        fim = record_end(content, match.start())
+        campo, linha = ("nome", "linha_nome") if match.group(1) else ("id", "linha")
+        if fim not in por_fim or por_fim[fim][linha] is not None:
+            por_fim[fim] = nova_tarefa()
+            tarefas.append(por_fim[fim])
+        por_fim[fim][campo] = parse_value(match.group(2))
+        por_fim[fim][linha] = line(match.start())
 
-    for match in RE_ID_TAREFA_MODULO.finditer(content):
-        if match.start() not in consumed_module_positions:
-            tarefas.append({"id": None, "nome": parse_value(match.group(1)), "descr": False, "linha": None, "linha_nome": line(match.start())})
+    for padrao in (RE_DESCRICAO_VALOR, RE_DESCRICAO_CONSTRUTOR):
+        for match in padrao.finditer(content):
+            fim = record_end(content, match.start())
+            # DESCRICAO pode estar na lista de atributos da definicao.
+            while fim < len(content) and fim not in por_fim:
+                fim = record_end(content, fim + 1)
+            if fim in por_fim and match.group(2).strip():
+                por_fim[fim]["descr"] = True
 
-    consumed_setter_positions = set()
-    setter_matches = list(RE_SET_ID_TAREFA.finditer(content))
-    for index, match in enumerate(setter_matches):
-        end = setter_matches[index + 1].start() if index + 1 < len(setter_matches) else len(content)
-        segment = content[match.end():end]
-        module_match = RE_SET_ID_TAREFA_MODULO.search(segment)
-        if module_match:
-            consumed_setter_positions.add(match.end() + module_match.start())
-        tarefas.append({
-            "id": int(match.group(1)),
-            "nome": module_match.group(2) if module_match else None,
-            "descr": has_description(segment),
-            "linha": line(match.start()),
-            "linha_nome": line(match.end() + module_match.start()) if module_match else None,
-        })
-
-    for match in RE_SET_ID_TAREFA_MODULO.finditer(content):
-        if match.start() not in consumed_setter_positions:
-            tarefas.append({"id": None, "nome": match.group(2), "descr": False, "linha": None, "linha_nome": line(match.start())})
+    por_objeto = {}
+    for match in RE_SETTER_DEFINICAO.finditer(content):
+        var, metodo = match.groups()
+        if metodo in (None, "unSetTodos"):
+            por_objeto.pop(var, None)
+            continue
+        tarefa = por_objeto.setdefault(var, nova_tarefa())
+        valor = content[match.end():record_end(content, match.end())]
+        if metodo.endswith("Atributos"):
+            descricao = RE_DESCRICAO_VALOR.search(valor) or RE_DESCRICAO_CONSTRUTOR.search(valor)
+            tarefa["descr"] = bool(descricao and descricao.group(2).strip())
+            continue
+        campo, linha = ("id", "linha") if metodo == "setNumIdTarefa" else ("nome", "linha_nome")
+        if tarefa[linha] is not None:
+            tarefa = por_objeto[var] = nova_tarefa()
+        if tarefa["linha"] is None and tarefa["linha_nome"] is None:
+            tarefas.append(tarefa)
+        tarefa[campo] = parse_value(valor)
+        tarefa[linha] = line(match.start())
 
     return tarefas
 
@@ -316,6 +321,7 @@ def montar_cadastro(origem, atributos, posicao, line):
         "linha": line(posicao_id),
         "linha_nome": line(posicao_nome),
         "posicao_id": posicao_id,
+        "posicao_cadastro": posicao,
     }
 
 
@@ -438,6 +444,9 @@ def validar_k3_prefixo(tarefas):
     errors = []
     for t in tarefas:
         nome = t["nome"]
+        if t["id"] == 65 and "id_tipo" not in t and nome is None and t.get("linha_nome") is None:
+            # O lançamento da tarefa do core exige DESCRICAO (K7), sem identificador de módulo.
+            continue
         if nome is None:
             mensagem = (
                 f"id_tarefa_modulo nao literal ({t['nome_expr']}); confirme prefixo, tamanho e unicidade na revisao"
@@ -448,7 +457,7 @@ def validar_k3_prefixo(tarefas):
                 "mensagem": mensagem, "linha": t.get("linha_nome") or t.get("linha"),
             })
             continue
-        if not re.match(r'^MD_[A-Z0-9]+_[A-Z0-9_]+$', nome):
+        if not isinstance(nome, str) or not re.fullmatch(r"MD_[A-Z0-9]+_[A-Z0-9_]+", nome):
             errors.append({
                 "codigo": "K003",
                 "regra": "K3",
@@ -465,7 +474,7 @@ def validar_k4_tamanho(tarefas):
     for t in tarefas:
         if t["nome"] is None:
             continue
-        if len(t["nome"]) > 50:
+        if isinstance(t["nome"], str) and len(t["nome"]) > 50:
             errors.append({
                 "codigo": "K004",
                 "regra": "K4",
@@ -482,6 +491,8 @@ def validar_k6_duplicidade(tarefas):
     seen_ids = {}
     seen_names = set()
     for t in tarefas:
+        if t["id"] == 65 and "id_tipo" not in t:
+            continue  # Lancamentos da tarefa do core nao definem novos identificadores.
         if t["id"] is not None and t["id"] in seen_ids:
             errors.append({
                 "codigo": "K006",
@@ -505,31 +516,34 @@ def validar_k6_duplicidade(tarefas):
     return errors
 
 
-def vem_da_sequencia(expressao, content, posicao):
-    """Variavel cuja ultima atribuicao antes do uso e a chamada getValorSequencia('seq_tarefa'), sem alteracao depois."""
+def ultima_atribuicao(expressao, content, posicao):
+    """Valor e posicao da ultima atribuicao simples, se a variavel nao mudou depois."""
     if not re.fullmatch(r"\$\w+", expressao or ""):
-        return False
-    var = re.escape(expressao)
-    atribuicoes = list(re.finditer(var + r"\s*=(?![=>])([^;]*);", content[:posicao]))
-    if not atribuicoes or not RE_CHAMADA_SEQ_TAREFA.fullmatch(atribuicoes[-1].group(1).strip()):
-        return False
-    alteracao = var + r"\s*(?:\+\+|--|[-+*/.%]=)|(?:\+\+|--)\s*" + var
-    return not re.search(alteracao, content[atribuicoes[-1].end():posicao])
-
-
-def inteiro_da_variavel(expressao, content, posicao):
-    """Inteiro literal da ultima atribuicao da variavel antes do uso, sem alteracao depois; None se nao resolver."""
-    if not re.fullmatch(r"\$\w+", expressao or ""):
-        return None
+        return None, None
     var = re.escape(expressao)
     atribuicoes = list(re.finditer(var + r"\s*=(?![=>])([^;]*);", content[:posicao]))
     if not atribuicoes:
-        return None
-    valor = classificar_valor(atribuicoes[-1].group(1))
+        return None, None
     alteracao = var + r"\s*(?:\+\+|--|[-+*/.%]=)|(?:\+\+|--)\s*" + var
-    if valor["tipo"] != "int" or re.search(alteracao, content[atribuicoes[-1].end():posicao]):
-        return None
-    return valor["valor"]
+    if re.search(alteracao, content[atribuicoes[-1].end():posicao]):
+        return None, None
+    return classificar_valor(atribuicoes[-1].group(1)), atribuicoes[-1].start()
+
+
+def recria_com_proximo_id(content, recriacoes, numero, expressao, atribuicao):
+    """O inicio explicito pode ser conhecido antes do INSERT, sem consultar novamente a tabela."""
+    for chamada in recriacoes:
+        inicial, incremento = chamada.group("inicial", "incremento")
+        if inicial.startswith("$"):
+            valor, posicao = ultima_atribuicao(inicial, content, chamada.start())
+            if incremento and inicial == expressao and posicao is not None and posicao == atribuicao:
+                return True
+            if not valor or valor["tipo"] != "int":
+                continue
+            inicial = valor["valor"]
+        if numero is not None and int(inicial) + (1 if incremento else 0) > numero:
+            return True
+    return False
 
 
 def validar_cadastro_id(tarefas, content):
@@ -539,13 +553,35 @@ def validar_cadastro_id(tarefas, content):
     """
     errors = []
     warnings = []
-    realinha_pelo_core = bool(RE_REALINHA_PELO_CORE.search(content))
+    obtencoes = set()
+    ultima_atualizacao = -1
+    recriacoes = []
+    for chamada in RE_REALINHA_PELO_CORE.finditer(content):
+        if chamada.group("atualiza"):
+            ultima_atualizacao = chamada.start()
+        elif chamada.group("inicial"):
+            recriacoes.append(chamada)
     realinha_por_sql = bool(RE_REALINHA_POR_SQL.search(content))
-    for t in tarefas:
+    for t in sorted(tarefas, key=lambda tarefa: tarefa["posicao_cadastro"]):
         tipo = t["id_tipo"]
         base = {"id": t["id"], "nome": t["nome"], "linha": t["linha"]}
-        # Variavel com inteiro literal na ultima atribuicao vale como o literal no K1, com ou sem realinhamento.
-        numero = inteiro_da_variavel(t["id_expr"], content, t["posicao_id"]) if tipo == "expr" else t["id"]
+        numero = t["id"]
+        atribuicao = None
+        if tipo == "expr":
+            valor, atribuicao = ultima_atribuicao(t["id_expr"], content, t["posicao_id"])
+            if valor and valor["tipo"] in ("int", "seq"):
+                tipo, numero = valor["tipo"], valor["valor"]
+        if tipo == "seq":
+            # Chamadas diretas em tuplas diferentes do mesmo INSERT sao obtencoes independentes.
+            if atribuicao is None and t["origem"] == "INSERT":
+                continue
+            obtencao = atribuicao if atribuicao is not None else t["posicao_id"]
+            if obtencao in obtencoes:
+                errors.append({**base, "codigo": "K006", "regra": "K6",
+                               "linha": content.count("\n", 0, t["posicao_cadastro"]) + 1,
+                               "mensagem": "id_tarefa reutiliza a mesma obtencao de seq_tarefa em outro cadastro"})
+            obtencoes.add(obtencao)
+            continue
         if numero == 65:
             errors.append({**base, "id": numero, "codigo": "K001", "regra": "K1",
                            "mensagem": "tarefa 65 e do core; o modulo lanca andamento com ela e o atributo DESCRICAO, sem cadastra-la"})
@@ -555,8 +591,12 @@ def validar_cadastro_id(tarefas, content):
         elif tipo in ("ausente", "null", "str"):
             errors.append({**base, "codigo": "K001", "regra": "K1",
                            "mensagem": "cadastro sem id_tarefa numerico; a PK de TarefaDTO e informada"})
-        elif tipo in ("int", "expr") and not (realinha_pelo_core or vem_da_sequencia(t["id_expr"], content, t["posicao_id"])):
-            origem = f"fixo ({t['id']})" if tipo == "int" else f"calculado ({t['id_expr']})"
+        elif tipo in ("int", "expr"):
+            if ultima_atualizacao > t["posicao_cadastro"] or recria_com_proximo_id(
+                content, recriacoes, numero, t["id_expr"], atribuicao
+            ):
+                continue
+            origem = f"fixo ({numero})" if tipo == "int" else f"calculado ({t['id_expr']})"
             if realinha_por_sql:
                 warnings.append({**base, "codigo": "K008", "regra": "K8",
                                  "mensagem": f"id_tarefa {origem} com seq_tarefa ajustada por SQL proprio; confirme que a "
@@ -728,12 +768,14 @@ def is_tarefa_file(path):
     name = os.path.basename(path)
     if not (name.endswith('.php') or name.endswith('.php.example')):
         return False
-    if 'tarefa' in name.lower():
-        return True
+    pelo_nome = 'tarefa' in name.lower()
     try:
-        return bool(parse_cadastros(mask_php_comments(ler_conteudo(path))))
+        content = mask_php_comments(ler_conteudo(path))
     except OSError:
-        return False
+        return pelo_nome
+    if pelo_nome and not RE_LANCAMENTO.search(content):
+        return True
+    return bool(parse_cadastros(content) or (pelo_nome and parse_tarefas(content)))
 
 
 def run_audit(input_path, output_format='markdown', mode='adhoc'):

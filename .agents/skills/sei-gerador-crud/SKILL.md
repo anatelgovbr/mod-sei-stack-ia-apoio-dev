@@ -58,7 +58,7 @@ Use quando existir qualquer artefato pre-escrito sobre a entidade (spec, plano, 
 1. Ler o artefato disponivel e extrair: nome da tabela, colunas, relacoes FK, campo principal, labels de UI.
 2. Validar os nomes fisicos antes de propor o contrato:
    - PK gerada por sequence nativa: `id_<nome_tabela_completo>`
-   - FK: preferir o nome da PK da tabela de origem; nome diferente e aceito quando houver papeis distintos (origem e destino) e gera alerta
+   - FK na PK: repita o nome da chave referenciada em cada vínculo com destino distinto (cap. 5, linhas 42 a 44). Fora da PK, nomes por papel, como origem e destino, geram alerta para conferência.
    - Antes de gerar, confira `entidade.comentario`, `relacionamentos` e `relacionamentosNn`. Aplique `db02_contrato` conforme `sei-verificacao-banco-dados/references/padroes-manual-md.md`, seção DB02. Resolva pendências e desvios. Repita com o mesmo contexto no DTO gerado e no DDL do release.
 3. Se houver lacunas pontuais (ex: tamanho de coluna, artigo, tecla de atalho), perguntar apenas o que falta, em rodadas de no maximo 3 perguntas por vez, repetindo quantas rodadas forem necessarias ate nao restar nenhuma duvida obrigatoria.
 4. Construir o JSON internamente (nao mostrar ao usuario a menos que ele peca).
@@ -135,7 +135,7 @@ python3 .agents/skills/sei-verificacao-pagina/audit.py --input <saida>/<tabela>_
 python3 .agents/skills/sei-verificacao-banco-dados/audit.py --input <saida> --mode audit --type php --format markdown --exit-code
 ```
 
-Avisos esperados e aceitos: `P007` no cadastro (botoes Salvar e Cancelar sem `verificarPermissao`, mesmo idioma do core; a acao ja passou por `validarPermissao`) e `W001`/`DB09` (indice por FK, criado por `adicionarChaveEstrangeira` na Fase de Release). Depois dos auditores, rodar `sei-validacao-padrao` conforme `.agents/references/roteamento-de-skills.md`.
+Avisos esperados e aceitos: `P007` no cadastro (botoes Salvar e Cancelar sem `verificarPermissao`, mesmo idioma do core; a acao ja passou por `validarPermissao`) e `W001`/`DB09` em DTO isolado, quando falta prova da cobertura. No release, confirme o índice homônimo gerado pelo sexto argumento omitido ou `true` de `adicionarChaveEstrangeira`. Com `false` ou expressão dinâmica, rastreie a cobertura. Depois dos auditores, rodar `sei-validacao-padrao` conforme `.agents/references/roteamento-de-skills.md`.
 
 Conferencia manual complementar:
 - paginas usam `$strAcao = PaginaSEI::GET('acao')`, `validarPermissao($strAcao)` e `switch ($strAcao)`; nenhum `$_GET` ou `$_POST` direto.
@@ -150,6 +150,7 @@ Conferencia manual complementar:
 ## Fase de Release
 
 Executar esta fase apos os gates verdes em todos os arquivos gerados.
+Inclua o [Gate R7](../../references/gates-de-implementacao.md#gate-r7) no plano e aplique-o ao DDL final antes de concluir o release.
 
 ### Verificacao obrigatoria no mapa
 
@@ -157,7 +158,7 @@ Consultar `.agents/references/mapa-modulos-scripts.md` para o modulo-alvo:
 
 - **Modulo esta no mapa**: atualizacao dos scripts obrigatoria como parte desta skill. Nao perguntar se o desenvolvedor quer incluir release no escopo; informar que faz parte da entrega e perguntar apenas a versao-alvo quando nao estiver definida no contexto.
 - **Modulo nao esta no mapa**: verificar fisicamente em `sei/scripts/` e `sip/scripts/` (nomes podem divergir do padrao convencional). Se encontrado, tratar como mapeado. Se confirmada ausencia: oferecer criacao via `sei-gerador-scripts-release` e `sip-gerador-scripts-release`, conforme escopo.
-- **Modulo novo**: confirmar que existe a classe `Md<Sigla>Integracao.php` com `getVersao()`; sem ela o SEI nao carrega o modulo (`sei/web/SEI.php`). Sua criacao segue `sei-guardrails-modulo` (linha "Novo modulo" do roteamento).
+- **Modulo novo**: confirmar a classe de integração configurada e o arquivo PHP com o mesmo nome, incluindo a caixa. A classe estende `SeiIntegracao` e implementa `getNome()`, `getVersao()` e `getInstituicao()` com valores preenchidos. O registro usa a classe e o diretório correspondentes. A criação segue `sei-guardrails-modulo` (linha "Novo modulo" do roteamento).
 
 ### Quando os scripts existem: atualizacao incremental (obrigatoria)
 
@@ -210,6 +211,8 @@ Scripts novos completos estao fora do escopo desta skill. Orientar o desenvolved
 - O contrato JSON da entidade como insumo para modelagem inicial
 - Nome do modulo, instituicao e versao inicial desejada (`1.0.0` por padrao)
 
+Mantenha a entrega pendente até a fase delegada entregar os scripts exigidos por R1 e comprovar R7 no destino do módulo. Lint do CRUD não encerra o release.
+
 ---
 
 ## Validacoes obrigatorias antes de gerar
@@ -217,13 +220,13 @@ Scripts novos completos estao fora do escopo desta skill. Orientar o desenvolved
 O motor aplica todas com mensagem clara (sem traceback). Esquema completo em `examples/README.md`.
 
 1. JSON sintaticamente valido, com `entidade` (`tabela`, `singular`, `plural`, `artigo` em `o` ou `a`, `campoPrincipal`, `comentario`) e `colunas` nao vazia.
-2. CRUD simples: exatamente uma coluna com `chavePrimaria: true`, chamada `id_<tabela>`, e `regrasGeracao.campoSinAtivo` presente (`"sin_ativo"` ou `null`); N:N: exatamente duas PKs e `relacionamentosNn` com 2 entradas, cada uma com `classeInt` no formato `<Classe>INT` e `metodoInt` no formato `montarSelect<Campo>`.
+2. CRUD simples: exatamente uma coluna com `chavePrimaria: true`, chamada `id_<tabela>`, e `regrasGeracao.campoSinAtivo` presente (`"sin_ativo"` ou `null`); N:N: exatamente duas PKs e `relacionamentosNn` com 2 entradas, cada uma com `classeInt` no formato `<Classe>INT` e `metodoInt` no formato `montarSelect<Campo>`. Em ambos, inclua ao menos uma coluna fora da PK para que a alteração tenha um campo a gravar.
 3. `entidade.campoPrincipal` referencia uma coluna existente em `colunas`.
-4. Nomes fisicos: lowercase + digits + underscore, max 26 chars; tabela com prefixo `md_<sigla>_`.
+4. Nomes físicos em minúsculas, números e sublinhado, até 26 caracteres. Use `md_<sigla>_` com até três letras. Com PK gerada, limite a tabela a 23. A v1 aceita PK `int` ou `integer`.
 5. Tabela e todas as colunas possuem `comentario` negocial preenchido; toda coluna tem `obrigatorio` booleano.
    Textos exibidos (`singular`, `plural`, `comentario`, `rotulo`) aceitam apostrofo, que o motor escapa nos literais PHP e JavaScript; `"`, `\`, `<`, `>`, `&`, caractere de controle e `*/` sao rejeitados com mensagem.
 6. Tipos no subconjunto suportado: `int`, `integer`, `varchar`, `datetime`, `date`, `timestamp`, `char`, `numeric`. `timestamp` exige `dth_`; `date` nao aceita `dth_`; `sta_*` e rejeitado.
-7. `campoSinAtivo`, quando informado, e `sin_ativo` e a coluna existe com tipo `char`.
+7. `campoSinAtivo`, quando informado, exige `sin_ativo char(1)`. Para outros sinalizadores use `sin_* char(1)`. Em texto fixo, declare tamanho de 1 a 255. Para cada coluna `numeric`, informe `precisao` e `escala`, inclusive `escala: 0`. Confira os limites e a distinção entre coluna e projeção em `references/mapeamento-tipos-e-widgets.md`.
 8. Relacionamentos: `coluna` existe em `colunas`, `campoExibicao` informado como nome fisico de coluna, `tipoFk` coerente com `obrigatorio` da coluna; o helper `<Classe>INT::montarSelect<CampoExibicao>` existe em `web/int/` ou no `int/` do modulo (classe encontrada sem o metodo bloqueia; classe ausente gera alerta).
 9. `ui.ordemFormulario`, quando presente, contém toda coluna de formulário. Em `ui.campos.<coluna>.teclaAtalho` e `relacionamentosNn[]`, use uma letra de A a Z fora da lista de exclusão de `.agents/references/padrao-interacao-telas-sei.md`. A letra deve ser única no cadastro, inclusive entre campos e relações N:N. Reserve `S` e `A` para o cadastro e, em FK e N:N, também `N`, `X`, `T` e `R` para a lista. Em N:N, a primeira letra do rótulo vale quando a tecla estiver ausente e segue as mesmas regras.
 10. Nenhum dos 6 arquivos-alvo ja existe no diretorio de saida (no-overwrite).
@@ -253,7 +256,7 @@ O motor aplica todas com mensagem clara (sem traceback). Esquema completo em `ex
 | `numeric` + coluna `din_*` | `Din` | `din_custo` | `DinCusto` |
 | `numeric` sem `din_` | `Dbl` | `percentual` | `DblPercentual` |
 
-Normalizacao: prefixos semanticos (`num_`, `str_`, `din_`, `dbl_`, `dta_`, `dth_`) sao removidos antes do PascalCase para evitar duplicacao (ex: `dta_` nao vira `DtaDta`).
+Normalização: remova o prefixo semântico (`num_`, `str_`, `din_`, `dbl_`, `dta_`, `dth_`) antes do PascalCase. Confira a unicidade do nome sem prefixo de tipo entre atributos próprios e relacionados, inclusive o de escopo por unidade. A `InfraDTO` usa esse nome como chave. Confira também os identificadores dos controles e rótulos: `dta_inicio` e `dth_inicio`, por exemplo, gerariam o mesmo `txtInicio`.
 O discriminador `Dta` vs `Dth` e determinado pelo nome da coluna: prefixo `dth_` vira `Dth`; qualquer outro tipo de data vira `Dta`.
 
 Atributo relacionado (FK): `<CampoExibicao><SufixoDaFkSemId>`; `id_md_abc_projeto` + `identificacao` vira `StrIdentificacaoMdAbcProjeto` (igual ao gabarito) e `id_unidade_origem` + `sigla` vira `StrSiglaUnidadeOrigem`. A segunda FK para a mesma tabela recebe alias SQL (`unidade u2`, `u2.sigla`, `u2.id_unidade`).
@@ -314,7 +317,7 @@ Nenhuma das quatro vale para N:N. `unico` nao se aplica a PK nem a coluna de esc
 
 ### Quando ha PK composta (entidade N:N)
 
-Detectado automaticamente quando existem 2 colunas com `chavePrimaria: true`. O contrato **deve** incluir `relacionamentosNn` (array de 2 entradas):
+Confira duas PKs informadas, cada uma vinculada a uma FK por `coluna` e a um seletor por `tabelaReferencia` e `tabelaOrigem`. Preserve a ordem física da PK. Para papéis ambíguos, interrompa a geração. Aplique DB02 aos dois vínculos e ao nome tradicional ou ao conceito forte documentado. Use a mesma decisão no contrato, no DTO e no DDL. Confira DB03 separadamente. O contrato **deve** incluir `relacionamentosNn` (array de 2 entradas):
 
 ```json
 "relacionamentosNn": [
@@ -376,7 +379,7 @@ Diferencas em relacao ao CRUD simples:
 - `cadastrarControlado`, `alterarControlado` (com guards `isSet*()`), `excluirControlado`
 - `consultarConectado` e `bloquearControlado` com `_consultar`; `listarConectado` e `contarConectado` com `_listar`
 - Ancoras `//Regras de Negocio` nos metodos sem validador
-- Blocos de desativar/reativar/bloquear ativos ou comentados conforme `sin_ativo`
+- A v1 comenta `bloquearControlado` sem `sin_ativo` por escolha do gerador. O bloqueio independe de exclusão lógica. Ative o método se a operação precisar de lock, dentro da transação e com o recurso `_consultar`.
 
 ### INT
 - `extends InfraINT`

@@ -19,6 +19,8 @@ git diff --name-only HEAD~1 -- '*.php' | xargs -I{} php -l {}
 
 Exit code: `0` = PASS, qualquer outro = BLOCK.
 
+Confira também o capítulo 6 pelo quadro “Convencoes de nomenclatura, quadro completo” de `.agents/references/padrao-codificacao-php.md`. Compare nome e caixa de cada arquivo com a única classe ou interface declarada, quando houver. Revise a indentação e os identificadores alterados, preservando assinaturas herdadas. O lint e os auditores por artefato não comprovam essas convenções.
+
 ## Checks automatizados do módulo (quando aplicáveis)
 
 Executar na seguinte ordem quando os artefatos existirem:
@@ -28,8 +30,8 @@ Executar na seguinte ordem quando os artefatos existirem:
 | Páginas PHP | `python3 .agents/skills/sei-verificacao-pagina/audit.py --input <path> --exit-code` | 0=PASS, 1=WARN, 2=BLOCK |
 | Classes RN | `python3 .agents/skills/sei-verificacao-rn/audit.py --input <path> --exit-code` | 0=PASS, 1=WARN, 2=BLOCK |
 | DTO/BD/DDL | `python3 .agents/skills/sei-verificacao-banco-dados/audit.py --input <path> --exit-code` | 0=PASS, 1=WARN, 2=BLOCK |
-| Cadastro de tarefa (`TarefaDTO` ou `INSERT INTO tarefa`) | `python3 .agents/skills/sei-verificacao-tarefa/audit.py --input <script de release do módulo> --exit-code` | 0=PASS, 1=WARN, 2=BLOCK |
-| Controladores | `python3 .agents/skills/sei-verificacao-controladores/audit.py --input <path> --exit-code` | 0=PASS, 1=WARN, 2=BLOCK |
+| Cadastro de tarefa (`TarefaDTO` passado a `cadastrar` ou `INSERT INTO tarefa`) ou definição `*_tarefa.php` | `python3 .agents/skills/sei-verificacao-tarefa/audit.py --input <arquivo> --exit-code` | 0=PASS, 1=WARN, 2=BLOCK |
+| Controladores | `python3 .agents/skills/sei-verificacao-controladores/audit.py --input <path> --exit-code` | 0=PASS ou NOT_APPLICABLE, 1=WARN, 2=BLOCK |
 | PHP de módulo SEI novo ou alterado (reuso do core) | `python3 .agents/skills/sei-direcionador-integracao/audit.py --exit-code` | 0=PASS, 1=WARN, 2=BLOCK |
 
 Acione cada auditor somente quando o artefato correspondente existir no
@@ -37,6 +39,10 @@ escopo. Todos falham de forma fechada: entrada inexistente, tipo incompatível,
 diretório sem artefato elegível ou parser sem extração retornam `BLOCK` e exit
 code 2. `PASS` exige ao menos um artefato analisado; não existe opção para
 aceitar cobertura vazia.
+
+No lançamento isolado de andamento, confira manualmente os atributos conforme `sei-verificacao-tarefa`. Para a integração mínima do capítulo 2, registre `NOT_APPLICABLE` somente se o auditor comprovar ausência de porta de entrada. O código de saída zero, sozinho, não distingue esse caso de `PASS`.
+
+Quando a entrega alterar uma fonte de DDL ou um dicionário, aplique o [Gate R7](../../references/gates-de-implementacao.md#gate-r7). No verificador de dicionários, `1` indica divergência e bloqueia o alvo no gate.
 
 ## Recomendações (quando disponíveis no projeto ou no módulo)
 
@@ -59,44 +65,73 @@ vendor/bin/phpstan analyse -c phpstan.neon
 
 Sem o pacote ou sem os fontes do core, registrar a análise estática como verificação pendente, nunca como executada.
 
+Para upload, confira os limites e a validação no servidor em `.agents/references/padrao-ambiente-modulo.md`, seção “Upload de arquivo”.
+
 ## Interface visual
 
 Para interface criada ou alterada, inclusive HTML, CSS, JS e componentes por hook sem PHP alterado, aplique `.agents/references/padrao-acessibilidade-cores-sei.md`. Registre a cobertura dos esquemas e das superfícies afetadas separadamente do resultado dos auditores estáticos; sem evidência suficiente, informe a verificação pendente.
 
 Quando a mudança tocar `.js` ou `.css` próprios sob `modulos/**`, confirme que permanecem em ISO-8859-1, sem BOM, sem `U+FFFD` e **sem bytes não-ASCII em UTF-8 válido** (conforme `AGENTS.md`, seção "Qualidade Mínima", e `.agents/references/padrao-codificacao-php.md`, seção "Diagnostico de acento quebrado"), preservando bibliotecas de terceiros já versionadas em UTF-8 (ex.: `*/ws/swagger-ui/*`). Validar apenas "convertibilidade para `iso-8859-1`" não basta: um arquivo salvo em UTF-8 com acentos (`não`) decodifica e converte sem erro, mas renderiza mojibake (`nÃ£o`) sob `charset="iso-8859-1"`.
 
-Como `.gitattributes` e `sei-verificacao-pagina/audit.py` cobrem apenas `.php`, rode `file <arquivo>` em Linux/Git Bash (esperado `ASCII` ou `ISO-8859`, nunca `UTF-8` em assets próprios) ou o comando abaixo sobre arquivos modificados, em stage e não rastreados (para commit já criado, troque `HEAD` por `HEAD~1..HEAD` na listagem):
+Use o bloco na raiz do repositório. Por padrão, confira separadamente alterações em disco, arquivos novos e índice. Para revisar um commit, substitua a chamada por `python3 - HEAD~1 HEAD <<'PY'`. O segundo argumento identifica a árvore de destino. Inclua outros arquivos textuais próprios entregues pelo módulo em `extras`. Para dependências UTF-8 externas a `ws/swagger-ui/`, registre em `terceiros` o caminho exato, a prova de procedência e o carregamento em UTF-8. Em caso de dúvida, solicite essa prova antes de decidir.
 
 ```bash
 python3 - <<'PY'
-import pathlib, subprocess
-pats = [
-    "fontes/sei/src/main/php/sei/web/modulos/**/*.js",
-    "fontes/sei/src/main/php/sei/web/modulos/**/*.css",
-    "fontes/sei/src/main/php/sip/web/modulos/**/*.js",
-    "fontes/sei/src/main/php/sip/web/modulos/**/*.css",
-]
-files = sorted(set(
-    subprocess.check_output(["git", "diff", "--name-only", "HEAD", "--", *pats], text=True).splitlines()
-    + subprocess.check_output(["git", "diff", "--cached", "--name-only", "--", *pats], text=True).splitlines()
-    + subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "--", *pats], text=True).splitlines()
-))
-bad = []
-for f in files:
-    if "swagger-ui" in f or not pathlib.Path(f).is_file():
-        continue
-    raw = pathlib.Path(f).read_bytes()
-    if raw.startswith(b"\xef\xbb\xbf"):
-        bad.append((f, "BOM"))
-        continue
-    if any(b >= 0x80 for b in raw):
-        try:
-            raw.decode("utf-8")
-            bad.append((f, "UTF8_OU_FFFD"))
-        except UnicodeDecodeError:
-            pass
-print(f"ASSETS: {len(files)} ERROS: {bad}")
-raise SystemExit(1 if bad else 0)
+import pathlib, subprocess, sys
+
+extras = []
+terceiros = {}
+pats = [f"fontes/sei/src/main/php/{app}/web/modulos/**/*.{ext}"
+        for app in ("sei", "sip") for ext in ("js", "css")] + extras
+
+def git(*args):
+    return subprocess.check_output(["git", *args])
+
+def caminhos(*args):
+    return {p.decode("utf-8") for p in git(*args, "-z", "--", *pats).split(b"\0") if p}
+
+if len(sys.argv) == 3:
+    base, destino = sys.argv[1:]
+    origens = [(destino, caminhos("diff", "--name-only", base, destino),
+                {p.decode("utf-8") for p in git("ls-tree", "-rz", "--name-only", destino).split(b"\0") if p})]
+elif len(sys.argv) == 1:
+    disco = caminhos("diff", "--name-only") | caminhos("ls-files", "--others", "--exclude-standard")
+    origens = [("disco", disco, None),
+               ("índice", caminhos("diff", "--cached", "--name-only"), caminhos("ls-files"))]
+else:
+    raise SystemExit("Informe base e destino ou nenhum argumento")
+
+erros = 0
+for origem, arquivos, presentes in origens:
+    print(origem, len(arquivos), "caminhos")
+    for nome in sorted(arquivos):
+        arquivo = pathlib.Path(nome)
+        if presentes is not None and nome not in presentes or origem == "disco" and not arquivo.exists():
+            print(origem, nome, "removido")
+            continue
+        if origem == "disco":
+            raw = arquivo.read_bytes()
+        else:
+            prefixo = "" if origem == "índice" else origem
+            raw = git("show", f"{prefixo}:{nome}")
+        if "/ws/swagger-ui/" in nome or terceiros.get(nome):
+            print(origem, nome, "terceiro", terceiros.get(nome, "ws/swagger-ui"))
+            continue
+        motivo = ""
+        if raw.startswith(b"\xef\xbb\xbf"):
+            motivo = "BOM"
+        elif b"\xef\xbf\xbd" in raw:
+            motivo = "U+FFFD"
+        elif not raw.isascii():
+            try:
+                raw.decode("utf-8")
+            except UnicodeDecodeError:
+                pass
+            else:
+                motivo = "UTF-8 válido com bytes não ASCII, conferir texto e carregamento"
+        print(origem, nome, motivo or "ASCII ou Latin-1")
+        erros += bool(motivo)
+raise SystemExit(1 if erros else 0)
 PY
 ```
 
@@ -128,38 +163,49 @@ Aproveite as evidências de `webapp-testing` apenas nos cenários efetivamente e
 
 ## PHP 8 e InfraErroPHP (diagnóstico)
 
-- Warnings comuns (ex.: acesso a índice inexistente) podem virar erro.
-- Em dev, pode-se configurar tratamento via grupo `InfraErroPHP` no `ConfiguracaoSEI.php` e consultar ocorrências em **Infra > Erros do PHP** (`infra_erro_php`).
+Em `SEI.php`, o SEI ignora por padrão `W_UNDEFINED_ARRAY_KEY`, `W_UNDEFINED_VARIABLE`, `W_UNDEFINED_PROPERTY` e `W_TRYING_TO_ACCESS_ARRAY_OFFSET`. Consulte o capítulo 3, seção InfraErroPHP, para as constantes. Em `Infra.php`, o padrão para outros warnings é lançar `Exception`. A configuração efetiva pode sobrescrever a ação. Confira o nível e o tratamento antes de interpretar a ausência de log.
+
+`T_IGNORAR` descarta a ocorrência. `T_LANCAR_EXCECAO` interrompe o fluxo. `T_REGISTRAR` registra uma ocorrência por tipo, arquivo e linha. `T_CONTABILIZAR` incrementa a contagem. Compare repetições na mesma linha e em outra em Infra > Erros do PHP, tabela `infra_erro_php`. Consulte a configuração autorizada e solicite diagnóstico ao responsável pelo ambiente. Para alterações de configuração, aplique o guardrail de Core de `AGENTS.md`.
 
 ## Debug desligado
 
-Debug ligado para depurar não chega à entrega, porque compromete desempenho e segurança. Confira as linhas PHP acrescentadas pelo diff:
+Debug ligado para depurar não chega à entrega, porque compromete desempenho e segurança. Confira as chamadas nos arquivos PHP alterados, inclusive em arquivos novos e no índice. Revise cada ocorrência para separar código ativo, comentários e exemplos.
 
 ```bash
-git diff -U0 HEAD -- '*.php' | grep -anE '^\+.*(setBolLigado\(true\)|setBolDebugInfra\(true\)|setBolEcho\(true\)|montarAreaDebug\(\))'
+python3 - <<'PY'
+import pathlib, re, subprocess
+
+def caminhos(*args):
+    raw = subprocess.check_output(["git", *args, "-z", "--", "*.php"])
+    return {p.decode("utf-8") for p in raw.split(b"\0") if p}
+
+novos = caminhos("ls-files", "--others", "--exclude-standard")
+for origem, arquivos in (("disco", caminhos("diff", "--name-only") | novos),
+                         ("índice", caminhos("diff", "--cached", "--name-only", "--diff-filter=ACMR"))):
+    for nome in sorted(arquivos):
+        if origem == "disco" and not pathlib.Path(nome).is_file():
+            continue
+        raw = (pathlib.Path(nome).read_bytes() if origem == "disco"
+               else subprocess.check_output(["git", "show", ":" + nome]))
+        for m in re.finditer(rb"(?:setBol(?:Ligado|DebugInfra|Echo)\s*\(\s*true|montarAreaDebug\s*\()\s*\)", raw, re.I):
+            print(origem, nome, raw.count(b"\n", 0, m.start()) + 1, m[0].decode("ascii"))
+PY
 ```
 
-Cada linha encontrada sai da entrega ou volta a ficar comentada, como no modelo de página do manual. A exceção é o agendamento que liga o debug para gravar o resultado com `LogSEI`, com `setBolDebugInfra(false)` e `setBolEcho(false)`, no padrão dos agendamentos do módulo.
+Desligue o debug ou comente a chamada ativa antes da entrega. Preserve as opções anteriores da sessão, inclusive na saída excepcional. A exceção é o agendamento que liga o debug para gravar o resultado com `LogSEI`, com `setBolDebugInfra(false)` e `setBolEcho(false)`, no padrão dos agendamentos do módulo.
 
 ## Critérios de resultado
 
 | Resultado | Significado | Ação |
 |---|---|---|
 | PASS (exit 0) | Todos os checks verdes | Prosseguir |
+| NOT_APPLICABLE (exit 0 no auditor de controladores) | Ausência comprovada de porta de entrada | Registrar a justificativa sem contar como PASS |
 | WARN (exit 1) | Avisos sem bloqueio | Registrar e decidir |
 | BLOCK (exit 2) | Erros bloqueantes | Corrigir antes de entregar |
 
 ## Saída esperada
 
 Registro do que foi validado (comandos executados + evidência de smoke) no PR ou no README do módulo.
-
-## InfraErroPHP: warnings ignorados e registro de erro
-
-Por padrao o SEI **ignora** os erros `$W_UNDEFINED_ARRAY_KEY`, `$W_UNDEFINED_VARIABLE`, `$W_UNDEFINED_PROPERTY` e equivalentes. Em desenvolvimento isso esconde defeito real de codigo PHP 8.
-
-Para ver esses warnings durante o desenvolvimento, ajustar o grupo `InfraErroPHP` no `ConfiguracaoSEI.php` do ambiente local, nunca no ambiente compartilhado.
-
-Quando o tratamento `InfraErroPHP::$T_REGISTRAR` estiver ativo, o erro e gravado na tabela `infra_erro_php`, consultavel pelo menu correspondente. Conferir essa tabela apos rodar o fluxo e parte do smoke de um modulo novo.
 
 ## Dependências de registros do core
 

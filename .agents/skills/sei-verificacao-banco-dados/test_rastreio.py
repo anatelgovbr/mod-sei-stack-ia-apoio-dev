@@ -30,7 +30,7 @@ $m->adicionarChaveEstrangeira('fk_md_ts_itens_pai','md_ts_itens',['id'],'pai',['
                 (",false", "$m->processarIndicesChavesEstrangeiras(['md_ts_item']);", 0),
                 (",false", "$m->processarIndicesChavesEstrangeiras(null,['fk_ts']);", 1),
                 (",false", "$m->criarIndice('md_ts_item','fk_ts',['b','a']);", 1),
-                (",false", "$m->criarIndice('md_ts_item','i01_outro',['d']);", 1),
+                (",false", "$m->criarIndice('md_ts_item','i01_md_ts_item',['d']);", 1),
                 (",false", "$m->criarIndice('md_ts_item','fk_ts',['a','b','c']);", 0)]:
             with self.subTest(opcao=opcao, depois=depois):
                 self.assertEqual(qtd, len(sinais(fk % opcao + depois, "DB09")))

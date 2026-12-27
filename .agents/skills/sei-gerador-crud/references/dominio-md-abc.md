@@ -88,7 +88,7 @@ Cobre 5 entidades: standalone, 1:N, 1:N (2º nível), 1:1 e N:N.
 | cargo | varchar | 50 | Sim | - | - | - |
 | email | varchar | 100 | Não | - | - | - |
 
-**Constraint de unicidade:** `ak_md_abc_responsavel_contrato` em `id_md_abc_contrato`, garante o 1:1.
+**Constraint de unicidade:** `ak_md_abc_responsavel_contrato` garante o 1:1. O sufixo `contrato` abrevia `id_md_abc_contrato` para respeitar 30 bytes. Registre essa correspondência na revisão DB11.
 
 **Labels UI:**
 
@@ -102,6 +102,8 @@ Cobre 5 entidades: standalone, 1:N, 1:N (2º nível), 1:1 e N:N.
 ---
 
 ### md_abc_rel_contrato_proj
+
+`proj` abrevia `projeto`. Nos nomes de FK e índices homônimos, `c` identifica `md_abc_contrato` e `p` identifica `md_abc_projeto`. O limite de 30 bytes exige essas abreviações. Verifique cada destino no DDL.
 **Tipo:** N:N → md_abc_contrato + md_abc_projeto (PK composta)
 **Artigo:** a | **Singular:** Associação | **Plural:** Associações | **Campo principal:** `id_md_abc_contrato` (exibe `numero` via JOIN)
 

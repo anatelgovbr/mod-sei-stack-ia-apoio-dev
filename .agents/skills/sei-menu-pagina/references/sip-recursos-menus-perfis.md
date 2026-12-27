@@ -25,7 +25,7 @@ Antes de criar qualquer recurso, menu ou perfil, verificar se já existe estrutu
 no módulo. Inspecionar:
 
 ```
-fontes/sei/src/main/php/sei/web/modulos/<inst>/<modulo>/menu/
+fontes/sei/src/main/php/sei/web/modulos/[<inst>/]<modulo>/menu/
 ```
 
 E os scripts de instalação já existentes em:
@@ -38,8 +38,8 @@ Nunca duplicar recursos, menus ou perfis já cadastrados nos scripts de release.
 ## 1) Recurso (SIP)
 
 - Criar recurso em **Recursos > Novo**.
-- Convenção obrigatória: `md_<instituicao/modulo>_<acao>` (tudo minúsculo, sem acento).
-  - Exemplo: `md_anatel_sdd_listar`, `md_anatel_sdd_cadastrar`
+- Use `md_<sigla>_<recurso>` em minúsculas, sem acento. Para CRUD, siga a seção "Convencao de nomenclatura de recursos" de `.agents/references/padrao-auditoria-sip-sei.md`.
+  - Exemplo: `md_sdd_item_listar`, `md_sdd_item_cadastrar`.
 - Diferença consciente em relação ao manual: o manual recomenda o prefixo `MD_<instituição/módulo>` também para recurso. Este repositório usa minúsculo em recurso e reserva maiúsculo para perfil. A escolha é deliberada e vale para todos os módulos.
 - O recurso deve ser registrado no script de instalação/upgrade do SIP.
 
@@ -64,8 +64,8 @@ Nunca duplicar recursos, menus ou perfis já cadastrados nos scripts de release.
 ## 3) Perfil (SIP)
 
 - Criar perfil em **Perfis > Novo**.
-- Convenção obrigatória: `MD_<INSTITUICAO/MODULO>` (maiúsculo).
-  - Exemplo: `MD_ANATEL_SDD`
+- Convenção obrigatória: `MD_<SIGLA>_<RECURSO>` (maiúsculo).
+  - Exemplo: `MD_SDD_ADMINISTRADOR`.
 - Perfil deve ser registrado no script de instalação/upgrade do SIP.
 
 ---
@@ -75,7 +75,7 @@ Nunca duplicar recursos, menus ou perfis já cadastrados nos scripts de release.
 1. Adicionar o recurso e item de menu no perfil em **Perfis > Montar**.
 2. Atribuir a permissão ao perfil criado, no SIP, pelo menu **Permissão > Nova**.
 3. Atribuir o perfil a usuários/unidades conforme política da instalação.
-4. Re-login no SEI para o menu aparecer.
+4. Quem já está logado deve entrar novamente no SEI após alteração de perfil ou permissão. Confira o menu e, para operações auditadas, a trilha em Infra/Auditoria.
 
 ---
 
@@ -92,9 +92,9 @@ skill principal:
 
 ## Checklist antes de concluir
 
-- [ ] Recurso criado com convenção `md_<inst/mod>_<acao>`
+- [ ] Recurso criado com convenção `md_<sigla>_<recurso>`
 - [ ] Recurso registrado no script SIP de release
-- [ ] Perfil criado com convenção `MD_<INST/MOD>`
+- [ ] Perfil criado com convenção `MD_<SIGLA>_<RECURSO>`
 - [ ] Perfil registrado no script SIP de release
 - [ ] Item de menu vinculado ao recurso
 - [ ] Ícone SVG adicionado (se menu interno)

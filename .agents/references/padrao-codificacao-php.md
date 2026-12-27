@@ -1,7 +1,6 @@
 # Padrão de Codificação PHP — Convenções SEI/TRF4
 
-Convenções específicas do ecossistema SEI adotadas pelo TRF4. Não cobre regras gerais de PHP
-(PSR, formatação de blocos, indentação etc.) que o modelo já conhece.
+Convenções específicas do ecossistema SEI adotadas pelo TRF4, inclusive a indentação prevista no Manual 6.
 
 ---
 
@@ -9,7 +8,7 @@ Convenções específicas do ecossistema SEI adotadas pelo TRF4. Não cobre regr
 
 Todo arquivo PHP do SEI deve seguir esta ordem de seções:
 
-1. Bloco de identificação
+1. Bloco de identificação, quando exigido pela instituição
 2. Seção de *includes*
 3. Declarações de classe ou interface
 4. Instanciação de classes e processamentos
@@ -20,7 +19,7 @@ Todo arquivo PHP do SEI deve seguir esta ordem de seções:
 
 ## Bloco de Identificação
 
-Todo arquivo deve iniciar com o bloco de cabeçalho da instituição:
+Quando a instituição exigir cabeçalho, mantenha o bloco de identificação no início do arquivo. O exemplo abaixo usa o formato do TRF4.
 
 ```php
 /*
@@ -39,8 +38,7 @@ Todo arquivo deve iniciar com o bloco de cabeçalho da instituição:
 
 ## Nomenclatura de Classes de Módulo SEI
 
-Classes criadas em módulos SEI devem usar o prefixo `Md` seguido da sigla da instituição
-e do módulo, em PascalCase:
+Para classes novas, use `Md` seguido da sigla da instituição e do nome em PascalCase (capítulo 6). A sigla do módulo usada no SIP pode ser diferente. Confira o recurso no cadastro, não apenas pelo nome da classe.
 
 ```
 MdAbcPedido
@@ -49,7 +47,7 @@ MdRiClassificacao
 
 ### Nome do arquivo igual ao nome da classe
 
-A classe e salva em arquivo com o mesmo nome, incluindo a caixa. A classe `AbcExemploIntegracao` mora em `AbcExemploIntegracao.php`, e `MdAbcPedidoRN` mora em `MdAbcPedidoRN.php`.
+Cada classe e interface ocupa um arquivo com nome e caixa idênticos à declaração. O capítulo 2 exemplifica `AbcExemploIntegracao.php`. Na árvore local, `abc/exemplo` usa `MdAbcExemploIntegracao.php`. O carregador exige a classe configurada e seu arquivo homônimo, não o prefixo `Md`. Para uma RN, `MdAbcPedidoRN` fica em `MdAbcPedidoRN.php`.
 
 Vale para toda classe do módulo, não só para a de integração. Em servidor Linux o sistema de arquivos diferencia maiúsculas de minúsculas, então divergência de caixa quebra o carregamento em produção mesmo funcionando em ambiente local com sistema de arquivos insensível.
 
@@ -277,6 +275,10 @@ tblAcordaosPublicados
 txtNomeParte
 ```
 
+Em C6, a tabela indica `ifr` e o exemplo usa `ifrmArvore`. Use `ifrArvore` como em `sei/web/arvore_visualizar.php`. A grafia do exemplo por si só não justifica bloqueio. Os prefixos `fra`, `rst` e `lbl` complementam o quadro do manual na convenção local.
+
+Distinga o ID do controle, como `hdnIdCidade`, da chave HTTP exigida pelo contrato, como `id_cidade`, e da coluna física, como `id_md_abc_cidade`. Preserve identificadores técnicos fixos, assinaturas herdadas e nomes de integração exigidos pelo core.
+
 ## Diagnostico de acento quebrado
 
 Antes de mexer no conteudo do arquivo, conferir as duas causas possiveis, nesta ordem:
@@ -290,17 +292,17 @@ Nao assumir `UTF-8` como padrao implicito do projeto. O erro mais comum e corrig
 
 | Elemento | Regra |
 |---|---|
-| Nome de arquivo | Apenas letras minusculas, numeros e sublinhado, mais a extensao |
-| Um arquivo por classe | Classe ou interface usa arquivo individual, com o nome do arquivo obrigatoriamente igual ao da classe |
+| Arquivo procedural | Letras minúsculas, números e sublinhado, mais `.php`. Exemplo `md_abc_pedido_lista.php` |
+| Classe ou interface | Um arquivo por declaração, com nome e caixa exatos e extensão `.php`. Exemplos `MdAbcPedidoDTO.php`, `MdAbcPedidoInterface.php` e `MdAbcExemploIntegracao.php` |
 | Indentacao | De dois a quatro espacos por nivel. **Nunca tabulacao** |
-| Nome de classe | Substantivo no singular, prefixo `Md` mais a sigla da instituicao e do modulo, em PascalCase |
-| Sem preposicoes | Nao usar preposicao nos nomes |
+| Nome de classe | Substantivo no singular, prefixo `Md` mais a sigla da instituição, em PascalCase |
+| Preposições | Suprima preposições no nome da classe, como em `MdAbcRequisicaoPagamento` |
 | Constantes | Todas as letras em maiúsculo; termos compostos separados pelo caractere sublinhado (ex.: `MD_ABC_CONSUMO_MINIMO`) |
 | Metodos | Verbo no infinitivo em camelCase (primeira palavra em minúsculas, segunda em diante com inicial maiúscula; sem sublinhado; ex.: cadastrar, calcularJuros) |
-| Atributos e variaveis | Prefixo mais qualificador com a primeira letra em maiúscula e as demais em minúsculas; em termos compostos, primeira letra de cada termo em maiúscula e as demais em minúsculas (**não deve utilizar o caractere sublinhado**) |
-| Elementos HTML | Prefixo mais qualificador com a primeira letra em maiúscula e as demais em minúsculas; em termos compostos, primeira letra de cada termo em maiúscula e as demais em minúsculas (**não deve utilizar o caractere sublinhado**) |
+| Atributos e variaveis | Prefixo de tipo mais qualificador que descreve o significado, como `numIdadeMinima`, com a primeira letra em maiúscula e as demais em minúsculas; em termos compostos, primeira letra de cada termo em maiúscula e as demais em minúsculas (**não deve utilizar o caractere sublinhado**) |
+| Elementos HTML | Prefixo do controle mais qualificador que descreve o propósito, como `txtNome`, `sbmSalvar` ou `hdnIdCidade`, com a primeira letra em maiúscula e as demais em minúsculas; em termos compostos, primeira letra de cada termo em maiúscula e as demais em minúsculas (**não deve utilizar o caractere sublinhado**) |
 
-O prefixo `md` seguido da sigla vale para classes, recursos e tabelas; para parâmetros (`MODULO_<NOME_DO_MODULO>_`) e cache/configuração (`MD_<instituicao/modulo>`), siga `.agents/references/padrao-classes-sistema-sei.md`; para atributos de sessão (`MD_<SIGLA>_`), siga a seção "Atributos de Sessão" acima.
+Para recursos e tabelas, use `md_<sigla>_` com a sigla do módulo. Para parâmetros (`MODULO_<NOME_DO_MODULO>_`) e cache/configuração (`MD_<instituicao/modulo>`), siga `.agents/references/padrao-classes-sistema-sei.md`; para atributos de sessão (`MD_<SIGLA>_`), siga a seção "Atributos de Sessão" acima.
 
 ## InfraException
 
@@ -311,4 +313,6 @@ O prefixo `md` seguido da sigla vale para classes, recursos e tabelas; para par�
 - `$objInfraException->lancarValidacao($strDescricao)`: lança imediatamente uma única crítica.
 - `$objInfraException->adicionarValidacao($strDescricao)`: acumula uma crítica sem interromper o fluxo.
 - `$objInfraException->contemValidacoes()`: indica se há críticas acumuladas.
-- `$objInfraException->lancarValidacoes()`: lança todas as críticas acumuladas de uma vez.
+- `$objInfraException->lancarValidacoes()`: lança todas as críticas acumuladas de uma vez. Sem críticas, retorna normalmente.
+
+`lancarValidacao` substitui a lista anterior. Para reunir duas críticas, use `adicionarValidacao` duas vezes e finalize com `lancarValidacoes`. Encadeie a causa com `new InfraException($strDescricao, $e)` e propague até o cliente. Na página, use `PaginaSEI::getInstance()->processarExcecao($e)`. Para warnings, consulte o diagnóstico de `sei-validacao-padrao`.

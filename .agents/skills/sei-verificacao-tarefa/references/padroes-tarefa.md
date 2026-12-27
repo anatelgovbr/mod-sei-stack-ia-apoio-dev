@@ -10,8 +10,7 @@ Seção "Andamentos".
 **Severidade:** Erro
 **Base:** Manual SEI MD §Considerações Prévias / Tarefa Módulo
 
-O identificador numérico `id_tarefa` deve ser maior ou igual a 1000. Valores
-menores são reservados para tarefas do core do SEI, exceto 65.
+O identificador numérico `id_tarefa` de uma tarefa de módulo deve ser maior ou igual a 1000. A exceção da tarefa 65 vale apenas para lançamento (K7).
 
 **Conforme:**
 ```php
@@ -81,8 +80,9 @@ O valor textual de `id_tarefa_modulo` tem limite de **50 caracteres**.
 **Severidade:** Erro
 **Base:** Manual SEI MD §Considerações Prévias
 
-`id_tarefa` e `id_tarefa_modulo` devem ser únicos em suas respectivas
-dimensões. Duplicidade causa sobreposição de comportamento.
+Cada tarefa própria tem `id_tarefa` e `id_tarefa_modulo` únicos. O lançamento de andamento reutiliza uma tarefa existente, por isso repetir o lançamento da 65 não gera duplicidade.
+
+Obtenha um novo valor de `seq_tarefa` para cada cadastro. O auditor aponta `K006` quando dois cadastros usam a mesma atribuição da variável de ID ou o mesmo valor mantido no `TarefaDTO`. Uma nova chamada por item, inclusive por tupla de `INSERT`, gera outro ID.
 
 **Conforme:**
 ```php
@@ -105,7 +105,7 @@ dimensões. Duplicidade causa sobreposição de comportamento.
 
 A tarefa 65 é do core: atualização do andamento com texto livre (`TarefaRN::$TI_ATUALIZACAO_ANDAMENTO`). É a única tarefa abaixo de 1000 que o módulo pode lançar, sempre com o atributo `DESCRICAO` preenchido com o texto do andamento. O módulo nunca cadastra a 65; para andamento próprio, cadastra tarefa com `id_tarefa_modulo` (K1, K3).
 
-Na lista de definição `*_tarefa.php` lida pelo auditor, a entrada 65 representa esse lançamento e exige `DESCRICAO` não vazio.
+Na lista de definição `*_tarefa.php` lida pelo auditor, a entrada 65 representa esse lançamento e exige `DESCRICAO` não vazio. K3 dispensa `id_tarefa_modulo` nesse caso. Se informado, o identificador continua sujeito à validação.
 
 **Conforme:**
 ```php
@@ -148,7 +148,12 @@ A parte mais esquecida do procedimento é a atualização da sequência no final
 
 **Não conforme:** inserir com id calculado e não atualizar `seq_tarefa`. A próxima inserção que usar a sequência colide com o id já gravado.
 
-**Verificação automática:** no cadastro por `TarefaDTO` ou `INSERT INTO tarefa`, o auditor aceita sem realinhamento o id vindo de `getValorSequencia('seq_tarefa')`, direto ou por variável cuja última atribuição antes do uso é essa chamada. Id fixo ou calculado passa quando o arquivo recria `seq_tarefa` por `criarSequencialNativa('seq_tarefa', ...)` ou por `ScriptRN::atualizarSequencias()`. Com ajuste por SQL próprio (`CREATE SEQUENCE`, `ALTER`, `INSERT INTO seq_tarefa`, `DBCC CHECKIDENT` ou `setval`), o auditor dá aviso, porque não lê o valor que o SQL grava: confira na revisão que a sequence começa no último id gravado mais 1 nos quatro bancos. Sem nenhum desses ajustes, dá erro. A ordem entre cálculo, realinhamento e cadastro fica para a revisão.
+**Verificação automática:** no cadastro por `TarefaDTO` ou `INSERT INTO tarefa`, o auditor aceita o ID de `getValorSequencia('seq_tarefa')` por chamada direta ou pela última atribuição da variável antes do uso. Para ID fixo ou calculado, distingue dois mecanismos:
+
+- `ScriptRN::atualizarSequencias()` consulta o maior ID já gravado. A chamada precisa aparecer depois de `cadastrar()` ou do `INSERT`, não apenas depois do setter. A declaração do método não executa o ajuste.
+- `criarSequencialNativa('seq_tarefa', $numInicial)` recebe o valor inicial. O auditor reconhece um número acima do ID gravado ou o próprio ID calculado mais 1, como `$numIdTarefa + 1`. Se o próximo valor já for conhecido, a recriação pode aparecer antes da gravação. Confira o contrato em `InfraIBanco.php`, método `criarSequencialNativa`, e o cálculo em `ScriptRN.php`, método `atualizarSequenciasConectado`.
+
+Sem evidência de realinhamento, o auditor bloqueia o cadastro. Ajuste por SQL próprio (`CREATE SEQUENCE`, `ALTER`, `INSERT INTO seq_tarefa`, `DBCC CHECKIDENT` ou `setval`) gera aviso. Confira na revisão o fluxo de execução e se o próximo valor corresponde ao maior ID gravado mais 1 nos quatro bancos. O auditor verifica a ordem no texto, não a execução de laços, condições ou métodos.
 
 ---
 

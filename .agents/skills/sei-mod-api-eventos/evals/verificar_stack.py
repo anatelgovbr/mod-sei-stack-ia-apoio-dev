@@ -398,11 +398,11 @@ class CoerenciaManuaisCap1a6Test(unittest.TestCase):
             exemplos = base / 'examples'
             checklists.mkdir()
             exemplos.mkdir()
-            (checklists / 'bad.md').write_text('- [ ] `montarDTO()` implementado.\n', encoding='utf-8')
-            (checklists / 'ok.md').write_text('- [ ] `montar()` implementado (divergência consciente: manual cita `montarDTO()`).\n', encoding='utf-8')
+            (checklists / 'bad.md').write_text('- [ ] `montarDTO()` implementado.\nO manual exige montarDTO().\n', encoding='utf-8')
+            (checklists / 'ok.md').write_text('- [ ] `montar()` implementado conforme o manual.\n', encoding='utf-8')
             (exemplos / 'BadDTO.php').write_text('<?php class BadDTO { public function  &montarDTO() {} }\n', encoding='utf-8')
             achados = self._encontrar_montar_dto(checklists, exemplos)
-            self.assertEqual(2, len(achados), achados)
+            self.assertEqual(3, len(achados), achados)
             self.assertTrue(any('bad.md' in a for a in achados), achados)
             self.assertTrue(any('BadDTO.php' in a for a in achados), achados)
             self.assertFalse(any('ok.md' in a for a in achados), achados)
@@ -415,7 +415,7 @@ class CoerenciaManuaisCap1a6Test(unittest.TestCase):
                 if not arquivo.is_file():
                     continue
                 for num, linha in enumerate(cls._ler_texto(arquivo).splitlines(), 1):
-                    if re.search(r'\bmontarDTO\s*\(', linha, re.IGNORECASE) and not re.search(r'diverg|manual', linha, re.IGNORECASE):
+                    if re.search(r'\bmontarDTO\s*\(', linha, re.IGNORECASE):
                         achados.append(f'{arquivo.name}:{num}: montarDTO()')
         if pasta_exemplos.is_dir():
             for arquivo in sorted(pasta_exemplos.rglob('*')):

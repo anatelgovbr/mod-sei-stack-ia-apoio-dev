@@ -1,10 +1,10 @@
 # Padrões de Modelagem de Dados — Manual TRF4
 
-Este documento consolida as 15 regras de modelagem de dados extraídas dos manuais
+Este documento consolida as 16 regras de modelagem de dados extraídas dos manuais
 oficiais de desenvolvimento SEI/SIP — especificamente `sei_modulos_manual_dev_5_padrao_modelagem_de_dados.md`
 e seções relevantes de `sei_modulos_manual_dev_4_infraphp.md`.
 
-Todas as regras são quoting direto ou interpretação fiel do manual.
+A matriz combina as regras do manual, as convenções locais e o contrato efetivo da InfraPHP.
 Cada regra inclui: identificador, severidade, base oficial, descrição e exemplo.
 
 ---
@@ -12,11 +12,11 @@ Cada regra inclui: identificador, severidade, base oficial, descrição e exempl
 ## Regras de Nomenclatura (Gerais)
 
 ### DB01: Nome de Tabela: `md_<sigla>_<entidade>`
-**Severidade:** Erro
-**Base:** Manual SEI MD §Tabelas (linha 25-33)
+**Severidade:** E001 para formato inválido. W011 para sigla com mais de três letras.
+**Base:** Manual SEI, capítulo 1, Introdução, e capítulo 5, Tabelas.
 
 Nomes de tabelas devem:
-- Usar prefixo `md_<instituicao/modulo>`
+- Usar prefixo `md_<instituicao/modulo>`. Em novos artefatos, adotar até três letras para a sigla, conforme a recomendação do capítulo 1 e a convenção local. Para siglas maiores, confirme a origem no legado. Só o tamanho da sigla não bloqueia a tabela.
 - Usar apenas substantivos (sem verbos)
 - Estar no singular
 - Usar minúsculas e sublinhado para separar palavras
@@ -68,26 +68,27 @@ Restrinja a prova ao módulo, lado, versão, tabela e colunas locais com seus de
 
 ### DB03: Limite de 26 caracteres
 **Severidade:** Erro
-**Base:** Manual SEI MD §Regras Gerais (linha 8-13)
+**Base:** Manual SEI MD §Regras Gerais (linhas 5–15)
 
 Nomes de tabelas e colunas limitados a **máximo 26 caracteres**.
 Reservar 4 caracteres para prefixos (`seq_`, `fk_`, `i01_`, etc.)
 isso evita atingir o limite de 30 do Oracle para nomes de elementos.
 
 **Conforme:**
-- `md_ri_tp_ctrl_demanda` (22 chars)
+- `md_ri_tp_ctrl_demanda` (21 caracteres)
 
 **Não conforme:**
-- `md_abc_tipo_controle_de_demanda` (34 chars)
-- `md_ri_restaurante_cardapio` (28 chars)
+- `md_abc_tipo_controle_de_demanda` (31 caracteres)
+
+`md_ri_restaurante_cardapio` tem 26 caracteres. O nome da tabela cabe, mas a PK gerada `id_md_ri_restaurante_cardapio` tem 29. Para essa estratégia, limite a tabela a 23 caracteres. Confira também cada nome derivado em bytes.
 
 ---
 
 ### DB15: Formato do nome: minúsculas + sublinhado + sem preposições
 **Severidade:** Aviso
-**Base:** Manual SEI MD §Regras Gerais (linha 14-17)
+**Base:** Manual SEI MD §Regras Gerais (linhas 5–15)
 
-- Usar apenas letras minúsculas
+- Usar letras minúsculas, números e sublinhado
 - Separar palavras com `_` (sublinhado)
 - Suprimir preposições (de, da, do, em, etc.)
 
@@ -100,7 +101,7 @@ isso evita atingir o limite de 30 do Oracle para nomes de elementos.
 
 ### DB04: PK Sequencial: `id_md_<sigla>_<entidade>`
 **Severidade:** Erro
-**Base:** Manual SEI MD §Colunas (linha 49-52)
+**Base:** Manual SEI MD §Colunas (linhas 39–44)
 
 Chaves primárias sequenciais devem usar prefixo `id` seguido do nome
 da tabela **completo** (com prefixo `md_`).
@@ -108,16 +109,18 @@ da tabela **completo** (com prefixo `md_`).
 **Conforme:**
 - `id_md_abc_pedido`
 - `id_md_ri_restaurante`
-- `id_md_ri_rel_cardapio_prato`
+- `id_md_ri_cardapio`
 
 **Não conforme:**
 - `id_pedido` (falta prefixo md_)
 - `id_md_abc` (nome da tabela incompleto)
 
-Para **PKs que usam FK** (chave composta), manter a nomenclatura
+Para **PKs que usam FK**, inclusive em chave composta, manter a nomenclatura
 igual à chave primária de origem:
 - `id_md_abc_tabela_a`
 - `id_md_abc_tabela_b`
+
+Para papéis distintos com o mesmo destino, comprove cada papel por coluna e indique a fonte no contexto da revisão. O mesmo destino em duas FKs, isoladamente, não comprova a exceção local.
 
 No DTO, todas as colunas da PK composta usam `TIPO_PK_INFORMADO`. A tabela
 de relacionamento com PK composta não possui sequence.
@@ -126,18 +129,17 @@ de relacionamento com PK composta não possui sequence.
 
 ### DB06: `sin_ativo` em entidades com exclusão lógica
 **Severidade:** Erro
-**Base:** Manual SEI MD §Colunas (linha 69)
+**Base:** Manual SEI MD §Colunas (linhas 55–56)
 
 Para **exclusão lógica**, utilizar o campo `sin_ativo` do tipo `char(1)`
-com valor default `'S'` (ativo).
+com domínio `S`/`N`. O default `S` é recomendação local.
 
-No InfraPHP, isso é configurado via `configurarExclusaoLogica('SinAtivo', 'N')`.
+Declare `SinAtivo` na coluna `sin_ativo` antes da chamada de `configurarExclusaoLogica()`. O método verifica o atributo no momento da chamada e usa os mesmos padrões de `configurarExclusaoLogica('SinAtivo', 'N')` (`InfraDTO.php`, 1108–1131).
 
 **Conforme:**
 ```php
-$this->configurarExclusaoLogica('SinAtivo', 'N');
-// E a coluna correspondente:
 $this->adicionarAtributoTabela(InfraDTO::$PREFIXO_STR, 'SinAtivo', 'sin_ativo');
+$this->configurarExclusaoLogica('SinAtivo', 'N');
 ```
 
 **Não conforme:**
@@ -148,9 +150,11 @@ $this->adicionarAtributoTabela(InfraDTO::$PREFIXO_STR, 'SinAtivo', 'sin_ativo');
 
 ## Regras de Constraints
 
+Confira cada nome na própria restrição, seja na coluna, seja na tabela, em `CREATE TABLE`, `ALTER TABLE ... ADD` e `ADD COLUMN`. A falta de nome explícito bloqueia PK (DB07) e FK (DB05) e gera aviso para `UNIQUE` (DB11). Em uma coluna com várias restrições, o nome de uma não identifica as outras.
+
 ### DB07: PK constraint: `pk_<nome>`
 **Severidade:** Erro
-**Base:** Manual SEI MD §Chave Primária (linha 94-99)
+**Base:** Manual SEI MD §Chave Primária (linhas 77–81)
 
 Constraint de chave primária deve usar prefixo `pk_` seguido do nome da entidade.
 
@@ -166,7 +170,7 @@ Constraint de chave primária deve usar prefixo `pk_` seguido do nome da entidad
 
 ### DB05: FK constraint: `fk_md_<sigla>_<ent>_<ref>`
 **Severidade:** Erro
-**Base:** Manual SEI MD §Chave Estrangeira (linha 110-114)
+**Base:** Manual SEI MD §Chave Estrangeira (linhas 89–93)
 
 FK constraint deve usar prefixo `fk_md_<sigla>` seguido do nome da entidade
 que possui a FK e do nome da entidade referenciada, **sem** o prefixo `md_<sigla>`
@@ -175,8 +179,8 @@ O nome completo da constraint usa apenas letras minúsculas, números e sublinha
 
 **Conforme:**
 - `fk_md_abc_item_pedido` (item referencia pedido)
-- `fk_md_ri_rel_cardapio_prato_restaurante`
-- `fk_md_ri_rel_cardapio_prato_cardapio`
+- `fk_md_ri_rel_cardapio_prato_p` (p = prato, abreviação documentada)
+- `fk_md_ri_rel_cardapio_prato_c` (c = cardapio, abreviação documentada)
 
 **Não conforme:**
 - `fk_item_pedido` (falta prefixo md_)
@@ -187,7 +191,7 @@ O nome completo da constraint usa apenas letras minúsculas, números e sublinha
 
 ### DB11: AK constraint: `ak_<nome>_<campos>`
 **Severidade:** Aviso
-**Base:** Manual SEI MD §Chave Alternativa (linha 102-107)
+**Base:** Manual SEI MD §Chave Alternativa (linhas 83–87)
 
 Constraints unique (chaves candidatas) devem usar prefixo `ak_` seguido do
 nome da entidade e dos campos que a compõem.
@@ -204,12 +208,12 @@ nome da entidade e dos campos que a compõem.
 
 ## Regras de Índices e Sequences
 
-### DB09: Índice em colunas FK
+### DB09: Índices comuns e de FK
 **Severidade:** Aviso
-**Base:** Manual SEI MD §Índices (linha 117-131)
+**Base:** Manual SEI MD §Índices (linhas 95–106)
 
-Índices que **não** representam FKs devem usar prefixo `i(01-99)_` seguido
-do nome da entidade. Para FKs, usar o mesmo nome da constraint de FK.
+Índices comuns devem usar prefixo `i(01-99)_` seguido
+do nome da entidade. Para FKs, usar o mesmo nome da constraint de FK. Para índices únicos que implementam AK, aplique DB11. Confira a cobertura física e o nome em verificações independentes.
 
 **Conforme:**
 - `fk_md_abc_item_pedido` (índice para FK — mesmo nome)
@@ -230,6 +234,8 @@ Toda sequence deve usar o prefixo exclusivo `seq_` seguido do **nome integral da
 
 Como tabelas funcionais de módulo já possuem o prefixo `md_<sigla>_` (DB01) e até 26 caracteres (DB03), em módulos o resultado natural é `seq_md_<sigla>_<entidade>` (até 30 caracteres).
 
+Em SQL Server, `InfraSqlServer::criarSequencialNativa()` usa `identity(início,1)` na tabela `seq_`, com início variável e coluna `id` do tipo `int` ou `bigint`. A exceção não vale para a tabela funcional. Para PK criada com `tipoNumeroGrande()`, confira o terceiro argumento `true` na chamada ativa de `criarSequencialNativa()`. Comentários PHP não comprovam criação de objetos.
+
 **Conforme:**
 - `seq_md_abc_pedido` (para a tabela `md_abc_pedido`)
 - `seq_md_ri_restaurante` (para a tabela `md_ri_restaurante`)
@@ -249,17 +255,18 @@ Como tabelas funcionais de módulo já possuem o prefixo `md_<sigla>_` (DB01) e 
 
 ### DB08: Tipos SQL-99 (sem money/text)
 **Severidade:** Erro
-**Base:** Manual SEI MD §Tipos de Dados (linha 71-91)
+**Base:** Manual SEI MD §Tipos de Dados (linhas 62–75)
 
 Apenas tipos definidos pelo padrão SQL-99 (SQL3). Evitar tipos proprietários.
 
 **Tipos recomendados:**
 - `integer` — inteiros com sinal
 - `smallint` — inteiros pequenos
-- `numeric(p,s)` — decimais com precisão fixa
+- `numeric(p,s)`: declare a precisão e a escala na criação da coluna. `numeric(12,0)` é válido. `numeric` e `numeric(12)` omitem a escala (capítulo 5, linha 64).
 - `decimal(p,s)` — precisão maior que numeric
+- `float(p)` e `double` — ponto flutuante de precisão dependente da implementação, com precisão dupla igual ou superior à simples. Para dinheiro, prefira `numeric(p,s)`.
 - `varchar(n)` — tamanho variável
-- `char(n)` — tamanho fixo
+- `char(n)` — tamanho fixo, evitar mais de 1000 caracteres por portabilidade. O helper local limita a 255.
 - `date`, `time(p)`, `timestamp(p)`
 - `boolean`, `blob`, `clob`
 
@@ -283,27 +290,24 @@ snake_case quando qualificado, por exemplo `item.nome`.
 
 ---
 
-### DB12: Docblock `@table`/`@column` no DTO
+### DB12: Descrição no DTO e metadado físico `comment`
 **Severidade:** Aviso
 **Base:** Manual SEI MD §Regras Gerais
 
-Todas as tabelas e colunas têm descrição negocial que informa sua finalidade funcional. Se a coluna for de status multivalorado, a descrição informa também as opções e finalidades. O `InfraMetaBD` não grava `comment` de tabela nem de coluna, então a descrição fica no docblock do DTO.
+O capítulo 5 exige a finalidade negocial de cada tabela e coluna no metadado `comment`. Para status multivalorado, descreva também as opções e suas finalidades. Verifique duas evidências independentes:
+
+1. **DTO persistido:** confira a descrição nas tags `@table` e `@column` do DocBlock da classe. O auditor emite W004 para descrição ausente ou vazia. Essa documentação local não grava nem comprova o metadado físico.
+2. **Banco:** confira o `comment` no catálogo ou em dump que inclua metadados. O auditor emite W004 quando o DDL declara um comentário vazio ou o remove explicitamente. DDL parcial sem menção ao metadado não prova ausência nem conformidade. O `InfraMetaBD` não grava esses comentários. Antes de propor uma alteração, confirme o suporte e o procedimento de cada SGBD.
 
 **No DTO (InfraPHP), usar docblock:**
 ```php
 /**
  * @table Restaurantes participantes do programa de alimentação
+ * @column id_md_ri_restaurante Identificador do restaurante
  * @column sin_ativo S=Ativo, N=Inativo
  */
 class MdRiRestauranteDTO extends InfraDTO {
 ```
-
-**Conforme:**
-- Docblock no DTO com @table e @column
-
-**Não conforme:**
-- DTO sem docblock `@table`
-- Coluna de status sem indicar opções
 
 ---
 
@@ -311,7 +315,7 @@ class MdRiRestauranteDTO extends InfraDTO {
 
 ### DB13: Sem verbos no nome da tabela
 **Severidade:** Aviso
-**Base:** Manual SEI MD §Tabela (linha 25)
+**Base:** Manual SEI MD §Tabela (linhas 22–26)
 
 Não utilizar verbos para designar nomes de tabelas. Priorizar substantivos.
 
@@ -328,7 +332,7 @@ Não utilizar verbos para designar nomes de tabelas. Priorizar substantivos.
 
 ### DB14: Singular nos nomes
 **Severidade:** Aviso
-**Base:** Manual SEI MD §Regras Gerais (linha 17)
+**Base:** Manual SEI MD §Regras Gerais (linhas 14–15)
 
 Todas as tabelas e colunas devem estar no singular.
 
@@ -342,25 +346,32 @@ Todas as tabelas e colunas devem estar no singular.
 
 ---
 
+### DB16. Método de montagem do DTO
+
+O capítulo 4, seção InfraDTO, e `InfraDTO.php`, 140–146, exigem que o DTO herde de `InfraDTO` e ofereça `getStrNomeTabela()` e `montar()` como métodos públicos de instância, invocáveis sem argumentos. Em classe concreta, inclusive com `implements`, E009 bloqueia a falta inequívoca de herança ou de um desses métodos. Um parâmetro obrigatório invalida a assinatura mesmo que outro tenha valor padrão.
+
+O auditor considera a herança declarada no mesmo arquivo. W010 pede confirmação do método em trait não resolvida. Confira na fonte a herança externa e as assinaturas dinâmicas. Um fragmento sem declaração de classe não comprova falta de herança. DTO não persistido retorna `null` e dispensa metadados físicos, mas precisa cumprir o contrato dos métodos.
+
 ## Matriz de Severidade Resumida
 
 | ID | Regra | Sev | Base |
 |----|-------|-----|------|
-| DB01 | Nome tabela `md_<sigla>_<entidade>` | **Erro** | §Tabela |
+| DB01 | Nome da tabela `md_<sigla>_<entidade>` | E001 ou W011 | C1 e C5 |
 | DB02 | N:N tradicional ou conceito comprovado conforme a seção DB02 de `references/padroes-manual-md.md` | E002 ou W009 | §Tabelas |
 | DB03 | Tamanho ≤ 26 chars | **Erro** | §Regras Gerais |
-| DB04 | PK gerada `id_md_<sigla>_<entidade>` | **Erro** | §Colunas |
+| DB04 | PK gerada `id_<tabela>` e PK que usa FK | **Erro** | C5, 38–44 |
 | DB05 | FK `fk_md_<sigla>_<ent>_<ref>` | **Erro** | §Chave Estrangeira |
 | DB06 | `sin_ativo` em exclusão lógica | **Erro** | §Colunas |
 | DB07 | PK constraint `pk_<nome>` | **Erro** | §Chave Primária |
 | DB08 | Tipos SQL-99 (sem money/text) | **Erro** | §Tipos de Dados |
-| DB09 | Índice em FK | **Aviso** | §Índices |
+| DB09 | Índice de FK e nome de índice comum | **Aviso** | §Índices |
 | DB10 | Sequence `seq_<tabela_funcional>` | **Aviso** | §Sequências |
 | DB11 | AK constraint `ak_<nome>_<campos>` | **Aviso** | §Chave Alternativa |
-| DB12 | Docblock `@table`/`@column` no DTO | **Aviso** | §Regras Gerais |
+| DB12 | DocBlock no DTO e `comment` físico | **Aviso** | §Regras Gerais |
 | DB13 | Sem verbos | **Aviso** | §Tabela |
 | DB14 | Singular | **Aviso** | §Regras Gerais |
-| DB15 | Formato minúsculas + sublinhado | **Aviso** | §Regras Gerais |
+| DB15 | Formato, separadores e preposições | **Aviso** | C5, 5–15 |
+| DB16 | Herança e métodos do DTO concreto | E009 ou W010 | InfraDTO.php, 140–146 |
 
 **Erro** = bloqueante (impede conformidade)
 **Aviso** = informativo (não bloqueia mas indica desvio)
@@ -385,4 +396,4 @@ Estes são conveções de nomenclatura de colunas, não regras de auditoria.
 
 - **Templates DDL e InfraMetaBD**: consultar `.agents/references/padrao-scripts-release.md`
   - Contém boilerplate de criação de tabelas, sequences multi-SGBD, tipos `InfraMetaBD`
-- **Regras DB01-DB15 (este arquivo)**: validação de modelagem contra padrões TRF4
+- **Regras DB01-DB16 (este arquivo)**: validação de modelagem contra padrões TRF4

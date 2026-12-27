@@ -22,8 +22,8 @@ Este arquivo permanece como checklist umbrella. Para revisão por tema, usar tam
 |---|---|---|
 | Permissões | `.agents/checklists/checklist-permissoes-sei.md` | `G3`, `G4`, `G8`, `G9`, `V01-V03` |
 | RN e transações | `.agents/checklists/checklist-rn-transacoes-sei.md` | `T1-T6`, `V07` |
-| Modelagem de dados | `.agents/checklists/checklist-modelagem-dados-sei.md` | `DB01-DB15`, `padrao-modelagem-dados.md` |
-| DTO InfraPHP | `.agents/checklists/checklist-dto-infraphp-sei.md` | `B5`, `DB01-DB15` |
+| Modelagem de dados | `.agents/checklists/checklist-modelagem-dados-sei.md` | `DB01-DB16`, `padrao-modelagem-dados.md` |
+| DTO InfraPHP | `.agents/checklists/checklist-dto-infraphp-sei.md` | `B5`, `DB01-DB16` |
 | BD, DDL e release | `.agents/checklists/checklist-bd-ddl-sei.md` | `B1-B6`, `DB01-DB15`, `R1/R3-R6`, `V05` |
 
 ---
@@ -49,10 +49,7 @@ P7 permanece contextual e retorna `WARN` quando isolado. Se a mesma evidência
 confirmar execução não autorizada, aplica-se o gate de autorização correspondente
 e o resultado passa a `BLOCK`.
 
-> **Nota P2, qual variante de permissão usar**: ações que alteram dados sensíveis, consultam
-> CPF/CNPJ ou impactam processo/documento devem usar `validarAuditarPermissao($recurso, __METHOD__, $valores)`
-> para gerar trilha em `infra_auditoria`. Leitura simples: `validarPermissao` é suficiente.
-> Para verificar sem lançar exceção: `verificarPermissao` (retorna bool).
+> **P2.** Na página, valide a permissão da ação após o link. Na RN, use `validarAuditarPermissao` conforme `padrao-auditoria-sip-sei.md`. A trilha depende da regra SIP. Para UI condicional, use `verificarPermissao`.
 
 > **Lint PHP**: `php -l` em todo PHP alterado continua obrigatório via `sei-validacao-padrao`
 > e gate G2. Ele não entra na numeração P1-P10.
@@ -97,7 +94,7 @@ e o resultado passa a `BLOCK`.
 | B2 | Sequences criadas com `criarSequencialNativa` | ALTA |
 | B3 | Nomes de tabelas e colunas com até 26 caracteres (limite Oracle) | BLOQUEANTE |
 | B4 | Nomes de índices, FKs e sequences com até 30 caracteres | BLOQUEANTE |
-| B5 | `configurarFK()` explícito para toda `adicionarAtributoTabelaRelacionada()` | MEDIA |
+| B5 | `configurarFK()` explícito por junção, inclusive encadeada. Confira o atributo de origem e o alias até a tabela principal | MEDIA |
 | B6 | SQL dinâmico sem concatenação de entrada do usuário | BLOQUEANTE |
 
 ### 1.6 Logs e Auditoria

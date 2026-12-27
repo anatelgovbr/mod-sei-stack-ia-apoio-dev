@@ -164,6 +164,47 @@ def validate_physical_name(name: str, kind: str) -> None:
         raise ValueError(f"{kind} name contains unsupported characters: {name}")
 
 
+def ordered_nn_selectors(data: dict) -> list[dict]:
+    """Resolve cada seletor pela FK da PK, respeitando a ordem física da chave."""
+    keys = [c["nome"] for c in data["colunas"] if c.get("chavePrimaria")]
+    links = [r for r in data.get("relacionamentos", []) if r["coluna"] in keys]
+    targets = {r["coluna"]: r["tabelaReferencia"] for r in links}
+    selectors = {r["tabelaOrigem"]: r for r in data["relacionamentosNn"]}
+    if len(links) != 2 or set(targets) != set(keys) or len(selectors) != 2 or set(targets.values()) != set(selectors):
+        raise ValueError("N:N exige uma FK por PK e um seletor por destino distinto. Revise os papéis ambíguos.")
+    return [selectors[targets[key]] for key in keys]
+
+
+def validate_generated_names(data: dict) -> None:
+    """A InfraDTO indexa pelo nome sem prefixo de tipo. Os controles compartilham o ID do rótulo."""
+    attributes = {}
+    labels = {}
+
+    def register_attribute(name: str, source: str) -> None:
+        # A InfraBD usa o nome em minúsculas como alias até 30 caracteres. Acima disso, numera os aliases.
+        key = name.lower() if len(name) <= 30 else name
+        if key in attributes:
+            raise ValueError(f"Atributo DTO repetido '{name}': {attributes[key]} e {source}")
+        attributes[key] = source
+
+    nn = is_nn(data)
+    scope = regras(data).get("escopoUnidade")
+    for column in data["colunas"]:
+        name = column["nome"]
+        suffix = attr_suffix_from_attr(attribute_name(column))
+        register_attribute(suffix, name)
+        if not nn and (column.get("chavePrimaria") or name in {"sin_ativo", scope}):
+            continue
+        select = column.get("chavePrimaria") if nn else relation_for_column(data, name)
+        label = "lbl" + (suffix.removeprefix("Id") if select else suffix)
+        if label in labels:
+            raise ValueError(f"Controle repetido '{label}': {labels[label]} e {name}")
+        labels[label] = name
+    for relation in all_relations(data):
+        source = f"{relation['coluna']}.{relation['campoExibicao']}"
+        register_attribute(related_suffix(data, relation), source)
+
+
 def validate_supported_input(data: dict) -> None:
     if not isinstance(data, dict):
         raise ValueError("Contrato deve ser um objeto JSON")
@@ -182,13 +223,15 @@ def validate_supported_input(data: dict) -> None:
         raise ValueError("entidade.artigo deve ser 'o' ou 'a'")
 
     validate_physical_name(table_name, "table")
-    if not re.match(r"^md_[a-z0-9]+_", table_name):
+    if not re.match(r"^md_[a-z]{1,3}_[a-z][a-z0-9_]*$", table_name):
         raise ValueError(f"Tabela de modulo deve seguir md_<sigla>_<entidade>: {table_name}")
 
     columns = data.get("colunas")
     if not isinstance(columns, list) or not columns:
         raise ValueError("Chave obrigatoria ausente ou vazia: colunas")
     field_names = {column.get("nome") for column in columns}
+    if len(field_names) != len(columns):
+        raise ValueError("Nome de coluna repetido")
     campo_principal = entidade.get("campoPrincipal")
     if campo_principal not in field_names:
         raise ValueError("entidade.campoPrincipal must reference an existing column")
@@ -218,17 +261,27 @@ def validate_supported_input(data: dict) -> None:
             raise ValueError(f"Coluna date nao pode usar o prefixo dth_ (use dta_): {name}")
         if column.get("tipoBanco") == "numeric":
             for key in ("precisao", "escala"):
-                if key in column and not isinstance(column[key], int):
-                    raise ValueError(f"Coluna numeric com '{key}' nao inteiro: {name}")
+                if type(column.get(key)) is not int:
+                    raise ValueError(f"Coluna numeric exige '{key}' inteiro: {name}")
+            if column["precisao"] <= 0 or not 0 <= column["escala"] <= column["precisao"]:
+                raise ValueError(f"Precisao ou escala invalida para {name}")
         tamanho = column.get("tamanho")
         if tamanho is not None and not (isinstance(tamanho, int) and not isinstance(tamanho, bool) and tamanho > 0):
             raise ValueError(f"Coluna com 'tamanho' que nao e inteiro positivo: {name}")
+        if name.startswith("sin_") and (column["tipoBanco"] != "char" or tamanho != 1):
+            raise ValueError(f"Sinalizador {name} exige char(1)")
+        if column["tipoBanco"] == "char" and (tamanho is None or tamanho > 255):
+            raise ValueError(f"Texto fixo {name} exige tamanho de 1 a 255")
         if column.get("chavePrimaria"):
+            if column["tipoBanco"] not in {"int", "integer"}:
+                raise ValueError(f"PK da v1 exige int ou integer: {name}")
             pk_count += 1
             pk_columns.append(column)
 
     if pk_count == 0 or pk_count > 2:
         raise ValueError("One or two primary key columns are required")
+    if pk_count == len(columns):
+        raise ValueError("O CRUD exige pelo menos uma coluna fora da PK para a operação de alteração.")
 
     if pk_count == 1:
         expected_pk = physical_pk_name(table_name)
@@ -307,6 +360,15 @@ def validate_supported_input(data: dict) -> None:
                 f"FK {relation.get('coluna')} declara tipoFk opcional mas a coluna e obrigatoria"
             )
 
+    if pk_count == 2:
+        ordered_nn_selectors(data)
+    for pk in pk_columns:
+        relation = relation_for_column(data, pk["nome"])
+        if relation:
+            expected_pk = physical_pk_name(relation["tabelaReferencia"])
+            if pk["nome"] != expected_pk:
+                raise ValueError(f"A FK {pk['nome']} faz parte da PK e deve repetir o nome de origem: {expected_pk}")
+
     regras_geracao = data.get("regrasGeracao") or {}
     if "paginacao" in regras_geracao and not isinstance(regras_geracao["paginacao"], bool):
         raise ValueError("regrasGeracao.paginacao deve ser booleano")
@@ -323,6 +385,7 @@ def validate_supported_input(data: dict) -> None:
             raise ValueError(
                 f"regrasGeracao.escopoUnidade '{escopo}' nao pode estar em relacionamentos: a unidade vem da sessao, nao de select"
             )
+    validate_generated_names(data)
     for column in columns:
         if "unico" in column:
             if not isinstance(column["unico"], bool):
@@ -343,6 +406,8 @@ def validate_supported_input(data: dict) -> None:
     ui = data.get("ui") or {}
     ordem = ui.get("ordemFormulario")
     if pk_count == 1 and ordem:
+        if len(ordem) != len(set(ordem)):
+            raise ValueError("ui.ordemFormulario não pode repetir campos do cadastro.")
         if escopo and escopo in ordem:
             raise ValueError(f"regrasGeracao.escopoUnidade '{escopo}' nao entra em ui.ordemFormulario: a unidade vem da sessao")
         expected = [
@@ -357,6 +422,8 @@ def validate_supported_input(data: dict) -> None:
                 + ", ".join(missing)
             )
     relation_columns = {r.get("coluna") for r in data.get("relacionamentos", [])}
+    if pk_count == 1 and len(relation_columns) != len(data.get("relacionamentos", [])):
+        raise ValueError("Relacionamentos repetidos para a mesma coluna geram controles duplicados.")
     for name, campo_ui in (ui.get("campos") or {}).items():
         if (campo_ui or {}).get("rotulo") is not None:
             validate_display_text(campo_ui["rotulo"], f"ui.campos.{name}.rotulo")
@@ -756,7 +823,7 @@ def render_validator(column: dict) -> str:
 
     unique_block = unique_check_lines(column, table_base, attr) if column.get("unico") else []
 
-    if column["tipoBanco"] == "varchar":
+    if column["tipoBanco"] == "varchar" or (column["tipoBanco"] == "char" and not column["nome"].startswith("sin_")):
         lines.append("    } else {\n")
         lines.append(
             f"      $obj{table_base}DTO->{setter}(trim($obj{table_base}DTO->{getter}));\n"
@@ -781,19 +848,19 @@ def render_validator(column: dict) -> str:
             lines.append("    } else {\n")
             lines.extend(unique_block)
         lines.append("    }\n")
-    elif column["tipoBanco"] == "numeric" and attr.startswith("Din"):
-        lines.append(
-            f"    }} elseif (!InfraUtil::validarDin($obj{table_base}DTO->{getter})) {{\n"
-        )
-        lines.append(f"      $objInfraException->adicionarValidacao('{invalid_message(column)}');\n")
-        if unique_block:
-            lines.append("    } else {\n")
-            lines.extend(unique_block)
-        lines.append("    }\n")
     elif column["tipoBanco"] == "numeric":
-        lines.append(
-            f"    }} elseif (!is_numeric($obj{table_base}DTO->{getter})) {{\n"
-        )
+        value = f"$obj{table_base}DTO->{getter}"
+        scale = column["escala"]
+        if attr.startswith("Din"):
+            invalid = f"!InfraUtil::validarDin({value})"
+            digits = f"str_replace('.', '', trim({value}))"
+        else:
+            invalid = f"!preg_match('/^-?[0-9]+(?:,[0-9]+)?$/D', {value})"
+            digits = f"ltrim({value}, '-')"
+        integer_limit = column["precisao"] - scale
+        invalid += f" || strlen(ltrim(explode(',', {digits})[0], '0'))>{integer_limit}"
+        invalid += f" || strlen(explode(',', {digits})[1] ?? '')>{scale}"
+        lines.append(f"    }} elseif ({invalid}) {{\n")
         lines.append(f"      $objInfraException->adicionarValidacao('{invalid_message(column)}');\n")
         if unique_block:
             lines.append("    } else {\n")
@@ -820,7 +887,7 @@ def unique_check_lines(column: dict, table_base: str, attr: str) -> list:
     """Chave candidata unica no idioma de trf4/julgamento (MotivoAusenciaRN): consulta outro registro com o mesmo valor."""
     ctx = column["_ctx"]
     dto = f"$obj{table_base}DTO"
-    other = f"$obj{table_base}UnicoDTO"
+    other = f"$obj{table_base}DTOUnico"
     label = q(ui_label(column))
     este = "esta" if column_article(column) == "a" else "este"
     outro = "outra" if ctx["artigo"] == "a" else "outro"
@@ -860,13 +927,14 @@ def dependents_check_lines(data: dict, base: str, pk_attr: str, singular: str, a
     out = [f"      foreach ($arrObj{base}DTO as $obj{base}DTO) {{\n"]
     for dep in deps:
         child = class_base(dep["tabela"])
+        child_dto = f"$obj{child}DTO" + ("Dependente" if child == base else "")
         child_attr = attribute_name({"nome": dep["coluna"], "tipoBanco": "int"})
         vinculo = "vinculada" if dep.get("artigo") == "a" else "vinculado"
         preposicao = "à" if article == "a" else "ao"
-        out.append(f"        $obj{child}DTO = new {child}DTO();\n")
-        out.append(f"        $obj{child}DTO->set{child_attr}($obj{base}DTO->get{pk_attr}());\n")
+        out.append(f"        {child_dto} = new {child}DTO();\n")
+        out.append(f"        {child_dto}->set{child_attr}($obj{base}DTO->get{pk_attr}());\n")
         out.append(f"        $obj{child}RN = new {child}RN();\n")
-        out.append(f"        if ($obj{child}RN->contar($obj{child}DTO) > 0) {{\n")
+        out.append(f"        if ($obj{child}RN->contar({child_dto}) > 0) {{\n")
         out.append(f"          $objInfraException->lancarValidacao('Existe {q(dep['rotulo'])} {vinculo} {preposicao} {singular}.');\n")
         out.append("        }\n")
     out.append("      }\n\n")
@@ -888,8 +956,8 @@ def rn_method(base: str, signature: str, resource: str, singular_msg: str, body:
         "    try {\n"
         f"      SessaoSEI::getInstance()->validarAuditarPermissao('{resource}', __METHOD__, {'$arrObj' if 'array $arrObj' in signature else '$obj'}{base}DTO);\n\n"
         + body
-        + "\n    } catch (Exception $e) {\n"
-        f"      throw new InfraException('{singular_msg}', $e);\n"
+        + "\n    } catch (Exception $objException) {\n"
+        f"      throw new InfraException('{singular_msg}', $objException);\n"
         "    }\n"
         "  }\n"
     )
@@ -1033,7 +1101,7 @@ def render_lista_nn(data: dict) -> str:
     singular = q(data["entidade"]["singular"])
     plural = q(data["entidade"]["plural"])
     article = data["entidade"]["artigo"]
-    nn_rels = data["relacionamentosNn"]
+    nn_rels = ordered_nn_selectors(data)
     pk1_col = [c for c in data["colunas"] if c.get("chavePrimaria")][0]
     pk2_col = [c for c in data["colunas"] if c.get("chavePrimaria")][1]
     pk1_attr = attribute_name(pk1_col)
@@ -1064,18 +1132,19 @@ def render_lista_nn(data: dict) -> str:
         f"    $strResultado .= '<th class=\"infraTh\">'.PaginaSEI::getInstance()->getThOrdenacao($obj{base}DTO,'{q(info['label'])}','{attr_suffix_from_attr(info['attr'])}',$arrObj{base}DTO).'</th>'.\"\\n\";\n"
         for info in display_infos
     )
+    row = f"$arrObj{base}DTO[$numIndice]"
     row_columns = "".join(
-        f"      $strResultado .= '<td>'.PaginaSEI::tratarHTML($arrObj{base}DTO[$i]->get{info['attr']}()).'</td>';\n"
+        f"      $strResultado .= '<td>'.PaginaSEI::tratarHTML({row}->get{info['attr']}()).'</td>';\n"
         for info in display_infos
     )
     if display_infos:
         display_expr = ".' - '.".join(
-            f"$arrObj{base}DTO[$i]->get{info['attr']}()" for info in display_infos
+            f"{row}->get{info['attr']}()" for info in display_infos
         )
         check_description = display_expr
         sort_field = attr_suffix_from_attr(display_infos[0]["attr"])
     else:
-        check_description = f"$arrObj{base}DTO[$i]->get{pk1_attr}()"
+        check_description = f"{row}->get{pk1_attr}()"
         sort_field = pk1_suffix
 
     # build filter selects from relacionamentosNn
@@ -1143,8 +1212,8 @@ def render_lista_nn(data: dict) -> str:
         + f"        $obj{base}RN = new {base}RN();\n"
         + f"        $obj{base}RN->excluir($arrObj{base}DTO);\n"
         + f"        PaginaSEI::getInstance()->adicionarMensagem('Opera\u00e7\u00e3o realizada com sucesso.');\n"
-        + "      } catch (Exception $e) {\n"
-        + "        PaginaSEI::getInstance()->processarExcecao($e);\n"
+        + "      } catch (Exception $objException) {\n"
+        + "        PaginaSEI::getInstance()->processarExcecao($objException);\n"
         + "      } \n"
         + f"      header('Location: '.SessaoSEI::getInstance()->assinarLink('controlador.php?acao='.PaginaSEI::GET('acao_origem').'&acao_origem='.$strAcao));\n"
         + "      die;\n\n"
@@ -1211,23 +1280,23 @@ def render_lista_nn(data: dict) -> str:
         + '    $strResultado .= \'<th class="infraTh">Ações</th>\'."\\n";\n'
         + "    $strResultado .= '</tr></thead><tbody>'.\"\\n\";\n"
         + "    $strCssTr='';\n"
-        + "    for($i = 0;$i < $numRegistros; $i++) {\n\n"
+        + "    for ($numIndice = 0; $numIndice < $numRegistros; $numIndice++) {\n\n"
         + "      $strCssTr = ($strCssTr==='<tr class=\"infraTrClara\">')?'<tr class=\"infraTrEscura\">':'<tr class=\"infraTrClara\">';\n"
         + "      $strResultado .= $strCssTr;\n\n"
         + "      if ($bolCheck) {\n"
-        + f"        $strResultado .= '<td style=\"vertical-align: middle\">'.PaginaSEI::getInstance()->getTrCheck($i,$arrObj{base}DTO[$i]->get{pk1_attr}().'-'.$arrObj{base}DTO[$i]->get{pk2_attr}(),{check_description}).'</td>';\n"
+        + f"        $strResultado .= '<td style=\"vertical-align: middle\">'.PaginaSEI::getInstance()->getTrCheck($numIndice,{row}->get{pk1_attr}().'-'.{row}->get{pk2_attr}(),{check_description}).'</td>';\n"
         + "      }\n"
         + row_columns
         + "      $strResultado .= '<td style=\"text-align: center\">';\n\n"
-        + f"      $strResultado .= PaginaSEI::getInstance()->getAcaoTransportarItem($i,$arrObj{base}DTO[$i]->get{pk1_attr}().'-'.$arrObj{base}DTO[$i]->get{pk2_attr}());\n\n"
+        + f"      $strResultado .= PaginaSEI::getInstance()->getAcaoTransportarItem($numIndice,{row}->get{pk1_attr}().'-'.{row}->get{pk2_attr}());\n\n"
         + "      if ($bolAcaoConsultar) {\n"
-        + f"        $strResultado .= '<a href=\"'.SessaoSEI::getInstance()->assinarLink('controlador.php?acao={table_name}_consultar&acao_origem='.$strAcao.'&acao_retorno='.$strAcao.'&{pk1_param}='.$arrObj{base}DTO[$i]->get{pk1_attr}().'&{pk2_param}='.$arrObj{base}DTO[$i]->get{pk2_attr}()).'\" tabindex=\"'.PaginaSEI::getInstance()->getProxTabTabela().'\"><img src=\"'.PaginaSEI::getInstance()->getIconeConsultar().'\" title=\"Consultar {singular}\" alt=\"Consultar {singular}\" class=\"infraImg\" /></a>&nbsp;';\n"
+        + f"        $strResultado .= '<a href=\"'.SessaoSEI::getInstance()->assinarLink('controlador.php?acao={table_name}_consultar&acao_origem='.$strAcao.'&acao_retorno='.$strAcao.'&{pk1_param}='.{row}->get{pk1_attr}().'&{pk2_param}='.{row}->get{pk2_attr}()).'\" tabindex=\"'.PaginaSEI::getInstance()->getProxTabTabela().'\"><img src=\"'.PaginaSEI::getInstance()->getIconeConsultar().'\" title=\"Consultar {singular}\" alt=\"Consultar {singular}\" class=\"infraImg\" /></a>&nbsp;';\n"
         + "      }\n\n"
         + "      if ($bolAcaoAlterar) {\n"
-        + f"        $strResultado .= '<a href=\"'.SessaoSEI::getInstance()->assinarLink('controlador.php?acao={table_name}_alterar&acao_origem='.$strAcao.'&acao_retorno='.$strAcao.'&{pk1_param}='.$arrObj{base}DTO[$i]->get{pk1_attr}().'&{pk2_param}='.$arrObj{base}DTO[$i]->get{pk2_attr}()).'\" tabindex=\"'.PaginaSEI::getInstance()->getProxTabTabela().'\"><img src=\"'.PaginaSEI::getInstance()->getIconeAlterar().'\" title=\"Alterar {singular}\" alt=\"Alterar {singular}\" class=\"infraImg\" /></a>&nbsp;';\n"
+        + f"        $strResultado .= '<a href=\"'.SessaoSEI::getInstance()->assinarLink('controlador.php?acao={table_name}_alterar&acao_origem='.$strAcao.'&acao_retorno='.$strAcao.'&{pk1_param}='.{row}->get{pk1_attr}().'&{pk2_param}='.{row}->get{pk2_attr}()).'\" tabindex=\"'.PaginaSEI::getInstance()->getProxTabTabela().'\"><img src=\"'.PaginaSEI::getInstance()->getIconeAlterar().'\" title=\"Alterar {singular}\" alt=\"Alterar {singular}\" class=\"infraImg\" /></a>&nbsp;';\n"
         + "      }\n\n"
         + "      if ($bolAcaoExcluir) {\n"
-        + f"        $strId = $arrObj{base}DTO[$i]->get{pk1_attr}().'-'.$arrObj{base}DTO[$i]->get{pk2_attr}();\n"
+        + f"        $strId = {row}->get{pk1_attr}().'-'.{row}->get{pk2_attr}();\n"
         + f"        $strDescricao = PaginaSEI::getInstance()->formatarParametrosJavaScript({check_description});\n"
         + f"        $strResultado .= '<a href=\"'.PaginaSEI::getInstance()->montarAncora($strId).'\" onclick=\"acaoExcluir(\\''.$strId.'\\',\\''.$strDescricao.'\\');\" tabindex=\"'.PaginaSEI::getInstance()->getProxTabTabela().'\"><img src=\"'.PaginaSEI::getInstance()->getIconeExcluir().'\" title=\"Excluir {singular}\" alt=\"Excluir {singular}\" class=\"infraImg\" /></a>&nbsp;';\n"
         + "      }\n\n"
@@ -1242,8 +1311,8 @@ def render_lista_nn(data: dict) -> str:
         + '    $arrComandos[] = \'<button type="button" accesskey="a" id="btnFechar" value="Fechar" onclick="location.href=\\\'\'.SessaoSEI::getInstance()->assinarLink(\'controlador.php?acao=\'.PaginaSEI::getInstance()->getAcaoRetorno().\'&acao_origem=\'.$strAcao).\'\\\';" class="infraButton">Fech<span class="infraTeclaAtalho">a</span>r</button>\';\n'
         + "  }\n\n"
         + filter_selects
-        + "} catch (Exception $e) {\n"
-        + "  PaginaSEI::getInstance()->processarExcecao($e);\n"
+        + "} catch (Exception $objException) {\n"
+        + "  PaginaSEI::getInstance()->processarExcecao($objException);\n"
         + "}\n\n"
         + "PaginaSEI::getInstance()->montarDocType();\n"
         + "PaginaSEI::getInstance()->abrirHtml();\n"
@@ -1310,7 +1379,7 @@ def render_cadastro_nn(data: dict) -> str:
     base = class_base(table_name)
     singular = q(data["entidade"]["singular"])
     article = data["entidade"]["artigo"]
-    nn_rels = data["relacionamentosNn"]
+    nn_rels = ordered_nn_selectors(data)
     pk1_col = [c for c in data["colunas"] if c.get("chavePrimaria")][0]
     pk2_col = [c for c in data["colunas"] if c.get("chavePrimaria")][1]
     pk1_attr = attribute_name(pk1_col)
@@ -1420,7 +1489,7 @@ def render_cadastro_nn(data: dict) -> str:
             if col["tipoBanco"] == "numeric" and col_attr.startswith("Din"):
                 mascara_attr = ' onkeydown="return infraMascaraDinheiro(this, event)"'
             elif col["tipoBanco"] == "numeric":
-                mascara_attr = ' onkeypress="return infraMascaraNumero(this, event)"'
+                mascara_attr = ' onkeypress="return infraMascaraNumero(this, event, null, &quot;-,&quot;)"'
             elif col.get("tamanho"):
                 mascara_attr = f' onkeypress="return infraMascaraTexto(this,event,{col["tamanho"]});" maxlength="{col["tamanho"]}"'
             else:
@@ -1491,7 +1560,7 @@ def render_cadastro_nn(data: dict) -> str:
         + f"      $strTitulo = 'Nov{article} {singular}';\n"
         + f'      $arrComandos[] = \'<button type="submit" accesskey="S" name="sbmCadastrar{base}" value="Salvar" class="infraButton"><span class="infraTeclaAtalho">S</span>alvar</button>\';\n'
         + f'      $arrComandos[] = \'<button type="button" accesskey="a" name="btnCancelar" id="btnCancelar" value="Cancelar" onclick="location.href=\\\'\'.SessaoSEI::getInstance()->assinarLink(\'controlador.php?acao=\'.PaginaSEI::getInstance()->getAcaoRetorno().\'&acao_origem=\'.$strAcao).\'\\\';" class="infraButton">C<span class="infraTeclaAtalho">a</span>ncelar</button>\';\n\n'
-        + select_vars
+        + indent(select_vars, "    ")
         + extra_post_block
         + f"\n      if (PaginaSEI::POST('sbmCadastrar{base}') !== null) {{\n"
         + f"        try {{\n"
@@ -1500,8 +1569,8 @@ def render_cadastro_nn(data: dict) -> str:
         + f"          PaginaSEI::getInstance()->adicionarMensagem('{singular} cadastrad{article} com sucesso.');\n"
         + f"          header('Location: '.SessaoSEI::getInstance()->assinarLink('controlador.php?acao='.PaginaSEI::getInstance()->getAcaoRetorno().'&acao_origem='.$strAcao.'&{pk1_param}='.$obj{base}DTO->get{pk1_attr}().'&{pk2_param}='.$obj{base}DTO->get{pk2_attr}().PaginaSEI::getInstance()->montarAncora($obj{base}DTO->get{pk1_attr}().'-'.$obj{base}DTO->get{pk2_attr}())));\n"
         + "          die;\n"
-        + "        } catch (Exception $e) {\n"
-        + "          PaginaSEI::getInstance()->processarExcecao($e);\n"
+        + "        } catch (Exception $objException) {\n"
+        + "          PaginaSEI::getInstance()->processarExcecao($objException);\n"
         + "        }\n"
         + "      }\n"
         + "      break;\n\n"
@@ -1519,8 +1588,7 @@ def render_cadastro_nn(data: dict) -> str:
         + f"          throw new InfraException('{singular} não {words['encontrado']}.');\n"
         + "        }\n"
         + "      } else {\n"
-        + select_post_blocks
-        + extra_post_block
+        + indent(select_post_blocks + extra_post_block, "  ")
         + "      }\n\n"
         + f'      $arrComandos[] = \'<button type="button" accesskey="a" name="btnCancelar" id="btnCancelar" value="Cancelar" onclick="location.href=\\\'\'.SessaoSEI::getInstance()->assinarLink(\'controlador.php?acao=\'.PaginaSEI::getInstance()->getAcaoRetorno().\'&acao_origem=\'.$strAcao.PaginaSEI::getInstance()->montarAncora($obj{base}DTO->get{pk1_attr}().\'-\'.$obj{base}DTO->get{pk2_attr}())).\'\\\';" class="infraButton">C<span class="infraTeclaAtalho">a</span>ncelar</button>\';\n\n'
         + f"      if (PaginaSEI::POST('sbmAlterar{base}') !== null) {{\n"
@@ -1530,8 +1598,8 @@ def render_cadastro_nn(data: dict) -> str:
         + f"          PaginaSEI::getInstance()->adicionarMensagem('{singular} alterad{'o' if article == 'o' else 'a'} com sucesso.');\n"
         + f"          header('Location: '.SessaoSEI::getInstance()->assinarLink('controlador.php?acao='.PaginaSEI::getInstance()->getAcaoRetorno().'&acao_origem='.$strAcao.PaginaSEI::getInstance()->montarAncora($obj{base}DTO->get{pk1_attr}().'-'.$obj{base}DTO->get{pk2_attr}())));\n"
         + "          die;\n"
-        + "        } catch (Exception $e) {\n"
-        + "          PaginaSEI::getInstance()->processarExcecao($e);\n"
+        + "        } catch (Exception $objException) {\n"
+        + "          PaginaSEI::getInstance()->processarExcecao($objException);\n"
         + "        }\n"
         + "      }\n"
         + "      break;\n\n"
@@ -1552,8 +1620,8 @@ def render_cadastro_nn(data: dict) -> str:
         + "      throw new InfraException(\"Ação '\" . $strAcao . \"' não reconhecida.\");\n"
         + "  }\n\n"
         + sel_int_calls
-        + "\n} catch(Exception $e) {\n"
-        + "  PaginaSEI::getInstance()->processarExcecao($e);\n"
+        + "\n} catch (Exception $objException) {\n"
+        + "  PaginaSEI::getInstance()->processarExcecao($objException);\n"
         + "}\n\n"
         + "PaginaSEI::getInstance()->montarDocType();\n"
         + "PaginaSEI::getInstance()->abrirHtml();\n"
@@ -1683,8 +1751,8 @@ def bulk_action_case(table_name: str, base: str, pk_attr: str, singular: str, wo
         + f"\n    $obj{base}RN = new {base}RN();\n"
         f"    $obj{base}RN->{action}($arrObj{base}DTO);\n"
         f"    PaginaSEI::getInstance()->adicionarMensagem('Operação realizada com sucesso.');\n"
-        f"  }} catch (Exception $e) {{\n"
-        f"    PaginaSEI::getInstance()->processarExcecao($e);\n"
+        f"  }} catch (Exception $objException) {{\n"
+        f"    PaginaSEI::getInstance()->processarExcecao($objException);\n"
         f"  }}\n"
         f"  header('Location: '.SessaoSEI::getInstance()->assinarLink('controlador.php?acao='.PaginaSEI::GET('acao_origem').'&acao_origem='.$strAcao));\n"
         f"  die;"
@@ -1811,11 +1879,12 @@ def render_lista(data: dict) -> str:
         f"  $strLinkReativar = SessaoSEI::getInstance()->assinarLink('controlador.php?acao={table_name}_reativar&acao_origem='.$strAcao);\n"
         "}"
     )
+    row = f"$arrObj{base}DTO[$numIndice]"
     logical_row = (
-        f"if ($bolAcaoDesativar && $arrObj{base}DTO[$i]->getStrSinAtivo() == 'S') {{\n"
+        f"if ($bolAcaoDesativar && {row}->getStrSinAtivo() == 'S') {{\n"
         f"  $strResultado .= '<a href=\"'.PaginaSEI::getInstance()->montarAncora($strId).'\" onclick=\"acaoDesativar(\\''.$strId.'\\',\\''.$strDescricao.'\\');\" tabindex=\"'.PaginaSEI::getInstance()->getProxTabTabela().'\"><img src=\"'.PaginaSEI::getInstance()->getIconeDesativar().'\" title=\"Desativar {singular}\" alt=\"Desativar {singular}\" class=\"infraImg\" /></a>&nbsp;';\n"
         "}\n\n"
-        f"if ($bolAcaoReativar && $arrObj{base}DTO[$i]->getStrSinAtivo() == 'N') {{\n"
+        f"if ($bolAcaoReativar && {row}->getStrSinAtivo() == 'N') {{\n"
         f"  $strResultado .= '<a href=\"'.PaginaSEI::getInstance()->montarAncora($strId).'\" onclick=\"acaoReativar(\\''.$strId.'\\',\\''.$strDescricao.'\\');\" tabindex=\"'.PaginaSEI::getInstance()->getProxTabTabela().'\"><img src=\"'.PaginaSEI::getInstance()->getIconeReativar().'\" title=\"Reativar {singular}\" alt=\"Reativar {singular}\" class=\"infraImg\" /></a>&nbsp;';\n"
         "}"
     )
@@ -1836,7 +1905,7 @@ def render_lista(data: dict) -> str:
             f"}}"
         )
         tr_color_logic = (
-            f"if ($arrObj{base}DTO[$i]->getStrSinAtivo() == 'S') {{\n"
+            f"if ({row}->getStrSinAtivo() == 'S') {{\n"
             "  $strCssTr = ($strCssTr === '<tr class=\"infraTrClara\">') ? '<tr class=\"infraTrEscura\">' : '<tr class=\"infraTrClara\">';\n"
             "} else {\n"
             "  $strCssTr = '<tr class=\"trVermelha\">';\n"
@@ -1944,20 +2013,20 @@ def render_lista(data: dict) -> str:
 
     row_lines = (
         "if ($bolCheck) {\n"
-        f"  $strResultado .= '<td style=\"vertical-align: middle\">'.PaginaSEI::getInstance()->getTrCheck($i,$arrObj{base}DTO[$i]->get{pk_attr}(),$arrObj{base}DTO[$i]->get{display_attr}()).'</td>';\n"
+        f"  $strResultado .= '<td style=\"vertical-align: middle\">'.PaginaSEI::getInstance()->getTrCheck($numIndice,{row}->get{pk_attr}(),{row}->get{display_attr}()).'</td>';\n"
         "}\n"
-        f"$strResultado .= '<td>'.PaginaSEI::tratarHTML($arrObj{base}DTO[$i]->get{display_attr}()).'</td>';\n"
+        f"$strResultado .= '<td>'.PaginaSEI::tratarHTML({row}->get{display_attr}()).'</td>';\n"
         "$strResultado .= '<td style=\"text-align: center\">';\n"
-        f"$strResultado .= PaginaSEI::getInstance()->getAcaoTransportarItem($i,$arrObj{base}DTO[$i]->get{pk_attr}());\n\n"
+        f"$strResultado .= PaginaSEI::getInstance()->getAcaoTransportarItem($numIndice,{row}->get{pk_attr}());\n\n"
         "if ($bolAcaoConsultar) {\n"
-        f"  $strResultado .= '<a href=\"'.SessaoSEI::getInstance()->assinarLink('controlador.php?acao={table_name}_consultar&acao_origem='.$strAcao.'&acao_retorno='.$strAcao.'&{pk_param}='.$arrObj{base}DTO[$i]->get{pk_attr}()).'\" tabindex=\"'.PaginaSEI::getInstance()->getProxTabTabela().'\"><img src=\"'.PaginaSEI::getInstance()->getIconeConsultar().'\" title=\"Consultar {singular}\" alt=\"Consultar {singular}\" class=\"infraImg\" /></a>&nbsp;';\n"
+        f"  $strResultado .= '<a href=\"'.SessaoSEI::getInstance()->assinarLink('controlador.php?acao={table_name}_consultar&acao_origem='.$strAcao.'&acao_retorno='.$strAcao.'&{pk_param}='.{row}->get{pk_attr}()).'\" tabindex=\"'.PaginaSEI::getInstance()->getProxTabTabela().'\"><img src=\"'.PaginaSEI::getInstance()->getIconeConsultar().'\" title=\"Consultar {singular}\" alt=\"Consultar {singular}\" class=\"infraImg\" /></a>&nbsp;';\n"
         "}\n\n"
         "if ($bolAcaoAlterar) {\n"
-        f"  $strResultado .= '<a href=\"'.SessaoSEI::getInstance()->assinarLink('controlador.php?acao={table_name}_alterar&acao_origem='.$strAcao.'&acao_retorno='.$strAcao.'&{pk_param}='.$arrObj{base}DTO[$i]->get{pk_attr}()).'\" tabindex=\"'.PaginaSEI::getInstance()->getProxTabTabela().'\"><img src=\"'.PaginaSEI::getInstance()->getIconeAlterar().'\" title=\"Alterar {singular}\" alt=\"Alterar {singular}\" class=\"infraImg\" /></a>&nbsp;';\n"
+        f"  $strResultado .= '<a href=\"'.SessaoSEI::getInstance()->assinarLink('controlador.php?acao={table_name}_alterar&acao_origem='.$strAcao.'&acao_retorno='.$strAcao.'&{pk_param}='.{row}->get{pk_attr}()).'\" tabindex=\"'.PaginaSEI::getInstance()->getProxTabTabela().'\"><img src=\"'.PaginaSEI::getInstance()->getIconeAlterar().'\" title=\"Alterar {singular}\" alt=\"Alterar {singular}\" class=\"infraImg\" /></a>&nbsp;';\n"
         "}\n\n"
         "if ($bolAcaoDesativar || $bolAcaoReativar || $bolAcaoExcluir) {\n"
-        f"  $strId = $arrObj{base}DTO[$i]->get{pk_attr}();\n"
-        f"  $strDescricao = PaginaSEI::getInstance()->formatarParametrosJavaScript($arrObj{base}DTO[$i]->get{display_attr}());\n"
+        f"  $strId = {row}->get{pk_attr}();\n"
+        f"  $strDescricao = PaginaSEI::getInstance()->formatarParametrosJavaScript({row}->get{display_attr}());\n"
         "}\n\n"
         + logical_row
         + "\n\n"
@@ -2107,8 +2176,6 @@ def render_cadastro(data: dict) -> str:
                 widget = "datetime" if attr.startswith("Dth") else "date"
             elif tipo == "numeric":
                 widget = "money" if attr.startswith("Din") else "number"
-            elif tipo == "char":
-                widget = "char"
             else:
                 widget = "text"
 
@@ -2308,7 +2375,7 @@ def render_cadastro(data: dict) -> str:
                 )
             elif f["widget"] in {"money", "number"}:
                 html_id = _html_id(f)
-                mascara = 'onkeydown="return infraMascaraDinheiro(this, event)"' if f["widget"] == "money" else 'onkeypress="return infraMascaraNumero(this, event)"'
+                mascara = 'onkeydown="return infraMascaraDinheiro(this, event)"' if f["widget"] == "money" else 'onkeypress="return infraMascaraNumero(this, event, null, &quot;-,&quot;)"'
                 block = (
                     f"PaginaSEI::getInstance()->abrirAreaDados('5em');\n"
                     f"?>\n"
@@ -2394,8 +2461,8 @@ def render_cadastro(data: dict) -> str:
         f"          header('Location: '.SessaoSEI::getInstance()->assinarLink('controlador.php?acao='.PaginaSEI::getInstance()->getAcaoRetorno().'&acao_origem='.PaginaSEI::GET('acao').'&{pk_param}='.$obj{base}DTO->get{pk_attr}().PaginaSEI::getInstance()->montarAncora($obj{base}DTO->get{pk_attr}())));\n"
     )
     out.append("          die;\n")
-    out.append(f"        }} catch (Exception $e) {{\n")
-    out.append(f"          PaginaSEI::getInstance()->processarExcecao($e);\n")
+    out.append("        } catch (Exception $objException) {\n")
+    out.append("          PaginaSEI::getInstance()->processarExcecao($objException);\n")
     out.append("        }\n")
     out.append("      }\n")
     out.append("      break;\n\n")
@@ -2433,8 +2500,8 @@ def render_cadastro(data: dict) -> str:
         f"          header('Location: '.SessaoSEI::getInstance()->assinarLink('controlador.php?acao='.PaginaSEI::getInstance()->getAcaoRetorno().'&acao_origem='.PaginaSEI::GET('acao').PaginaSEI::getInstance()->montarAncora($obj{base}DTO->get{pk_attr}())));\n"
     )
     out.append("          die;\n")
-    out.append(f"        }} catch (Exception $e) {{\n")
-    out.append(f"          PaginaSEI::getInstance()->processarExcecao($e);\n")
+    out.append("        } catch (Exception $objException) {\n")
+    out.append("          PaginaSEI::getInstance()->processarExcecao($objException);\n")
     out.append("        }\n")
     out.append("      }\n")
     out.append("      break;\n\n")
@@ -2468,8 +2535,8 @@ def render_cadastro(data: dict) -> str:
         out.append(render_fk_selects())
         out.append("\n")
 
-    out.append("} catch(Exception $e) {\n")
-    out.append("  PaginaSEI::getInstance()->processarExcecao($e);\n")
+    out.append("} catch (Exception $objException) {\n")
+    out.append("  PaginaSEI::getInstance()->processarExcecao($objException);\n")
     out.append("}\n\n")
 
     # HTML head
@@ -2797,7 +2864,7 @@ def main() -> int:
     for file_name in files:
         destination = output_dir / file_name
         destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text(generated_content[file_name], encoding="latin-1")
+        destination.write_bytes(generated_content[file_name].encode("latin-1"))
 
     relations = data.get("relacionamentos", [])
     print(

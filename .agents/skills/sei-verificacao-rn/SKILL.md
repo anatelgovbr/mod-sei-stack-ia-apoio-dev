@@ -24,17 +24,17 @@ Skill de gate para validar padroes de transacao em classes RN do SEI.
 
 | ID | Regra | Severidade | O que verifica |
 |----|-------|------------|----------------|
-| T1 | CRUD padronizado usa sufixo coerente | **Aviso** | `cadastrar/alterar/excluir` tendem a `Controlado`; `consultar/listar/contar` tendem a `Conectado` |
-| T2 | inicializarObjInfraIBanco() implementado | **Erro** | RN estende InfraRN e retorna BancoSEI::getInstance(); com herança indireta, o método vem da classe-mãe, e o `audit.py` bloqueia a classe cuja cadeia não chega à InfraRN |
+| T1 | CRUD padronizado usa sufixo coerente | **Aviso** | `cadastrar/alterar/excluir/desativar/reativar/bloquear` usam `Controlado`. `consultar/listar/contar` usam `Conectado` |
+| T2 | inicializarObjInfraIBanco() implementado | **Erro** | No controle automático, a RN herda de `InfraRN` e retorna `BancoSEI::getInstance()`. Na herança indireta, confira a classe-mãe. Para controle manual, aplique T4 |
 | T3 | RN nao chama BD de outra classe | **Erro** | Cada RN acessa apenas sua propria BD |
-| T4 | Controle manual de conexao/transacao merece revisao | **Aviso** | `fecharConexao()`, `commitTransacao()` e similares exigem contexto claro |
-| T5 | try/catch com `InfraException` e encadeamento de erro e recomendavel | **Aviso** | padrao recorrente nos exemplos do manual |
-| T6 | `*Controlado` contém somente persistência | **Erro** | E-mail, indexação no Solr e demais integrações externas são disparados após o commit. |
+| T4 | Controle manual de conexão e transação | **Aviso** | Sem herança, o auditor exige o fluxo do capítulo 3 no mesmo método: abrir conexão e transação, confirmar em caso de sucesso, cancelar no `catch` e fechar a conexão. Sem esse fluxo, bloqueia com T200. Confira também T10 e a auditoria do CRUD |
+| T5 | `try/catch` com `InfraException` e causa original | **Aviso** | Em cada `catch`, confira se `throw new InfraException` recebe a exceção capturada como segundo argumento. `throw $e` preserva a própria exceção |
+| T6 | `*Controlado` contém somente persistência | **Erro** | O auditor segue chamadas locais por `$this->` até o efeito. Confira manualmente chamadas dinâmicas e externas. Dispare e-mail, indexação no Solr e demais integrações após o commit |
 | A1 | Metodo de escrita usa recurso auditado compatível | **Erro** | o recurso inicia com `md_` e termina com o sufixo da operação de escrita; `bloquear` compartilha o recurso `_consultar`, porque o SIP não gera recurso `bloquear` |
 | A2 | Wrapper publico de escrita sem verificacao | **Aviso** | revisar intencionalidade sem exigir sessao em helper `*Interno`, hook ou evento sem usuario |
 | A3 | Leitura publica usa o recurso da operacao | **Erro** | `consultar` e `bloquear` usam recurso terminado em `_consultar`; `listar` e `contar` usam recurso terminado em `_listar`; todos iniciados por `md_` |
 | T7 | `getIdConexao()` so testa conexao aberta | **Erro** | O retorno nunca vai para `mysqli_*`, `oci_*`, `pg_*` ou similar |
-| T8 | Contrato do metodo com sufixo | **Erro** | Metodo `protected`, com um unico parametro (DTO ou array), chamado pelo nome publico sem sufixo |
+| T8 | Contrato do metodo com sufixo | **Erro** | Método `protected`, chamado sem sufixo. Para argumentos e exceções, consulte T8 |
 | T9 | Uma transacao para o laco | **Erro** | Laco que chama operacao `Controlado` por item roda dentro de `Controlado`; lote que continua apos falha isolada justifica `Conectado` em comentario |
 | T10 | Controle manual com estado auxiliar | **Aviso** | Abertura e fechamento manual pelo `BancoSEI` sabem se a conexao ou a transacao ja esta aberta |
 | T11 | RN repete as validacoes da interface | **Erro** | Tamanho, obrigatoriedade e demais regras ja validadas na tela sao validadas tambem na RN |
@@ -45,8 +45,9 @@ Na revisão manual de `bloquear`, `excluir`, `desativar` ou `reativar`, confira 
 
 ## Observacao sobre sufixos
 
-Aplicar T1 apenas a metodos CRUD padronizados. Nao inferir sufixo de qualquer
-metodo legado por heuristica lexical ampla.
+Aplique T1, A1 e A3 aos nomes exatos dos métodos padronizados. Em operações próprias, confira o recurso no SIP, a permissão e a auditoria pelo contrato da operação. O prefixo `consultar` em `consultarHistoricoConectado` não determina o recurso. Confira se a pesquisa devolve lista e qual ação a invoca.
+
+A1 e A3 exigem recurso, `__METHOD__` e dados na mesma chamada. O auditor reconhece recursos literais e constantes simples da própria RN. Compare o recurso inteiro em cada par presente: `listar` e `contar`, `consultar` e `bloquear` (capítulo 4). A primeira sigla da classe identifica a instituição (capítulo 6), não necessariamente o módulo. Se a divergência vier só do nome da classe, confira o aviso no SIP. Para classes legadas fora do padrão `Md`, confirme o prefixo documentado.
 
 ## Efeitos apos commit
 

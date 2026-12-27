@@ -6,7 +6,7 @@ import re
 import subprocess
 from pathlib import PurePosixPath
 
-from plays_aplicaveis import IGNORADOS, IGNORADOS_SALVO_SCA, SEMPRE, detectar
+from plays_aplicaveis import IGNORADOS, IGNORADOS_SALVO_SCA, SEMPRE, detectar, sem_porta
 
 ALIASES = {"sei-code-review-security", "sei-revisao-codigo-seguranca", "sei-revisao-pr",
            "sei-security-review", "sei-revisao-tecnica"}
@@ -80,6 +80,7 @@ def scripts_modulo(modulo, mapa):
 
 def selecionar(alvo, provas, disponiveis):
     """Cada prova mapeia (integração, ação) aos arquivos da cadeia verificada neste lado."""
+    conteudos = disponiveis if isinstance(disponiveis, dict) else {}
     alvo, disponiveis = set(alvo), set(disponiveis)
     necessarios, acoes, cobertos = set(alvo), [], set()
     for (integracao, acao), dependencias in provas.items():
@@ -88,9 +89,10 @@ def selecionar(alvo, provas, disponiveis):
             acoes.append((integracao, acao))
             necessarios.update(cadeia)
             cobertos.update(cadeia)
-    sem_mapa = {p for p in alvo - cobertos if p.endswith(("RN.php", "INT.php", "Integracao.php"))
+    sem_mapa = {p for p in alvo - cobertos if p.endswith(("RN.php", "INT.php"))
                 or PurePosixPath(p).suffix.lower() == ".wsdl" or "soap" in p.lower()
-                or "/ws/" in p}
+                or "/ws/" in p or (p.endswith("Integracao.php")
+                                   and not sem_porta(PurePosixPath(p), conteudos.get(p), conteudos))}
     faltam = necessarios - disponiveis
     return {"alvo": sorted(alvo), "contexto": sorted(necessarios - alvo),
             "acoes": sorted(acoes), "faltam": sorted(faltam), "sem_mapa": sorted(sem_mapa),
@@ -106,7 +108,8 @@ def controles(alvo, provas, conteudos):
     sem_dep = [p for p in todos if not IGNORADOS_SALVO_SCA.intersection(p.parts)]
     if {p.as_posix() for p in todos} != entradas:
         inventario["estado"] = "NOT_EXECUTED"
-    plays, gates = detectar(todos, sem_dep, leitura=lambda p: conteudos[p.as_posix()])
+    plays, gates = detectar(todos, sem_dep, leitura=lambda p: conteudos[p.as_posix()],
+                            conteudos=conteudos, com_acao={i for i, _ in inventario["acoes"]})
     for nome, motivo in SEMPRE:
         plays.setdefault(nome, [motivo])
     return inventario, plays, gates

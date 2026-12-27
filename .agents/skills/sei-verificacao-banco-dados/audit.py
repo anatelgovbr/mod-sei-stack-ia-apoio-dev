@@ -44,15 +44,14 @@ RE_FK = re.compile(
     re.DOTALL
 )
 RE_EXC_LOGICA = re.compile(
-    r"configurarExclusaoLogica\s*\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"]([^'\"]+)['\"]\s*\)",
-    re.DOTALL
+    r"""configurarExclusaoLogica\s*\(\s*(?:['"]([^'"]+)['"]\s*(?:,\s*['"][^'"]+['"]\s*)?)?\)"""
 )
 RE_COLUNA_RELACIONADA = re.compile(
     r"adicionarAtributoTabelaRelacionada\s*\(\s*([^,]+)\s*,\s*([^,]+)\s*,\s*([^,]+)\s*,\s*([^)]+)\)",
     re.DOTALL
 )
-RE_DOCBLOCK_TABLE = re.compile(r"@table\s+(.+)")
-RE_DOCBLOCK_COLUMN = re.compile(r"@column\s+(\w+)\s+(.+)")
+RE_DOCBLOCK_TABLE = re.compile(r"@table[^\S\r\n]+([^\s*@].*)")
+RE_DOCBLOCK_COLUMN = re.compile(r"@column[^\S\r\n]+(\w+)[^\S\r\n]+([^\s*@].*)")
 RE_META_PK_CALL = re.compile(
     r"adicionarChavePrimaria\s*\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"]([^'\"]+)['\"]\s*,\s*\[([^\]]*)\]",
     re.IGNORECASE,
@@ -71,7 +70,6 @@ RE_PK_CONSTRAINT = re.compile(r"pk_md_\w+_\w+")
 RE_AK_CONSTRAINT = re.compile(r"ak_md_\w+_\w+(?:_\w+)*")
 RE_SEQ_NOME = re.compile(r"seq_\w+")
 RE_INDEX_CREATE = re.compile(r"CREATE\s+INDEX", re.IGNORECASE)
-RE_INFRA_SEQUENCIA = re.compile(r"InfraSequencia", re.IGNORECASE)
 
 RE_TIPO_PK_SEQUENCIAL = re.compile(r"TIPO_PK_SEQUENCIAL|TIPO_PK_NATIVA", re.IGNORECASE)
 
@@ -100,12 +98,17 @@ RE_CREATE_TABLE = re.compile(
     r'CREATE\s+TABLE\s+(\w+)\s*\((.+)\)\s*;?',
     re.DOTALL | re.IGNORECASE
 )
-RE_PRIMARY_KEY = re.compile(r'PRIMARY\s+KEY\s*\(([^)]+)\)', re.IGNORECASE)
+NOME_RESTRICAO = r"(?:\bCONSTRAINT\s+([\w$#]+)\s+)?"
+RE_CHAVE_SQL = re.compile(
+    NOME_RESTRICAO + r"\b(PRIMARY\s+KEY|UNIQUE)\b(?:\s+(?:KEY|INDEX)\s+([\w$#]+))?(?:\s*\(([^)]+)\))?",
+    re.IGNORECASE,
+)
 RE_FOREIGN_KEY_SQL = re.compile(
-    r'FOREIGN\s+KEY\s*\(([^)]+)\)\s*REFERENCES\s+(\w+)\s*\(([^)]+)\)',
+    NOME_RESTRICAO + r'\bFOREIGN\s+KEY\s*\(([^)]+)\)\s*REFERENCES\s+(\w+)\s*\(([^)]+)\)',
     re.IGNORECASE
 )
-RE_UNIQUE_SQL = re.compile(r'UNIQUE\s*\(([^)]+)\)', re.IGNORECASE)
+COMMENT_VAZIO = r"""(?:'\s*'|"\s*"|NULL\b)"""
+RE_COMMENT_VAZIO = re.compile(r"\bCOMMENT\s*=?\s*" + COMMENT_VAZIO, re.I)
 RE_CREATE_INDEX_SQL = re.compile(
     r'CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:(\w+)\s+)?ON\s+(\w+)\s*\(([^)]+)\)',
     re.DOTALL | re.IGNORECASE
@@ -116,7 +119,7 @@ RE_SEQ_MYSQL = re.compile(
     re.IGNORECASE
 )
 RE_SEQ_SQLSERVER = re.compile(
-    r'identity\s*\(\s*1\s*,\s*1\s*\)',
+    r'\bidentity\s*\(\s*[+-]?\d+\s*,\s*1\s*\)',
     re.IGNORECASE
 )
 RE_GENERATED_IDENTITY = re.compile(r'\bGENERATED\s+(?:ALWAYS|BY\s+DEFAULT)\s+AS\s+IDENTITY\b', re.IGNORECASE)
@@ -196,7 +199,7 @@ REGRAS = [
     },
     {
         "id": "DB09",
-        "nome": "Indice em FK",
+        "nome": "Índice de FK e nome de índice comum",
         "severidade": "aviso",
         "base": "Manual SEI MD §Índices",
     },
@@ -214,7 +217,7 @@ REGRAS = [
     },
     {
         "id": "DB12",
-        "nome": "Docblock @table/@column no DTO",
+        "nome": "Descrição no DocBlock do DTO e metadado físico comment",
         "severidade": "aviso",
         "base": "Manual SEI MD §Regras Gerais",
     },
@@ -238,7 +241,7 @@ REGRAS = [
     },
     {
         "id": "DB16",
-        "nome": "Contrato InfraDTO::montar()",
+        "nome": "Contrato InfraDTO::getStrNomeTabela() e montar()",
         "severidade": "erro",
         "base": "Core InfraDTO.php vs. Manual SEI Cap. 4",
     },
@@ -264,6 +267,12 @@ class Entity:
         self.tem_exclusao_logica = False
         self.campo_exclusao_logica = None
         self.tem_docblock = False
+        self.dto_pks = {}
+        self.ddl_pks = {}
+        self.declaracoes_pk = []
+        self.docs_incompletos = {}
+        self.contratos_invalidos = []
+        self.aks = {}
         self.constraint_pk = None
         self.constraints_fk = []
         self.constraints_ak = []
@@ -273,11 +282,11 @@ class Entity:
         self.tem_sequence = False
         self.tipos_invalidos = []
         self.sequencias_encontradas = []
+        self.sequencias_helper = []
         self.tem_bigint = False
         self.tem_blob = False
         self.tem_text = False
         self.tem_geracao_automatica = False
-        self.tem_montar_dto = False
         self.eh_dto_sem_tabela = False
         self.tem_definicao_tabela = False
         self.tem_alteracao_tabela = False
@@ -394,9 +403,10 @@ def lista_literal(valor):
 
 
 def registrar_indice(entity, nome, colunas, arquivo, linha):
-    iguais = [i for i in entity.indices if colunas and sorted(i["colunas"]) == sorted(colunas)]
+    # O helper pode renomear um índice existente. Preserve a ordem física anterior.
+    iguais = [i for i in entity.indices if colunas and set(i["colunas"]) == set(colunas)]
     if iguais:
-        colunas = next((i for i in iguais if i["nome"] == nome), iguais[0])["colunas"]
+        colunas = iguais[0]["colunas"]
     entity.indices = [i for i in entity.indices if i["nome"] != nome and i not in iguais]
     entity.indices.append({"nome": nome, "colunas": colunas})
     entity.constraints_index.append(nome)
@@ -417,28 +427,41 @@ def eh_apenas_sequence(entity: Entity) -> bool:
         or entity.indices
         or entity.constraints_index
         or entity.colunas_relacionadas
-        or entity.tem_montar_dto
     )
 
 
-def mascarar_php_codigo(conteudo: str) -> str:
-    """Mascara strings, heredoc/nowdoc e comentarios PHP preservando quebras de linha e atributos #[...]."""
-    return re.sub(
-        r"""<<<['"]?([A-Za-z_]\w*)['"]?\r?\n.*?\r?\n[ \t]*\1\b|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|/\*.*?\*/|//[^\n]*|#(?!\[)[^\n]*""",
-        lambda m: re.sub(r"[^\n]", " ", m[0]),
-        conteudo,
-        flags=re.S,
-    )
+RE_PHP_TEXTO = re.compile(
+    r"""<<<['"]?([A-Za-z_]\w*)['"]?\r?\n.*?\r?\n[ \t]*\1\b|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|"""
+    r"(?P<comentario>/\*.*?\*/|//[^\n]*|#(?!\[)[^\n]*)", re.S)
+
+
+def mascarar_php_codigo(conteudo: str, *, preservar_literais=False) -> str:
+    """Preserva posições, linhas e atributos #[...]. O DDL de release pode estar em um literal."""
+    def ocultar(m):
+        if preservar_literais and not m["comentario"]:
+            return m[0]
+        return re.sub(r"[^\n]", " ", m[0])
+
+    return RE_PHP_TEXTO.sub(ocultar, conteudo)
 
 
 def apply_php_metadata(path: str, content: str, entities: dict[str, Entity]):
-    for args, position in extract_php_calls(content, "adicionarColuna"):
+    codigo = mascarar_php_codigo(content)
+
+    def chamadas_ativas(nome):
+        return ((args, pos) for args, pos in extract_php_calls(content, nome) if codigo[pos] != " ")
+
+    for args, position in chamadas_ativas("adicionarColuna"):
         if len(args) >= 2:
             entity = get_entity(entities, php_literal(args[0]), path)
             entity.tem_alteracao_tabela = True
-            entity.adicionar_coluna(php_literal(args[1]), args[2] if len(args) > 2 else "", path, content[:position].count("\n") + 1)
+            tipo = php_literal(args[2]) if len(args) > 2 else ""
+            coluna = php_literal(args[1])
+            linha = content.count("\n", 0, position) + 1
+            entity.adicionar_coluna(coluna, tipo, path, linha)
+            validar_numeric(entity, coluna, tipo, path, linha)
 
-    for args, position in extract_php_calls(content, "adicionarChavePrimaria"):
+    for args, position in chamadas_ativas("adicionarChavePrimaria"):
         if len(args) >= 3:
             entity = get_entity(entities, php_literal(args[0]), path)
             entity.tem_alteracao_tabela = True
@@ -450,13 +473,15 @@ def apply_php_metadata(path: str, content: str, entities: dict[str, Entity]):
                 entity.pk_colunas = columns
                 entity.pk_tipo = "informado"
                 entity.pk_tipos = {column: entity.pk_tipo for column in columns}
+                entity.ddl_pks[path] = columns
+                entity.declaracoes_pk.append((entity.constraint_pk, path, content.count("\n", 0, position) + 1))
                 for column in columns:
                     entity.registrar_evidencia("pk", path, content[:position].count("\n") + 1, column)
 
     # A ordem importa: um índice implícito pode ser removido ou recriado depois.
     nomes = ("adicionarChaveEstrangeira", "criarIndice", "excluirIndice", "renomearIndice",
              "processarIndicesChavesEstrangeiras", "excluirChaveEstrangeira")
-    chamadas = [(pos, nome, args) for nome in nomes for args, pos in extract_php_calls(content, nome)]
+    chamadas = [(pos, nome, args) for nome in nomes for args, pos in chamadas_ativas(nome)]
     for position, nome, args in sorted(chamadas):
         linha = content[:position].count("\n") + 1
         if nome == "processarIndicesChavesEstrangeiras":
@@ -468,7 +493,7 @@ def apply_php_metadata(path: str, content: str, entities: dict[str, Entity]):
                 if args[0].strip().lower() not in ("", "null") and tabela not in tabelas:
                     continue
                 for fk in entity.fk_constraints:
-                    if fk["nome"] and fk["nome"] not in ignoradas and sorted(fk["colunas"]) != sorted(entity.pk_colunas):
+                    if fk["nome"] and fk["nome"] not in ignoradas and fk["colunas"] != entity.pk_colunas:
                         registrar_indice(entity, fk["nome"], fk["colunas"], path, linha)
             continue
         if len(args) < 2:
@@ -491,7 +516,12 @@ def apply_php_metadata(path: str, content: str, entities: dict[str, Entity]):
         elif nome == "criarIndice" and len(args) >= 3:
             entity = get_entity(entities, php_literal(args[0]), path)
             entity.tem_alteracao_tabela = True
-            registrar_indice(entity, php_literal(args[1]), lista_literal(args[2]) or [], path, linha)
+            nome_indice = php_literal(args[1])
+            campos = lista_literal(args[2]) or []
+            registrar_indice(entity, nome_indice, campos, path, linha)
+            if len(args) > 3 and args[3].lower() == "true":
+                entity.constraints_ak.append(nome_indice)
+                entity.aks[nome_indice] = campos
         elif nome in ("excluirIndice", "renomearIndice", "excluirChaveEstrangeira"):
             entity = entities.get(php_literal(args[0]))
             if not entity:
@@ -507,7 +537,7 @@ def apply_php_metadata(path: str, content: str, entities: dict[str, Entity]):
                     if nome == "renomearIndice" and len(args) >= 3:
                         registrar_indice(entity, php_literal(args[2]), indice["colunas"], path, linha)
 
-    for args, position in extract_php_calls(content, "criarSequencialNativa"):
+    for args, position in chamadas_ativas("criarSequencialNativa"):
         if args:
             raw_arg = args[0].strip()
             if not re.fullmatch(r"""['"][^'"]+['"]""", raw_arg):
@@ -520,7 +550,10 @@ def apply_php_metadata(path: str, content: str, entities: dict[str, Entity]):
             entity.tem_sequence = True
             if sequence not in entity.sequencias_encontradas:
                 entity.sequencias_encontradas.append(sequence)
-            entity.registrar_evidencia("sequence", path, content[:position].count("\n") + 1, sequence)
+            linha = content.count("\n", 0, position) + 1
+            entity.registrar_evidencia("sequence", path, linha, sequence)
+            grande = args[2].strip().lower() if len(args) > 2 else "false"
+            entity.sequencias_helper.append((sequence, grande, path, linha))
 
 
 def normalize_table_ref(tabela_ref: str) -> str:
@@ -531,18 +564,12 @@ def normalize_column_ref(coluna_ref: str) -> str:
     return coluna_ref.strip().split('.')[-1]
 
 
-def identifier_mentions_table(identifier: str, table_name: str) -> bool:
-    identifier_tokens = identifier.lower().split("_")
-    table_tokens = table_name.lower().split("_")
-    if table_tokens[:1] == ["md"] and len(table_tokens) > 2:
-        table_tokens = table_tokens[2:]
-    meaningful = [token for token in table_tokens if token not in {"rel", "adm", "tipo"}]
-    return bool(meaningful) and any(
-        len(identifier_token) >= 3
-        and len(table_token) >= 3
-        and (identifier_token.startswith(table_token[:3]) or table_token.startswith(identifier_token[:3]))
-        for identifier_token in identifier_tokens
-        for table_token in meaningful
+def abreviacao_fk(sufixo, destino):
+    """Uma abreviação possível exige prova de correspondência no contrato."""
+    partes = sufixo.split("_")
+    termos = destino.split("_")
+    return len(partes) == len(termos) and all(
+        parte and termo.startswith(parte) for parte, termo in zip(partes, termos)
     )
 
 
@@ -551,16 +578,25 @@ def merge_entity(base: Entity, extra: Entity):
         if arquivo not in base.arquivos:
             base.arquivos.append(arquivo)
 
+    base.sequencias_helper.extend(extra.sequencias_helper)
+    base.dto_pks.update(extra.dto_pks)
+    base.ddl_pks.update(extra.ddl_pks)
+    base.declaracoes_pk.extend(extra.declaracoes_pk)
+    base.docs_incompletos.update(extra.docs_incompletos)
+    base.contratos_invalidos.extend(extra.contratos_invalidos)
+    base.aks.update(extra.aks)
     if extra.pk_coluna and not base.pk_coluna:
         base.pk_coluna = extra.pk_coluna
 
-    if extra.pk_tipo and not base.pk_tipo:
+    if extra.pk_tipo and (not base.pk_tipo or extra.dto_pks):
         base.pk_tipo = extra.pk_tipo
 
     for coluna in extra.pk_colunas:
         if coluna not in base.pk_colunas:
             base.pk_colunas.append(coluna)
     base.pk_tipos.update(extra.pk_tipos)
+    for tipos in base.dto_pks.values():
+        base.pk_tipos.update(tipos)
 
     if extra.constraint_pk and not base.constraint_pk:
         base.constraint_pk = extra.constraint_pk
@@ -634,7 +670,6 @@ def merge_entity(base: Entity, extra: Entity):
     base.tem_blob = base.tem_blob or extra.tem_blob
     base.tem_text = base.tem_text or extra.tem_text
     base.tem_geracao_automatica = base.tem_geracao_automatica or extra.tem_geracao_automatica
-    base.tem_montar_dto = base.tem_montar_dto or extra.tem_montar_dto
     base.eh_dto_sem_tabela = base.eh_dto_sem_tabela and extra.eh_dto_sem_tabela
     base.tem_definicao_tabela = base.tem_definicao_tabela or extra.tem_definicao_tabela
     base.tem_alteracao_tabela = base.tem_alteracao_tabela or extra.tem_alteracao_tabela
@@ -657,7 +692,82 @@ def merge_entity(base: Entity, extra: Entity):
 # PARSERS
 # ═══════════════════════════════════════════════════════════════
 
+def classes_dto(conteudo):
+    sem_comentarios = mascarar_php_codigo(conteudo)
+    classes = list(re.finditer(
+        r"\b(?:(abstract|final)\s+)?class\s+(\w+)(?:\s+extends\s+\\?([\w\\]+))?"
+        r"(?:\s+implements\s+[\w\\,\s]+)?\s*\{", sem_comentarios, re.I))
+    contratos = {"infradto": (set(), False)}
+    for declaracao in classes:
+        pai = (declaracao[3] or "").lower()
+        if pai not in contratos and (pai or not declaracao[2].lower().endswith("dto")):
+            continue
+        inicio = declaracao.end()
+        fim = len(conteudo)
+        nivel = 1
+        for chave in re.finditer(r"[{}]", sem_comentarios[inicio:]):
+            nivel += 1 if chave[0] == "{" else -1
+            if not nivel:
+                break
+        if not nivel:
+            fim = inicio + chave.end()
+        corpo = sem_comentarios[inicio:fim]
+        herdados, trait_herdada = contratos.get(pai, (set(), False))
+        presentes = herdados.copy()
+        ausentes = {}
+        tem_trait = trait_herdada or bool(re.search(r"\buse\s+[\w\\]", corpo, re.I))
+        if not pai:
+            ausentes["extends"] = ("E009", sem_comentarios.count("\n", 0, declaracao.start()) + 1)
+        for metodo in ("getStrNomeTabela", "montar"):
+            declaracao_metodo = re.search(
+                rf"\b((?:(?:public|private|protected|static|abstract|final)\s+)*)function\s+&?\s*{metodo}\s*\(([^)]*)\)",
+                corpo, re.I)
+            if declaracao_metodo:
+                parametros = split_php_args(declaracao_metodo[2])
+                if re.search(r"\b(?:private|protected|static|abstract)\b", declaracao_metodo[1], re.I) or any(
+                        p and "=" not in p and "..." not in p for p in parametros):
+                    presentes.discard(metodo)
+                else:
+                    presentes.add(metodo)
+            if pai and metodo not in presentes:
+                posicao = inicio + declaracao_metodo.start() if declaracao_metodo else declaracao.start()
+                linha = sem_comentarios.count("\n", 0, posicao) + 1
+                ausentes[metodo] = ("W010" if tem_trait and not declaracao_metodo else "E009", linha)
+        if pai:
+            contratos[declaracao[2].lower()] = (presentes, tem_trait)
+        if (declaracao[1] or "").lower() == "abstract":
+            continue
+        classe = declaracao
+        if "montar" in ausentes and ausentes["montar"][0] == "E009":
+            alternativa = re.compile(r"\bfunction\s+&?\s*montarDTO\s*\(", re.I).search(sem_comentarios, inicio, fim)
+            if alternativa:
+                ausentes["montar"] = ("E009", sem_comentarios.count("\n", 0, alternativa.start()) + 1)
+        # Preserve a posição original e limite a extração à classe auditada.
+        doc = re.search(r"/\*\*(?:(?!\*/).)*\*/\s*(?:#\[[^\]]+\]\s*)*$", conteudo[:declaracao.start()], re.S)
+        inicio_classe = doc.start() if doc else declaracao.start()
+        trecho = re.sub(r"[^\n]", " ", conteudo[:inicio_classe]) + conteudo[inicio_classe:fim]
+        yield trecho, classe, ausentes
+    # Fragmentos de DTO usados pelo rastreador podem trazer apenas a declaração da tabela.
+    if not classes and re.search(r"\bfunction\s+getStrNomeTabela\s*\(", sem_comentarios, re.I):
+        yield conteudo, None, {}
+
+
+def parse_php_dtos(caminho: str, conteudo: str) -> list[Entity]:
+    entidades = []
+    for trecho, classe, ausentes in classes_dto(conteudo):
+        entidade = parse_classe_dto(caminho, trecho, classe, ausentes)
+        if entidade:
+            entidades.append(entidade)
+    return entidades
+
+
 def parse_php_dto(caminho: str, conteudo: str) -> Optional[Entity]:
+    """Compatibilidade com consumidores que leem um DTO por arquivo."""
+    return next(iter(parse_php_dtos(caminho, conteudo)), None)
+
+
+def parse_classe_dto(caminho, conteudo, classe, ausentes):
+    sem_comentarios = mascarar_php_codigo(conteudo)
     nome_tabela = None
     colunas = []
     pk_coluna = None
@@ -670,46 +780,52 @@ def parse_php_dto(caminho: str, conteudo: str) -> Optional[Entity]:
     campo_exclusao_logica = None
     tem_docblock = False
 
-    sem_comentarios = mascarar_php_codigo(conteudo)
-    match_montar_dto = re.search(r"\bfunction\s+&?\s*montarDTO\s*\(", sem_comentarios, re.IGNORECASE)
-
     match = RE_TABELA.search(conteudo)
-    if match:
+    if match and re.search(r"getStrNomeTabela\s*\(", sem_comentarios[match.start():match.end()], re.I):
         nome_tabela = match.group(1).strip()
 
-    if not nome_tabela:
-        if match_montar_dto and re.search(r"\bextends\s+InfraDTO\b", sem_comentarios, re.IGNORECASE):
-            m_cls = re.search(r"\bclass\s+(\w+)\s+extends\s+InfraDTO\b", sem_comentarios, re.IGNORECASE)
-            entity = Entity(m_cls.group(1) if m_cls else Path(caminho).stem, [caminho])
-            entity.eh_dto_sem_tabela = True
-            entity.tem_montar_dto = True
-            entity.tem_docblock = True
-            entity.registrar_evidencia("montar_dto", caminho, sem_comentarios[:match_montar_dto.start()].count("\n") + 1)
-            return entity
+    if not nome_tabela and not ausentes:
         return None
+    entity = Entity(nome_tabela or classe[2], [caminho])
+    for metodo, (codigo, linha) in ausentes.items():
+        if metodo == "extends":
+            mensagem = f"{classe[2]} sem extends: o DTO deve herdar de InfraDTO"
+        elif codigo == "W010":
+            mensagem = f"Verificar {metodo}() público e invocável sem argumentos na trait de {classe[2]}"
+        else:
+            mensagem = f"{classe[2]} exige o método público de instância {metodo}() invocável sem argumentos"
+        entity.contratos_invalidos.append((codigo, "DB16", mensagem, caminho, linha))
+    if not nome_tabela:
+        entity.eh_dto_sem_tabela = True
+        return entity
 
+    # Preserve literais dos argumentos, mas descarte chamadas em comentários e strings.
+    chamadas = re.compile(r"\b(?:getStrNomeTabela|adicionarAtributo\w*|configurar\w+)\s*\(")
+    for chamada in chamadas.finditer(conteudo):
+        if not sem_comentarios[chamada.start():chamada.end()].strip():
+            conteudo = conteudo[:chamada.start()] + " " * len(chamada[0]) + conteudo[chamada.end():]
+
+    posicao_sin_ativo = None
     for match_col in RE_COLUNA_DTO.finditer(conteudo):
         pref = match_col.group(1).strip()
         nome_attr = match_col.group(2).strip().strip("'\"").rstrip("'\"")
         campo_sql = match_col.group(3).strip().strip("'\"").rstrip("'\"")
         colunas.append({"nome": campo_sql, "tipo": pref, "nome_attr": nome_attr})
+        if nome_attr == "SinAtivo" and campo_sql == "sin_ativo" and posicao_sin_ativo is None:
+            posicao_sin_ativo = match_col.start()
 
+    atributos_locais = {c["nome_attr"]: c["nome"] for c in colunas}
+    relacionados = list(RE_COLUNA_RELACIONADA.finditer(conteudo))
+    origens = {php_literal(rel[2]): php_literal(rel[4]).strip() for rel in relacionados}
+    pks_ausentes = []
     for match_pk in RE_PK.finditer(conteudo):
         pk_coluna_dto = match_pk.group(1).strip()
         pk_tipo_raw = match_pk.group(2).strip()
-        pk_tipo = "sequencial" if RE_TIPO_PK_SEQUENCIAL.search(pk_tipo_raw) else "informado"
-        pk_coluna_sql = None
-        for col_item in colunas:
-            if col_item.get("nome_attr") == pk_coluna_dto:
-                pk_coluna_sql = col_item["nome"]
-                break
+        pk_tipo = "nativa" if "TIPO_PK_NATIVA" in pk_tipo_raw else "sequencial" if "TIPO_PK_SEQUENCIAL" in pk_tipo_raw else "informado"
+        pk_coluna_sql = atributos_locais.get(pk_coluna_dto)
         if pk_coluna_sql is None:
-            for col_item in colunas:
-                if col_item["nome"].lower() == f"id_{nome_tabela}":
-                    pk_coluna_sql = col_item["nome"]
-                    break
-        if pk_coluna_sql is None:
-            pk_coluna_sql = pk_coluna_dto
+            pks_ausentes.append((pk_coluna_dto, conteudo.count("\n", 0, match_pk.start()) + 1))
+            continue
         pk_colunas.append(pk_coluna_sql)
         pk_tipos[pk_coluna_sql] = pk_tipo
 
@@ -717,14 +833,12 @@ def parse_php_dto(caminho: str, conteudo: str) -> Optional[Entity]:
         attr = match_fk.group(1).strip()
         tabela_ref = match_fk.group(2).strip()
         campo_ref = match_fk.group(3).strip()
-        coluna_sql = None
-        for col_item in colunas:
-            if col_item.get("nome_attr") == attr:
-                coluna_sql = col_item["nome"]
-                break
+        coluna_sql = atributos_locais.get(attr)
+        # A FK de uma segunda junção pode partir de um atributo da primeira.
         fks.append({
             "coluna": attr, "dto": True, "arquivo": caminho,
             "coluna_sql": coluna_sql,
+            "origem_relacionada": origens.get(attr),
             "tabela_ref": tabela_ref,
             "tabela_ref_base": normalize_table_ref(tabela_ref),
             "coluna_ref": campo_ref,
@@ -732,19 +846,37 @@ def parse_php_dto(caminho: str, conteudo: str) -> Optional[Entity]:
             "linha": conteudo[:match_fk.start()].count("\n") + 1,
         })
 
-    for match_exc in RE_EXC_LOGICA.finditer(conteudo):
+    match_exc = RE_EXC_LOGICA.search(conteudo)
+    if match_exc:
         tem_exclusao_logica = True
-        campo_exclusao_logica = match_exc.group(1).strip()
+        campo_exclusao_logica = (match_exc.group(1) or "SinAtivo").strip()
+        if campo_exclusao_logica != "SinAtivo" or posicao_sin_ativo is None or posicao_sin_ativo > match_exc.start():
+            entity.contratos_invalidos.append(("E006", "DB06", "Declare SinAtivo em sin_ativo antes de configurarExclusaoLogica()",
+                                              caminho, conteudo.count("\n", 0, match_exc.start()) + 1))
 
     if RE_DOCBLOCK_TABLE.search(conteudo):
         tem_docblock = True
 
-    entity = Entity(nome_tabela, [caminho])
     entity.colunas = colunas
-    entity.pk_coluna = pk_coluna_sql
-    entity.pk_tipo = pk_tipo
+    entity.pk_coluna = pk_colunas[0] if pk_colunas else None
+    entity.pk_tipo = pk_tipo if pk_colunas else None
     entity.pk_colunas = pk_colunas
     entity.pk_tipos = pk_tipos
+    entity.dto_pks[caminho] = pk_tipos.copy()
+    doc = re.search(r"/\*\*(?:(?!\*/).)*\*/\s*(?:#\[[^\]]+\]\s*)*(?:final\s+)?class\s+", conteudo, re.S)
+    texto = doc[0] if doc else ""
+    descricoes = dict(RE_DOCBLOCK_COLUMN.findall(texto))
+    faltantes = [c["nome"] for c in colunas if not descricoes.get(c["nome"], "").strip()]
+    if not RE_DOCBLOCK_TABLE.search(texto):
+        faltantes.insert(0, "@table")
+    for coluna in colunas:
+        nome = coluna["nome"]
+        if nome.startswith("sta_") and nome in descricoes and len(re.findall(r"\w+\s*=\s*\w+", descricoes[nome])) < 2:
+            faltantes.append(nome + " (opções e finalidades)")
+    if faltantes:
+        entity.docs_incompletos[caminho] = (conteudo[:match.start()].count("\n") + 1, faltantes)
+    for atributo, linha in pks_ausentes:
+        entity.contratos_invalidos.append(("E004", "DB04", "Atributo de PK não declarado: " + atributo, caminho, linha))
     entity.fks = fks
     entity.tem_exclusao_logica = tem_exclusao_logica
     entity.campo_exclusao_logica = campo_exclusao_logica
@@ -752,6 +884,8 @@ def parse_php_dto(caminho: str, conteudo: str) -> Optional[Entity]:
     entity.tem_definicao_tabela = True
     entity.registrar_evidencia("tabela", caminho, conteudo[:match.start()].count("\n") + 1, nome_tabela)
     for match_col in RE_COLUNA_DTO.finditer(conteudo):
+        if match_col[1].strip().startswith(("'", '"')):
+            entity.contratos_invalidos.append(("E008", "DB08", "Usar constante InfraDTO::$PREFIXO_* no atributo", caminho, conteudo.count("\n", 0, match_col.start()) + 1))
         column = match_col.group(3).strip().strip("'\"").rstrip("'\"")
         entity.registrar_evidencia("coluna", caminho, conteudo[:match_col.start()].count("\n") + 1, column)
     for match_pk in RE_PK.finditer(conteudo):
@@ -760,15 +894,30 @@ def parse_php_dto(caminho: str, conteudo: str) -> Optional[Entity]:
         entity.registrar_evidencia("pk", caminho, conteudo[:match_pk.start()].count("\n") + 1, column)
     for fk in fks:
         entity.registrar_evidencia("fk", caminho, fk["linha"], fk.get("coluna_sql") or fk["coluna"])
-    for match_col_rel in RE_COLUNA_RELACIONADA.finditer(conteudo):
+    for match_col_rel in relacionados:
         column = php_literal(match_col_rel.group(3))
+        destino = php_literal(match_col_rel[4]).strip()
+        if "." in column and (not destino or column.split(".")[0] != destino.split()[-1]):
+            entity.contratos_invalidos.append(("E008", "DB08", "Alias da coluna diverge da tabela relacionada: " + column,
+                                              caminho, conteudo.count("\n", 0, match_col_rel.start())))
         entity.colunas_relacionadas.append(column)
         entity.registrar_evidencia("related", caminho, conteudo[:match_col_rel.start()].count("\n") + 1, column)
 
-    if match_montar_dto:
-        entity.tem_montar_dto = True
-        entity.registrar_evidencia("montar_dto", caminho, sem_comentarios[:match_montar_dto.start()].count("\n") + 1)
-
+    # Resolva o caminho a partir da tabela principal. Um ciclo isolado não comprova a junção.
+    alcancaveis = set()
+    for _ in fks:
+        anteriores = len(alcancaveis)
+        for fk in fks:
+            if fk["coluna_sql"] or fk["origem_relacionada"] in alcancaveis:
+                alcancaveis.add(fk["tabela_ref"])
+        if len(alcancaveis) == anteriores:
+            break
+    pendentes = set()
+    for rel in relacionados:
+        destino = php_literal(rel[4]).strip()
+        if destino not in alcancaveis and destino not in pendentes:
+            pendentes.add(destino)
+            entity.contratos_invalidos.append(("W001", "DB09", "B5: conferir configurarFK para " + destino, caminho, conteudo.count("\n", 0, rel.start()) + 1))
     match_seq_override = re.search(
         r"\bfunction\s+getStrNomeSequenciaNativa\s*\([^)]*\)\s*(?::\s*\??\w+\s*)?\{[^}]*\breturn(?=\s|\()([^;]+);",
         sem_comentarios,
@@ -791,10 +940,15 @@ def parse_php_dto(caminho: str, conteudo: str) -> Optional[Entity]:
             if ov not in entity.sequencia_nativa_overrides:
                 entity.sequencia_nativa_overrides.append(ov)
 
+    if match_seq_override and not entity.sequencia_nativa_overrides:
+        entity.contratos_invalidos.append(("W002", "DB10", "Nome dinâmico da sequência, conferir retorno efetivo", caminho, conteudo.count("\n", 0, match_seq_override.start()) + 1))
+    if "nativa" in pk_tipos.values() and not match_seq_override:
+        entity.sequencia_nativa_overrides.append("seq_" + nome_tabela)
     return entity
 
 
 def parse_php_bd(caminho: str, conteudo: str, entities: dict):
+    conteudo = mascarar_php_codigo(conteudo, preservar_literais=True)
     class_match = re.search(r"class\s+(\w+)BD\s+extends\s+InfraBD", conteudo)
     dto = class_match.group(1) + "DTO.php" if class_match else None
     inferred_table = next((t for t, e in entities.items()
@@ -803,7 +957,6 @@ def parse_php_bd(caminho: str, conteudo: str, entities: dict):
         entities[inferred_table].arquivos.append(caminho)
 
     apply_php_metadata(caminho, conteudo, entities)
-    has_sequence = RE_INFRA_SEQUENCIA.search(conteudo) is not None
     patterns = {
         "fk": re.compile(r"\bfk\d*_md_[a-z0-9_]+", re.IGNORECASE),
         "pk": re.compile(r"\bpk\d*_md_[a-z0-9_]+", re.IGNORECASE),
@@ -811,8 +964,6 @@ def parse_php_bd(caminho: str, conteudo: str, entities: dict):
         "index": re.compile(r"\bi\d+_[a-z0-9_]+", re.IGNORECASE),
     }
     for table_name, entity in entities.items():
-        if has_sequence and (table_name == inferred_table or (inferred_table is None and len(entities) == 1)):
-            entity.tem_sequence = True
         for kind, pattern in patterns.items():
             for match in pattern.finditer(conteudo):
                 name = match.group(0)
@@ -835,6 +986,7 @@ def parse_php_bd(caminho: str, conteudo: str, entities: dict):
 
 
 def parse_php_release_script(caminho: str, conteudo: str) -> list[Entity]:
+    conteudo = mascarar_php_codigo(conteudo, preservar_literais=True)
     entities_by_name = {entity.nome_tabela: entity for entity in parse_ddl(caminho, conteudo)}
     apply_php_metadata(caminho, conteudo, entities_by_name)
     return list(entities_by_name.values())
@@ -842,11 +994,16 @@ def parse_php_release_script(caminho: str, conteudo: str) -> list[Entity]:
 
 def mascarar_sql(texto):
     def ocultar(m):
-        if re.fullmatch(r'"[\w$#]+"', m[0]):
+        if re.fullmatch(r'"[\w$#]+"', m[0]) or re.fullmatch(COMMENT_VAZIO, m[0]):
             return m[0]
         espacos = re.sub(r"[^\n]", " ", m[0])
-        # Uma concatenação PHP pode ocupar todo o espaço do tipo da coluna.
-        return "?" + espacos[1:] if m[0][0] in "'\"" else espacos
+        if m[0][0] not in "'\"" or m[0][1:-1].strip() == ".":
+            return espacos
+        # Entre literais PHP, preserve o tipo conhecido e marque os demais como dinâmicos.
+        if re.fullmatch(r"\s*\.\s*\$\w+(?:\s*->\s*\w+)*\s*->\s*tipoNumeroGrande\s*\(\s*\)\s*\.\s*",
+                        m[0][1:-1], re.I):
+            return m[0]
+        return "?" + espacos[1:]
 
     return re.sub(r"""'(?:\\.|''|[^'\\])*'|"(?:\\.|""|[^"\\])*"|/\*.*?\*/|--[^\n]*""",
                   ocultar, texto, flags=re.S)
@@ -868,17 +1025,82 @@ def registrar_fk_sql(entity, arquivo, linha, nome, colunas, tabela, destino):
         entity.adicionar_fk(",".join(colunas), tabela, ",".join(destino), arquivo, linha)
     if nome:
         entity.constraints_fk.append(nome)
+    else:
+        entity.contratos_invalidos.append(("E005", "DB05", "FK sem nome explícito", arquivo, linha))
     entity.fk_constraints.append(dict(nome=nome, colunas=colunas, tabela_ref=tabela,
                                       referenciadas=destino, arquivo=arquivo, linha=linha))
     entity.registrar_evidencia("constraint", arquivo, linha, nome)
 
 
-def registrar_coluna_sql(entity, coluna, tipo, arquivo, linha):
-    entity.adicionar_coluna(coluna, tipo, arquivo, linha)
-    ref = referencia_coluna(tipo)
-    if ref:
-        registrar_fk_sql(entity, arquivo, linha + ref["deslocamento"], ref["nome"],
-                         [coluna], ref["referencia"], ref["destino"])
+def validar_numeric(entity, coluna, tipo, arquivo, linha):
+    declaracao = re.match(r"numeric\b(?:\s*\([^)]*\))?", tipo, re.I)
+    if declaracao and not RE_NUMERIC_COL.match(tipo) and not re.search(r"[$?]", declaracao[0]):
+        entity.contratos_invalidos.append(("E008", "DB08", f"Coluna '{coluna}': numeric exige precisão e escala explícitas, inclusive zero",
+                                          arquivo, linha))
+
+
+def registrar_comment_vazio(entity, coluna, arquivo, linha):
+    alvo = f"da coluna {coluna}" if coluna else f"da tabela {entity.nome_tabela}"
+    entity.contratos_invalidos.append(("W004", "DB12", f"Metadado físico comment {alvo} vazio ou removido", arquivo, linha))
+
+
+def registrar_definicao_sql(entity, definicao, arquivo, linha):
+    """CREATE e ALTER ADD compartilham as mesmas restrições de coluna e de tabela."""
+    definicao = re.sub(r'["`\[]([\w$#]+)["`\]]', r"\1", definicao)
+    campo = re.match(r"([A-Za-z_][\w$#]*)\s+(.+)", definicao, re.S)
+    coluna = None
+    if campo and campo[1].upper() not in {"PRIMARY", "FOREIGN", "UNIQUE", "CONSTRAINT", "CHECK"}:
+        coluna, tipo = campo.groups()
+        entity.adicionar_coluna(coluna, tipo, arquivo, linha)
+        validar_numeric(entity, coluna, tipo, arquivo, linha)
+        comentario = RE_COMMENT_VAZIO.search(definicao)
+        if comentario:
+            registrar_comment_vazio(entity, coluna, arquivo, linha + definicao.count("\n", 0, comentario.start()))
+        ref = referencia_coluna(definicao)
+        if ref:
+            registrar_fk_sql(entity, arquivo, linha + ref["deslocamento"], ref["nome"],
+                             [coluna], ref["referencia"], ref["destino"])
+        if RE_TEXT_TYPE.match(tipo):
+            entity.tem_text = True
+            entity.registrar_evidencia("type", arquivo, linha, "text")
+        if re.search(r"\bidentity\s*\(", tipo, re.I) or RE_GENERATED_IDENTITY.search(tipo):
+            entity.tem_geracao_automatica = True
+            if "identity" not in entity.tipos_invalidos:
+                entity.tipos_invalidos.append("identity")
+            entity.registrar_evidencia("type", arquivo, linha, "identity")
+        elif re.search(r"\bAUTO_INCREMENT\b", tipo, re.I):
+            entity.tem_geracao_automatica = True
+    else:
+        fk = RE_FOREIGN_KEY_SQL.match(definicao)
+        if fk:
+            registrar_fk_sql(entity, arquivo, linha, fk[1] or "", [c.strip() for c in fk[2].split(",")],
+                             fk[3], [c.strip() for c in fk[4].split(",")])
+            return
+
+    for chave in RE_CHAVE_SQL.finditer(definicao):
+        nome = chave[1] or chave[3]
+        colunas = [coluna] if coluna else [c.strip() for c in (chave[4] or "").split(",") if c.strip()]
+        if not colunas:
+            continue
+        origem = linha + definicao.count("\n", 0, chave.start())
+        if nome:
+            entity.registrar_evidencia("constraint", arquivo, origem, nome)
+        if chave[2].upper() == "UNIQUE":
+            if nome:
+                entity.constraints_ak.append(nome)
+                entity.aks[nome] = colunas
+            else:
+                entity.contratos_invalidos.append(("W003", "DB11", "Chave alternativa UNIQUE sem nome explícito", arquivo, origem))
+            continue
+        entity.pk_coluna = colunas[0]
+        entity.pk_colunas = colunas
+        entity.pk_tipo = "informado"
+        entity.pk_tipos = {c: entity.pk_tipo for c in colunas}
+        entity.ddl_pks[arquivo] = colunas
+        entity.declaracoes_pk.append((nome, arquivo, origem))
+        entity.constraint_pk = nome
+        for c in colunas:
+            entity.registrar_evidencia("pk", arquivo, origem, c)
 
 
 def adicoes_sql(conteudo):
@@ -908,16 +1130,6 @@ def parse_ddl(caminho: str, conteudo: str) -> list[Entity]:
         if match_tbl.group(1) or nome_tabela.lower() in {"sei_teste", "sip_teste"}:
             temporary_tables.add(nome_tabela)
             continue
-        if nome_tabela.lower().startswith("seq_"):
-            if nome_tabela.lower() in SEQUENCIAS_DO_CORE:
-                continue
-            alvo_seq = nome_tabela[4:]
-            seq_entity = get_entity(entities_by_name, alvo_seq, caminho)
-            seq_entity.tem_sequence = True
-            if nome_tabela not in seq_entity.sequencias_encontradas:
-                seq_entity.sequencias_encontradas.append(nome_tabela)
-            seq_entity.registrar_evidencia("sequence", caminho, conteudo[:match_tbl.start()].count("\n") + 1, nome_tabela)
-            continue
         opening = conteudo.find("(", match_tbl.start(), match_tbl.end())
         depth = 0
         quote = None
@@ -940,10 +1152,14 @@ def parse_ddl(caminho: str, conteudo: str) -> list[Entity]:
             continue
 
         corpo = mascarar_sql(conteudo[opening + 1:closing])
-        if re.search(r"^\s*id\b.*?(?:AUTO_INCREMENT|identity\s*\(\s*1\s*,\s*1\s*\)).*?\bcampo\s+char\s*\(\s*1\s*\)", corpo, re.IGNORECASE | re.DOTALL):
+        partes = split_php_args(corpo)
+        if (nome_tabela.lower().startswith("seq_") and len(partes) == 2
+                and re.match(r"id\s+(?:bigint|int|integer)\s+", partes[0], re.I)
+                and (re.search(r"\bAUTO_INCREMENT\b", partes[0], re.I) or RE_SEQ_SQLSERVER.search(partes[0]))
+                and re.fullmatch(r"\s*campo\s+char\s*\(\s*1\s*\)\s*(?:null)?\s*", partes[1], re.I)):
             if nome_tabela.lower() in SEQUENCIAS_DO_CORE:
                 continue
-            alvo_seq = nome_tabela[4:] if nome_tabela.lower().startswith("seq_") else nome_tabela
+            alvo_seq = nome_tabela[4:]
             seq_entity = get_entity(entities_by_name, alvo_seq, caminho)
             seq_entity.tem_sequence = True
             if nome_tabela not in seq_entity.sequencias_encontradas:
@@ -951,58 +1167,21 @@ def parse_ddl(caminho: str, conteudo: str) -> list[Entity]:
             seq_entity.registrar_evidencia("sequence", caminho, conteudo[:match_tbl.start()].count("\n") + 1, nome_tabela)
             continue
         entity = get_entity(entities_by_name, nome_tabela, caminho)
+        if nome_tabela.lower().startswith("seq_"):
+            entity.contratos_invalidos.append(("W002", "DB10", "Confirmar finalidade de tabela seq_ sem formato de emulação comprovado", caminho, conteudo.count("\n", 0, match_tbl.start()) + 1))
         entity.tem_definicao_tabela = True
         entity.registrar_evidencia("tabela", caminho, conteudo[:match_tbl.start()].count("\n") + 1, nome_tabela)
         pos = 0
-        for definition in split_php_args(corpo):
+        for definition in partes:
             definition = definition.strip()
             pos = corpo.index(definition, pos)
             definition_line = conteudo.count("\n", 0, opening) + corpo.count("\n", 0, pos) + 1
             pos += len(definition)
-            constraint_match = re.search(r"\bCONSTRAINT\s+([A-Za-z_][\w$#]*)", definition, re.IGNORECASE)
-            constraint_name = constraint_match.group(1) if constraint_match else None
-            pk_match = RE_PRIMARY_KEY.search(definition)
-            if pk_match:
-                columns = [column.strip().strip('"').strip("'") for column in pk_match.group(1).split(",")]
-                entity.pk_coluna = columns[0]
-                entity.pk_colunas = columns
-                entity.pk_tipo = "informado"
-                entity.pk_tipos = {column: entity.pk_tipo for column in columns}
-                for column in columns:
-                    entity.registrar_evidencia("pk", caminho, definition_line, column)
-                if constraint_name:
-                    entity.constraint_pk = constraint_name
-                    entity.registrar_evidencia("constraint", caminho, definition_line, constraint_name)
-                continue
-            fk_match = RE_FOREIGN_KEY_SQL.search(definition)
-            if fk_match:
-                registrar_fk_sql(entity, caminho, definition_line, constraint_name or "",
-                                 [c.strip() for c in fk_match[1].split(",")], fk_match[2],
-                                 [c.strip() for c in fk_match[3].split(",")])
-                continue
-            unique_match = RE_UNIQUE_SQL.search(definition)
-            if unique_match:
-                if constraint_name:
-                    entity.constraints_ak.append(constraint_name)
-                    entity.registrar_evidencia("constraint", caminho, definition_line, constraint_name)
-                continue
-            column_match = re.match(r"[\"`]?([A-Za-z_][\w$#]*)[\"`]?\s+(.+)", definition, re.DOTALL)
-            if column_match and column_match.group(1).upper() not in {"PRIMARY", "FOREIGN", "UNIQUE", "CONSTRAINT", "CHECK"}:
-                column_type = column_match.group(2).strip()
-                registrar_coluna_sql(entity, column_match[1], column_type, caminho, definition_line)
-                if RE_TEXT_TYPE.match(column_type):
-                    entity.tem_text = True
-                    if "text" not in entity.tipos_invalidos:
-                        entity.tipos_invalidos.append("text")
-                    entity.registrar_evidencia("type", caminho, definition_line, "text")
-                if RE_SEQ_SQLSERVER.search(column_type) or RE_GENERATED_IDENTITY.search(column_type):
-                    entity.tem_geracao_automatica = True
-                    if "identity" not in entity.tipos_invalidos:
-                        entity.tipos_invalidos.append("identity")
-                    entity.registrar_evidencia("type", caminho, definition_line, "identity")
-                elif re.search(r"\bAUTO_INCREMENT\b", column_type, re.IGNORECASE):
-                    entity.tem_geracao_automatica = True
+            registrar_definicao_sql(entity, definition, caminho, definition_line)
 
+        comentario = re.match(r"\s*(COMMENT\s*=?\s*" + COMMENT_VAZIO + ")", conteudo[closing + 1:], re.I)
+        if comentario:
+            registrar_comment_vazio(entity, None, caminho, conteudo.count("\n", 0, closing + 1 + comentario.start(1)) + 1)
         if RE_BIGINT.search(corpo):
             entity.tem_bigint = True
         if RE_BLOB2.search(corpo):
@@ -1020,46 +1199,20 @@ def parse_ddl(caminho: str, conteudo: str) -> list[Entity]:
         entity = get_entity(entities_by_name, table_name, caminho)
         entity.tem_alteracao_tabela = True
         entity.registrar_evidencia("tabela", caminho, line, table_name)
-        constraint_match = re.search(r"\bCONSTRAINT\s+([A-Za-z_][\w$#]*)", definition, re.IGNORECASE)
-        constraint_name = constraint_match.group(1) if constraint_match else None
-        fk_match = RE_FOREIGN_KEY_SQL.search(definition)
-        if fk_match:
-            registrar_fk_sql(entity, caminho, line, constraint_name or "",
-                             [c.strip() for c in fk_match[1].split(",")], fk_match[2],
-                             [c.strip() for c in fk_match[3].split(",")])
-        elif RE_PRIMARY_KEY.search(definition):
-            pk_match = RE_PRIMARY_KEY.search(definition)
-            columns = [column.strip().strip('"').strip("'") for column in pk_match.group(1).split(",")]
-            entity.pk_coluna = columns[0]
-            entity.pk_colunas = columns
-            entity.pk_tipo = "informado"
-            entity.pk_tipos = {column: entity.pk_tipo for column in columns}
-            entity.constraint_pk = constraint_name
-            for column in columns:
-                entity.registrar_evidencia("pk", caminho, line, column)
-            if constraint_name:
-                entity.registrar_evidencia("constraint", caminho, line, constraint_name)
-        elif RE_UNIQUE_SQL.search(definition):
-            if constraint_name:
-                entity.constraints_ak.append(constraint_name)
-                entity.registrar_evidencia("constraint", caminho, line, constraint_name)
-        else:
-            column_match = re.match(r"[\"`]?([A-Za-z_][\w$#]*)[\"`]?\s+(.+)", definition, re.DOTALL)
-            if column_match:
-                column_type = column_match.group(2).strip()
-                registrar_coluna_sql(entity, column_match.group(1), column_type, caminho, line)
-                if RE_TEXT_TYPE.match(column_type):
-                    entity.tem_text = True
-                    if "text" not in entity.tipos_invalidos:
-                        entity.tipos_invalidos.append("text")
-                    entity.registrar_evidencia("type", caminho, line, "text")
-                if RE_SEQ_SQLSERVER.search(column_type) or RE_GENERATED_IDENTITY.search(column_type):
-                    entity.tem_geracao_automatica = True
-                    if "identity" not in entity.tipos_invalidos:
-                        entity.tipos_invalidos.append("identity")
-                    entity.registrar_evidencia("type", caminho, line, "identity")
-                elif re.search(r"\bAUTO_INCREMENT\b", column_type, re.IGNORECASE):
-                    entity.tem_geracao_automatica = True
+        registrar_definicao_sql(entity, definition, caminho, line)
+
+    for comentario in re.finditer(
+            r"\bCOMMENT\s+ON\s+(?:TABLE\s+(\w+)|COLUMN\s+(\w+)\.(\w+))\s+IS\s+|"
+            r"\bALTER\s+TABLE\s+(\w+)\s+COMMENT\b\s*=?\s*", conteudo, re.I):
+        tabela = comentario[1] or comentario[2] or comentario[4]
+        if tabela in temporary_tables:
+            continue
+        entity = get_entity(entities_by_name, tabela, caminho)
+        entity.tem_alteracao_tabela = True
+        linha = conteudo.count("\n", 0, comentario.start()) + 1
+        entity.registrar_evidencia("tabela", caminho, linha, tabela)
+        if re.match(COMMENT_VAZIO, conteudo[comentario.end():], re.I):
+            registrar_comment_vazio(entity, comentario[3], caminho, linha)
 
     renomear = re.compile(
         r"\b(?:ALTER\s+TABLE\s+(\w+)\s+RENAME(?:\s+(COLUMN|INDEX|CONSTRAINT)\s+(\w+))?|RENAME\s+TABLE\s+(\w+))\s+TO\s+(\w+)",
@@ -1082,6 +1235,7 @@ def parse_ddl(caminho: str, conteudo: str) -> list[Entity]:
             entity.registrar_evidencia("constraint", caminho, linha, novo)
             if entity.constraint_pk == m[3]:
                 entity.constraint_pk = novo
+                entity.declaracoes_pk.append((novo, caminho, linha))
             elif m[3] in entity.constraints_fk:
                 entity.constraints_fk.append(novo)
             else:
@@ -1113,6 +1267,9 @@ def parse_ddl(caminho: str, conteudo: str) -> list[Entity]:
         if idx_nome:
             entity.constraints_index.append(idx_nome)
         entity.indices.append({"nome": idx_nome, "colunas": columns})
+        if re.match(r"CREATE\s+UNIQUE", idx_match[0], re.I):
+            entity.constraints_ak.append(idx_nome)
+            entity.aks[idx_nome] = columns
         entity.registrar_evidencia("indice", caminho, conteudo[:idx_match.start()].count("\n") + 1, idx_nome)
 
     for match in re.finditer(r"CREATE\s+SEQUENCE\s+([A-Za-z_][\w$#]*)", conteudo, re.IGNORECASE):
@@ -1204,7 +1361,7 @@ def enrich_entities_with_release_scripts(entities, pasta):
 
 
 # ═══════════════════════════════════════════════════════════════
-# VALIDATORS: aplicam as 15 regras
+# VALIDATORS: aplicam as 16 regras
 # ═══════════════════════════════════════════════════════════════
 
 def classificar_db02(entity, escopo=None, provas=None):
@@ -1215,8 +1372,9 @@ def classificar_db02(entity, escopo=None, provas=None):
     # Na ausência de DDL, aliases da mesma coluna do DTO contam uma vez.
     if not vinculos:
         for fk in entity.fks:
-            coluna = fk.get("coluna_sql") or fk["coluna"]
-            vinculos[(normalize_column_ref(coluna),)] = fk["tabela_ref_base"]
+            coluna = fk.get("coluna_sql")
+            if coluna:
+                vinculos[(normalize_column_ref(coluna),)] = fk["tabela_ref_base"]
 
     def resultado(classe, motivo):
         return dict(classe=classe, motivo=motivo, arquivos=entity.arquivos)
@@ -1281,20 +1439,19 @@ def db02_contrato(contrato, escopo, provas):
     return classificar_db02(entidade, escopo, provas)
 
 
-def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = False) -> tuple[list, list]:
+def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = False, papeis=None) -> tuple[list, list]:
     erros = []
     avisos = []
 
+    bases = {r["id"]: r["base"] for r in REGRAS}
+    bases.update(DB16="InfraDTO.php, 140–146", DB06="InfraDTO.php, 1108–1131")
+    for codigo, regra, mensagem, arquivo, linha in entity.contratos_invalidos:
+        (erros if codigo.startswith("E") else avisos).append(dict(
+            codigo=codigo, regra=regra, mensagem=mensagem, arquivo=arquivo, linha=linha,
+            remedio=("Conferir o metadado no catálogo e o suporte do SGBD" if regra == "DB12"
+                     else "Conferir a declaração e o percurso aplicável"),
+            base=bases[regra]))
     if entity.eh_dto_sem_tabela:
-        if entity.tem_montar_dto:
-            issue = {
-                "codigo": "E009", "regra": "DB16",
-                "mensagem": "DTO declara montarDTO() em vez do metodo abstrato montar() do core",
-                "remedio": "Renomear montarDTO() para montar() conforme InfraDTO.php",
-                "base": "Core InfraDTO.php (divergencia do Manual SEI Cap. 4)",
-            }
-            issue.update(entity.obter_evidencia("montar_dto"))
-            erros.append(issue)
         return erros, avisos
 
     tbl = entity.nome_tabela
@@ -1304,13 +1461,18 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
     skip_table_rules = is_malformed_seq_only or is_orphan_seq_only
     is_sequence_table = tbl.startswith("seq_") or skip_table_rules
 
-    if not is_sequence_table and not re.match(r'^md_[a-z]+_[a-z_][a-z0-9_]*$', tbl):
+    if not is_sequence_table and not re.fullmatch(r"md_[a-z]+_[a-z][a-z0-9_]*", tbl):
         erros.append({
             "codigo": "E001", "regra": "DB01",
             "mensagem": f"Nome de tabela '{tbl}' nao segue padrao md_<sigla>_<entidade>",
             "remedio": "Usar formato: md_<sigla>_<entidade> (ex: md_ri_restaurante)",
             "base": "Manual SEI MD §Tabela"
         })
+    elif not is_sequence_table and re.match(r"md_[a-z]{4,}_", tbl):
+        avisos.append(dict(codigo="W011", regra="DB01",
+                           mensagem=f"Sigla com mais de três letras em '{tbl}': confirmar origem no legado",
+                           remedio="Confirmar a sigla existente. Para novos artefatos, preferir até três letras",
+                           base="Manual SEI, capítulo 1, Introdução"))
 
     pk_columns = entity.pk_colunas or ([entity.pk_coluna] if entity.pk_coluna else [])
     decisao = db02 if db02 is not None else classificar_db02(entity)
@@ -1326,7 +1488,7 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
 
     # DB03: limite 26 chars para tabela e coluna
     # seq_* table > 26: apenas aviso (W008), pois a restricao Oracle (30) e para a seq em si
-    if len(tbl.encode("utf8")) > 30 and not tbl.isascii():
+    if not is_sequence_only and len(tbl.encode("utf8")) > 30 and not tbl.isascii():
         erros.append(dict(codigo="E003", regra="DB03", mensagem=f"Nome '{tbl}' excede 30 bytes em UTF-8",
                            remedio="Conferir codificacao do alvo e reduzir o nome", base="Manual SEI MD §Regras Gerais"))
     elif len(tbl) > 26 and not is_sequence_only:
@@ -1353,6 +1515,7 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
     names_with_limits.extend(("indice", name, 30) for name in entity.constraints_index)
     names_with_limits.extend(("constraint FK", name, 30) for name in entity.constraints_fk)
     names_with_limits.extend(("constraint AK", name, 30) for name in entity.constraints_ak)
+    names_with_limits.extend(("constraint PK", nome, 30) for nome, _, _ in entity.declaracoes_pk)
     if entity.constraint_pk:
         names_with_limits.append(("constraint PK", entity.constraint_pk, 30))
     names_with_limits.extend(("sequence", name, 30) for name in entity.sequencias_encontradas)
@@ -1376,7 +1539,7 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
             erros.append(issue)
 
     # DB04: somente PK simples com evidencia de geracao automatica exige nome exato.
-    if len(pk_columns) == 1 and (entity.pk_tipo == "sequencial" or entity.tem_sequence or entity.tem_geracao_automatica) and entity.pk_coluna != f"id_{tbl}":
+    if len(pk_columns) == 1 and (entity.pk_tipo in ("nativa", "sequencial") or entity.tem_sequence or entity.tem_geracao_automatica) and entity.pk_coluna != f"id_{tbl}":
         issue = {
             "codigo": "E004", "regra": "DB04",
             "mensagem": f"PK '{entity.pk_coluna}' nao corresponde exatamente a 'id_{tbl}'",
@@ -1385,6 +1548,36 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
         }
         issue.update(entity.obter_evidencia("pk", entity.pk_coluna))
         erros.append(issue)
+    chaves_ddl = {tuple(colunas) for colunas in entity.ddl_pks.values()}
+    if len(chaves_ddl) > 1:
+        for origem, colunas in sorted(entity.ddl_pks.items()):
+            ev = next(e for e in entity.evidencias["pk"] if e["arquivo"] == origem)
+            erros.append(dict(codigo="E004", regra="DB04", mensagem=f"PK {colunas} diverge entre declarações do escopo",
+                              remedio="Conferir lado, versão e percurso", base="Manual SEI MD §Colunas", **ev))
+    for arquivo, tipos in entity.dto_pks.items():
+        if entity.tem_sequence and "sequencial" in tipos.values():
+            erros.append(dict(codigo="E004", regra="DB04", mensagem="TIPO_PK_SEQUENCIAL usa InfraSequencia, conferir a estratégia nativa do DDL",
+                              remedio="Conciliar PK e sequência", base="InfraBD.php", arquivo=arquivo, linha=entity.obter_evidencia("pk")["linha"]))
+        for origem, colunas in entity.ddl_pks.items():
+            if tipos and list(tipos) != colunas:
+                erros.append(dict(codigo="E004", regra="DB04", mensagem=f"PK do DTO {arquivo} diverge da PK declarada em {origem}",
+                                  remedio="Conferir a chave completa", base="Manual SEI MD §Colunas", **entity.obter_evidencia("pk", colunas[0])))
+    # O mesmo destino em duas FKs não prova, por si só, papéis diferentes.
+    papeis = papeis or {}
+    for fk in entity.fk_constraints:
+        destino = fk["tabela_ref"]
+        for local, origem in zip(fk["colunas"], fk["referenciadas"]):
+            if local not in pk_columns or local == origem or not destino:
+                continue
+            if papeis.get(local) == destino and any(
+                    outra is not fk and outra["tabela_ref"] == destino and any(
+                        col != local and col in pk_columns and papeis.get(col) == destino for col in outra["colunas"])
+                    for outra in entity.fk_constraints):
+                continue
+            erros.append(dict(codigo="E004", regra="DB04", mensagem=f"PK/FK '{local}' diverge da origem '{origem}'",
+                              remedio="Repetir a PK de origem ou comprovar os papéis distintos",
+                              base="Manual SEI MD §Colunas", **entity.obter_evidencia("constraint", fk["nome"])))
+
     # DB05: a constraint identifica a tabela proprietaria e a referencia.
     for constraint in dict.fromkeys(entity.constraints_fk):
         if not re.fullmatch(r'fk_md_[a-z0-9]+(?:_[a-z0-9]+)*', constraint):
@@ -1401,11 +1594,15 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
             referenced_tables = [relation["tabela_ref"] for relation in relations]
             if not referenced_tables:
                 referenced_tables = [fk["tabela_ref_base"] for fk in entity.fks]
-            compatible = identifier_mentions_table(constraint, tbl) and any(
-                identifier_mentions_table(constraint, table_ref)
-                for table_ref in referenced_tables
-            )
-            if compatible or not referenced_tables:
+            prefixo = "fk_" + tbl + "_"
+            sufixo = constraint[len(prefixo):] if constraint.startswith(prefixo) else ""
+            destinos = [re.sub(r"^md_[a-z0-9]+_", "", ref) for ref in referenced_tables]
+            if not destinos or (sufixo in destinos and not sufixo.startswith("md_")):
+                continue
+            if sufixo and not sufixo.startswith("md_") and any(abreviacao_fk(sufixo, ref) for ref in destinos):
+                avisos.append(dict(codigo="W001", regra="DB05", mensagem=f"Confirmar abreviação de {constraint} para {destinos}",
+                                   remedio="Conferir correspondência documentada", base="Manual SEI MD §Chave Estrangeira",
+                                   **entity.obter_evidencia("constraint", constraint)))
                 continue
             issue = {
                 "codigo": "E005", "regra": "DB05",
@@ -1422,7 +1619,7 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
             col['nome'].lower() == 'sin_ativo'
             for col in entity.colunas
         )
-        if not tem_sin_ativo:
+        if not tem_sin_ativo and not any(e["codigo"] == "E006" for e in erros):
             erros.append({
                 "codigo": "E006", "regra": "DB06",
                 "mensagem": f"Entidade tem configurarExclusaoLogica() mas sem coluna 'sin_ativo'",
@@ -1431,15 +1628,15 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
             })
 
     # DB07: constraint PK pk_<nome>
-    if entity.constraint_pk and entity.constraint_pk != f"pk_{tbl}":
-        issue = {
-            "codigo": "E007", "regra": "DB07",
-            "mensagem": f"PK constraint '{entity.constraint_pk}' nao segue padrao pk_<nome>",
-            "remedio": f"Usar pk_{tbl}",
-            "base": "Manual SEI MD §Chave Primária"
-        }
-        issue.update(entity.obter_evidencia("constraint", entity.constraint_pk))
-        erros.append(issue)
+    declaracoes = entity.declaracoes_pk
+    if not declaracoes and entity.constraint_pk:
+        ev = entity.obter_evidencia("constraint", entity.constraint_pk)
+        declaracoes = [(entity.constraint_pk, ev["arquivo"], ev["linha"])]
+    for nome, arquivo, linha in declaracoes:
+        if nome != f"pk_{tbl}":
+            mensagem = f"PK constraint '{nome}' nao segue padrao pk_<nome>" if nome else "PK declarada sem nome de constraint"
+            erros.append(dict(codigo="E007", regra="DB07", mensagem=mensagem, remedio=f"Usar pk_{tbl}",
+                              base="Manual SEI MD §Chave Primária", arquivo=arquivo, linha=linha))
 
     # DB08: tipos SQL-99 e bigint em contextos nao apropriados
     invalid_types = list(entity.tipos_invalidos)
@@ -1466,9 +1663,9 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
             issue.update(entity.obter_evidencia("related", related_column))
             erros.append(issue)
 
-    if entity.tem_bigint and entity.pk_tipo == "sequencial":
+    if entity.pk_tipo == "sequencial" and any(c["nome"] == entity.pk_coluna and RE_BIGINT.search(c.get("tipo") or "") for c in entity.colunas):
         pk_name = entity.pk_coluna or ""
-        if pk_name and "bigint" not in pk_name.lower() and entity.pk_tipo != "informado":
+        if pk_name:
             issue = {
                 "codigo": "E008b", "regra": "DB08",
                 "mensagem": f"Coluna PK '{pk_name}' usa bigint com tipo sequencial, verificar se e intencional",
@@ -1477,6 +1674,17 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
             }
             issue.update(entity.obter_evidencia("pk", pk_name))
             erros.append(issue)
+
+    if len(pk_columns) == 1 and any(
+            c["nome"] == pk_columns[0] and re.search(r"\bbigint\b|tipoNumeroGrande\s*\(", c.get("tipo") or "", re.I)
+            for c in entity.colunas):
+        for seq, grande, arquivo, linha in entity.sequencias_helper:
+            if grande != "true":
+                codigo = "E008b" if grande == "false" else "W002"
+                (erros if codigo == "E008b" else avisos).append(dict(
+                    codigo=codigo, regra="DB08" if codigo == "E008b" else "DB10",
+                    mensagem=f"PK grande em {tbl}: confirmar terceiro argumento de {seq}",
+                    remedio="Passar true a criarSequencialNativa", base="padrao-scripts-release.md", arquivo=arquivo, linha=linha))
 
     # DB09: compare a chave inteira, em ordem, sem inferir cobertura pelo prefixo do nome.
     for fk in entity.fk_constraints:
@@ -1506,6 +1714,15 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
         avisos.append(dict(codigo="W001", regra="DB09", mensagem=f"Relacao '{coluna}' com '{alvo}': {motivo}",
                            remedio="Distinguir associacao logica de FK no DDL ou catalogo",
                            base="Manual SEI MD §Índices", arquivo=fk["arquivo"], linha=fk["linha"]))
+
+    for indice in entity.indices:
+        nome = indice["nome"]
+        if nome in entity.constraints_fk or nome in entity.constraints_ak or any(
+                fk["colunas"] and indice["colunas"][:len(fk["colunas"])] == fk["colunas"] for fk in entity.fk_constraints):
+            continue
+        if not re.fullmatch(r"i(?:0[1-9]|[1-9]\d)_" + re.escape(tbl), nome):
+            avisos.append(dict(codigo="W001", regra="DB09", mensagem=f"Índice comum '{nome}' fora de i01 a i99 para {tbl}",
+                               remedio="Conferir tipo e nome do índice", base="Manual SEI MD §Índices", **entity.obter_evidencia("indice", nome)))
 
     # DB10: nome de sequence (regra de ouro: seq_<nome_integral_da_tabela_funcional>)
     if entity.sequencias_encontradas:
@@ -1553,20 +1770,34 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
                 issue.update(entity.obter_evidencia("sequence", seq))
                 avisos.append(issue)
 
+    if entity.tem_sequence and len(pk_columns) > 1:
+        avisos.append(dict(codigo="W002", regra="DB10", mensagem="Sequência com PK composta, conferir finalidade",
+                           remedio="Confirmar estratégia e versão antes de remover", base="Manual SEI MD §Sequências",
+                           **entity.obter_evidencia("sequence")))
+    if entity.ddl_pks and any("nativa" in tipos.values() for tipos in entity.dto_pks.values()) and not entity.tem_sequence:
+        avisos.append(dict(codigo="W002", regra="DB10", mensagem="Criação de sequência nativa sem prova no escopo",
+                           remedio="Verificar versão e percurso de instalação", base="Manual SEI MD §Sequências",
+                           **entity.obter_evidencia("pk")))
+
     # DB11: constraint AK
     for ak in entity.constraints_ak:
-        if not re.match(r'^ak_md_\w+', ak):
+        campos = entity.aks.get(ak)
+        prefixo = "ak_" + tbl + "_"
+        if not ak.startswith(prefixo) or not ak[len(prefixo):] or (campos and ak != prefixo + "_".join(campos)):
             issue = {
                 "codigo": "W003", "regra": "DB11",
                 "mensagem": f"AK/Unique constraint '{ak}' pode nao seguir padrao ak_<nome>_<campos>",
                 "remedio": "Usar formato: ak_md_<sigla>_<entidade>_<campos>",
                 "base": "Manual SEI MD §Chave Alternativa"
             }
-            issue.update(entity.obter_evidencia("constraint", ak))
+            issue.update(entity.obter_evidencia("constraint" if "constraint:" + ak.lower() in entity.evidencias else "indice", ak))
             avisos.append(issue)
 
     # DB12: docblock @table/@column no DTO
-    if not entity.tem_docblock and not entity.arquivos[0].endswith('.sql'):
+    for arquivo, (linha, faltantes) in entity.docs_incompletos.items():
+        avisos.append(dict(codigo="W004", regra="DB12", mensagem="Descrição ausente no DocBlock do DTO: " + ", ".join(faltantes),
+                           remedio="Documentar tabela e colunas no DTO", base="Manual SEI MD §Regras Gerais", arquivo=arquivo, linha=linha))
+    if not entity.docs_incompletos and not entity.tem_docblock and entity.dto_pks:
         avisos.append({
             "codigo": "W004", "regra": "DB12",
             "mensagem": f"DTO sem docblock com @table/@column descritivos",
@@ -1577,7 +1808,7 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
     # DB13: sem verbos
     verbos = ['criar', 'gerar', 'adicionar', 'inserir', 'remover', 'excluir', 'atualizar', 'alterar', 'processar', 'executar', 'realizar', 'efetuar']
     for v in verbos:
-        if tbl.startswith(f'md_') and v in tbl.split('_'):
+        if tbl.startswith("md_") and v in tbl.split("_")[2:]:
             avisos.append({
                 "codigo": "W005", "regra": "DB13",
                 "mensagem": f"Nome de tabela '{tbl}' contem verbo '{v}'",
@@ -1587,18 +1818,18 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
 
     # DB14: singular
     partes = tbl.split('_')
-    if not is_sequence_only and partes[-1] and partes[-1][-1] == 's' and partes[-1] not in ['sin', 'sta', 'dth', 'dta', 'din']:
+    if not is_sequence_only and len(partes) > 2 and partes[-1] not in {"pais", "mes", "status", "onus", "lapis", "virus"} and partes[-1].endswith("s"):
         avisos.append({
             "codigo": "W006", "regra": "DB14",
-            "mensagem": f"Nome de tabela '{tbl}' esta no plural",
-            "remedio": f"Usar singular: {partes[-1][:-1]}",
+            "mensagem": f"Conferir singular de '{tbl}'",
+            "remedio": "Conferir se o termo está no singular",
             "base": "Manual SEI MD §Regras Gerais"
         })
 
     # DB15: formato min + numeros + sublinhado + sem preposicoes
+    preposicoes = {"de", "da", "do", "das", "dos", "em", "na", "no", "nas", "nos", "para", "por", "com", "sem"}
     if not is_sequence_table and not any(e['codigo'] == 'E001' for e in erros):
         formato_invalido = not re.match(r'^md_[a-z]+_[a-z0-9_]+$', tbl)
-        preposicoes = {"de", "da", "do", "das", "dos", "em", "na", "no", "nas", "nos", "para", "por", "com", "sem"}
         tokens_entidade = partes[2:] if len(partes) > 2 else []
         preps_encontradas = [t for t in tokens_entidade if t in preposicoes]
         if formato_invalido or preps_encontradas:
@@ -1610,14 +1841,19 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
                 "base": "Manual SEI MD §Regras Gerais"
             })
 
-    # DB16: contrato abstrato InfraDTO::montar() (divergencia do Manual SEI Cap. 4)
-    if entity.tem_montar_dto:
-        erros.append({
-            "codigo": "E009", "regra": "DB16",
-            "mensagem": "DTO declara montarDTO() em vez do metodo abstrato montar() do core",
-            "remedio": "Renomear montarDTO() para montar() conforme InfraDTO.php",
-            "base": "Core InfraDTO.php (divergencia do Manual SEI Cap. 4)",
-        })
+    for coluna in entity.colunas:
+        nome = coluna["nome"]
+        termos = re.sub(r"^(?:id_)?md_[a-z]{1,3}_", "", nome).split("_")
+        if not re.fullmatch(r"[a-z0-9]+(?:_[a-z0-9]+)*", nome) or set(termos) & preposicoes:
+            avisos.append(dict(codigo="W007", regra="DB15", mensagem=f"Conferir formato e preposições de '{nome}'",
+                               remedio="Usar minúsculas, dígitos e separadores", base="Manual SEI MD §Regras Gerais", **entity.obter_evidencia("coluna", nome)))
+        termo = nome.split("_")[-1]
+        if termo.endswith("s") and termo not in {"pais", "mes", "status", "onus", "lapis", "virus", "bytes"}:
+            avisos.append(dict(codigo="W006", regra="DB14", mensagem=f"Conferir singular de '{nome}'",
+                               remedio="Conferir significado", base="Manual SEI MD §Regras Gerais", **entity.obter_evidencia("coluna", nome)))
+        tipo = coluna.get("tipo") or ""
+        if entity.tem_exclusao_logica and nome == "sin_ativo" and re.search(r"\b(?:var)?char\s*\(|tipoTextoFixo\s*\(", tipo, re.I) and not re.search(r"\bchar\s*\(\s*1\s*\)|tipoTextoFixo\s*\(\s*1\s*\)", tipo, re.I):
+            erros.append(dict(codigo="E006", regra="DB06", mensagem="sin_ativo exige char(1)", remedio="Conferir tipo", base="DB06", **entity.obter_evidencia("coluna", nome)))
 
     evidence_by_rule = {
         "DB02": "pk",
@@ -1630,7 +1866,6 @@ def validar_entity(entity: Entity, db02=None, has_functional_tables: bool = Fals
         "DB09": "fk",
         "DB10": "sequence",
         "DB11": "constraint",
-        "DB16": "montar_dto",
     }
     for issue in erros + avisos:
         if "arquivo" not in issue:
@@ -1691,6 +1926,8 @@ def formatar_markdown(results: list, stats: dict, verdict: str) -> str:
               "WARN": "WARN, avisos presentes, erros zero",
               "PASS": "PASS, conformidade total"}
 
+    if not results:
+        linhas.append("Nenhum objeto auditável identificado no escopo.")
     linhas.append(f"\nRESUMO")
     linhas.append(f"  Entidades auditadas: {stats['entidades']}")
     linhas.append(f"  Erros (bloqueantes):  {stats['erros']}")
@@ -1751,9 +1988,9 @@ def audit_file(caminho: str) -> list[Entity]:
         conteudo = f.read()
 
     if ext == ".php":
-        entity = parse_php_dto(caminho, conteudo)
-        if entity:
-            return [entity]
+        dtos = parse_php_dtos(caminho, conteudo)
+        if dtos:
+            return dtos
         if os.path.basename(caminho).endswith("BD.php"):
             entities = {}
             dto = Path(caminho).parent.parent / "dto" / (Path(caminho).name[:-6] + "DTO.php")
@@ -1772,14 +2009,14 @@ def audit_file(caminho: str) -> list[Entity]:
     return []
 
 
-def audit_content(content: str, source_type: str = "raw") -> list[Entity]:
+def audit_content(content: str, source_type: str = "raw", caminho: str = "input") -> list[Entity]:
     if source_type == "php":
-        entity = parse_php_dto("input", content)
-        if entity:
-            return [entity]
-        return parse_php_release_script("input", content)
+        dtos = parse_php_dtos(caminho, content)
+        if dtos:
+            return dtos
+        return parse_php_release_script(caminho, content)
     elif source_type in ("sql", "ddl"):
-        return parse_ddl("input", content)
+        return parse_ddl(caminho, content)
     return []
 
 
@@ -1799,7 +2036,7 @@ def run_audit(input_path: str, input_type: str = None, mode: str = "adhoc", *,
     if os.path.isfile(input_path):
         if input_type:
             with open(input_path, "r", encoding="utf-8", errors="replace") as handle:
-                found = audit_content(handle.read(), input_type)
+                found = audit_content(handle.read(), input_type, input_path)
         else:
             found = audit_file(input_path)
         for e in found:
@@ -1834,21 +2071,40 @@ def run_audit(input_path: str, input_type: str = None, mode: str = "adhoc", *,
 
         enrich_entities_with_release_scripts(entities, input_path)
 
-    elif input_type in ("php", "sql", "ddl"):
+    elif input_type in ("php", "sql", "ddl") and (
+        "," not in input_path or re.search(r"\b(?:CREATE|ALTER|DROP|class|function)\s+|<\?php", input_path, re.I)
+    ):
         for e in audit_content(input_path, input_type):
             store(e)
     elif "," in input_path:
         for path in input_path.split(","):
             p = path.strip()
-            if os.path.exists(p):
-                found = audit_file(p)
-                for e in found:
-                    store(e)
+            found = audit_file(p) if os.path.isfile(p) else []
+            if not found and os.path.isfile(p) and p.lower().endswith(".php"):
+                fonte = Path(p).read_text(encoding="utf-8", errors="replace")
+                if re.search(r"getStrNomeTabela\s*\([^)]*\)\s*(?::\s*\??string)?\s*\{\s*return\s+null\s*;", mascarar_php_codigo(fonte)):
+                    continue
+            if not found:
+                motivo = "Entrada ausente" if not os.path.isfile(p) else "Nenhum objeto auditável identificado"
+                input_info.setdefault("pendencias", []).append((p, motivo))
+            for e in found:
+                store(e)
 
     override_owner = {}
     for nome, e in entities.items():
         for ov in e.sequencia_nativa_overrides:
-            override_owner.setdefault(ov.lower(), nome)
+            override_owner.setdefault(ov.lower(), set()).add(nome)
+    for seq, donos in override_owner.items():
+        sufixo = seq.removeprefix("seq_")
+        if sufixo in entities and entities[sufixo].tem_definicao_tabela:
+            donos.add(sufixo)
+        if len(donos) > 1:
+            if sufixo in entities and eh_apenas_sequence(entities[sufixo]):
+                del entities[sufixo]
+            for nome in sorted(donos):
+                ent = entities[nome]
+                ev = ent.obter_evidencia("tabela")
+                ent.contratos_invalidos.append(("W002", "DB10", f"Proprietários ambíguos de {seq}: {', '.join(sorted(donos))}", ev["arquivo"], ev["linha"]))
     if override_owner:
         for nome in list(entities.keys()):
             ent = entities[nome]
@@ -1856,10 +2112,12 @@ def run_audit(input_path: str, input_type: str = None, mode: str = "adhoc", *,
                 continue
             restantes = []
             for seq in ent.sequencias_encontradas:
-                dono_nome = override_owner.get(seq.lower())
+                donos = override_owner.get(seq.lower(), set())
+                dono_nome = next(iter(donos)) if len(donos) == 1 else None
                 if dono_nome and dono_nome != nome:
                     dono = entities[dono_nome]
                     dono.tem_sequence = True
+                    dono.sequencias_helper.extend(h for h in ent.sequencias_helper if h[0] == seq)
                     if seq not in dono.sequencias_encontradas:
                         dono.sequencias_encontradas.append(seq)
                     ev = ent.obter_evidencia("sequence", seq)
@@ -1873,9 +2131,16 @@ def run_audit(input_path: str, input_type: str = None, mode: str = "adhoc", *,
     has_functional_tables = any(e.tem_definicao_tabela for e in entities.values())
 
     results = []
+    for arquivo, motivo in input_info.get("pendencias", []):
+        erro = dict(codigo="INPUT", regra="Entrada", mensagem=motivo, remedio="Conferir caminho e conteúdo",
+                    base="Escopo de auditoria", arquivo=arquivo, linha=1)
+        results.append(dict(entidade=arquivo, arquivos=[arquivo], erros=[erro], avisos=[], status="BLOCK"))
     for nome, entity in entities.items():
         db02 = classificar_db02(entity, escopo, provas)
-        erros, avisos = validar_entity(entity, db02, has_functional_tables=has_functional_tables)
+        prova = (provas or {}).get((*escopo, nome), {}) if escopo and len(escopo) == 3 and all(escopo) else {}
+        papeis = prova.get("papeis") if isinstance(prova, dict) and prova.get("fonte") and not prova.get("divergencia") else None
+        erros, avisos = validar_entity(entity, db02, has_functional_tables=has_functional_tables,
+                                       papeis=papeis if isinstance(papeis, dict) else None)
         status = "BLOCK" if erros else ("WARN" if avisos else "PASS")
         results.append({
             "entidade": nome,
@@ -1890,6 +2155,8 @@ def run_audit(input_path: str, input_type: str = None, mode: str = "adhoc", *,
             "status": status
         })
 
+    if not results:
+        input_info["motivo"] = "Nenhum objeto auditável identificado no escopo"
     stats = calcular_stats(results)
     verdict = determinar_verdict(results)
     input_info["type"] = input_type or ("directory" if os.path.isdir(input_path) else "file")

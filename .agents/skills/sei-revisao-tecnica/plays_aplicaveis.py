@@ -21,6 +21,11 @@ import re
 import shlex
 import sys
 from pathlib import Path
+from runpy import run_path
+
+# Use a mesma prova do gate, sempre da stack local e nunca do lado em revisão.
+APLICABILIDADE = Path(__file__).resolve().parents[1] / "sei-verificacao-controladores" / "aplicabilidade.py"
+sem_porta = run_path(str(APLICABILIDADE))["sem_porta"]
 
 # Diretórios ignorados em todo play, conforme regra fixa 7 do SKILL.md.
 # `upstream/` e `vendor/` só contam para sca-audit.
@@ -126,9 +131,11 @@ def e_fixture(f):
     return "examples" in partes or "evals" in partes
 
 
-def detectar(todos, sem_dep, *, leitura=ler):
+def detectar(todos, sem_dep, *, leitura=ler, conteudos=None, com_acao=()):
     plays = {}
     gates = {}
+    if conteudos is None and leitura is not ler:
+        conteudos = {p.as_posix(): leitura(p) for p in sem_dep if p.suffix == ".php"}
 
     def marca(alvo, chave, evidencia):
         alvo.setdefault(chave, []).append(evidencia)
@@ -160,7 +167,7 @@ def detectar(todos, sem_dep, *, leitura=ler):
             marca(plays, "owasp-top10-web-review", f"{posix} e página de módulo web")
             marca(gates, "sei-verificacao-pagina", posix)
 
-        if nome.endswith("Integracao.php"):
+        if nome.endswith("Integracao.php") and (posix in com_acao or not sem_porta(f, corpo(), conteudos)):
             if "processarControlador" in corpo():
                 marca(plays, "owasp-top10-web-review", f"{posix} despacha ação web")
             for metodo in ("processarControladorAjaxExterno",

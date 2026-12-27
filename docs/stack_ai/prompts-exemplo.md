@@ -95,7 +95,7 @@ A última seção do arquivo, "Modos Auxiliares (Skills Externas de Uso Geral)",
 
 Consulte esta seção antes de usar qualquer prompt deste arquivo que peça Playwright ou Selenium. Os prompts que usam uma dessas ferramentas apontam para cá em vez de repetir o conteúdo.
 
-Qualquer prompt com automação de navegador exige o ambiente de desenvolvimento do SEI rodando localmente (`README.md`, seção "Ambiente de Desenvolvimento"). Se o alvo for um módulo específico, confirme que ele está ativo nesse ambiente antes de usar o prompt: veja o array `Modulos` em `fontes/sei/src/main/php/sei/config/ConfiguracaoSEI.php`. Se o módulo não estiver ativo, peça ao agente que o ative (edição local, sem comitar) antes de continuar; não deixe o agente editar esse arquivo sem a sua confirmação.
+Use o ambiente de desenvolvimento local do SEI (`README.md`, seção "Ambiente de Desenvolvimento"), salvo quando o prompt permitir um ambiente remoto. Para confirmar o carregamento de um módulo, verifique se ele aparece no menu Infra/Módulos do SEI da instância-alvo. Sem acesso ao menu, registre a verificação como pendente. O array `Modulos` de `ConfiguracaoSEI.php` indica apenas o registro na instância correspondente, não comprova a ativação. Somente se o alvo for local e faltar o registro, o agente pode incluí-lo com sua autorização explícita, sem comitar. Depois, confira o menu novamente.
 
 **Playwright:** o pré-requisito é ter o Playwright configurado, por exemplo com a imagem Docker `mcr.microsoft.com/playwright` na tag que você for usar; os prompts deste arquivo usam a tag `v1.60.0-noble` como ilustração. Confirme que a ferramenta de IA da sua sessão consegue executá-la. Qualquer ajuste de configuração feito só para habilitá-la é local e não deve ser comitado.
 
@@ -1161,7 +1161,7 @@ O ambiente de teste já está disponível em <endereço ou instrução para subi
 
 Use a imagem Docker `mcr.microsoft.com/playwright:v1.60.0-noble` (baixe se ainda não tiver localmente) para rodar um script de automação que:
 
-1. Verifique se o módulo já está ativo nessa instância de teste, consultando o array `Modulos` em `fontes/sei/src/main/php/sei/config/ConfiguracaoSEI.php`. Se não estiver ativo, peça minha autorização para ativá-lo (edição local, sem comitar) antes de continuar; não edite sem essa confirmação.
+1. Identifique a instância-alvo. Após o login do passo 2, confirme o carregamento do módulo pela presença dele no menu Infra/Módulos do SEI dessa instância. Sem acesso ao menu, registre a verificação como pendente. O array `Modulos` de `ConfiguracaoSEI.php` indica apenas o registro na instância correspondente, não comprova a ativação. Se o alvo for remoto, preserve a configuração local. Se for local e faltar o registro, aguarde minha autorização explícita para incluí-lo sem comitar e confira o menu novamente.
 2. Faça login no ambiente de teste.
 3. Navegue pelas telas que leem ou gravam as tabelas do módulo, criando os dados de teste (seeds) necessários para preencher cada tela. Se o ambiente for remoto ou compartilhado, confirme comigo antes de criar dados.
 4. Capture um print de cada uma dessas telas (listagem, formulário vazio, formulário preenchido, modal, estado intermediário).
@@ -1182,7 +1182,7 @@ O ambiente de teste já está disponível em http://localhost:8000/sei, com o Do
 
 Use a imagem Docker `mcr.microsoft.com/playwright:v1.60.0-noble` (baixe se ainda não tiver localmente) para rodar um script de automação que:
 
-1. Verifique se o módulo já está ativo nessa instância de teste, consultando o array `Modulos` em `fontes/sei/src/main/php/sei/config/ConfiguracaoSEI.php`. Se não estiver ativo, peça minha autorização para ativá-lo (edição local, sem comitar) antes de continuar; não edite sem essa confirmação.
+1. Após o login do passo 2, confirme o carregamento do módulo pela presença dele no menu Infra/Módulos do SEI da instância local indicada. Sem acesso ao menu, registre a verificação como pendente. O array `Modulos` de `ConfiguracaoSEI.php` indica apenas o registro nessa instância, não comprova a ativação. Se faltar o registro local, aguarde minha autorização explícita para incluí-lo sem comitar e confira o menu novamente.
 2. Faça login no ambiente de teste.
 3. Navegue pelas telas que leem ou gravam as tabelas do módulo, criando os dados de teste (seeds) necessários para preencher cada tela. Se o ambiente for remoto ou compartilhado, confirme comigo antes de criar dados.
 4. Capture um print de cada uma dessas telas (listagem, formulário vazio, formulário preenchido, modal, estado intermediário).

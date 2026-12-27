@@ -54,7 +54,7 @@ try {
 {{LIST_HEADER_LINES}}
     $strResultado .= '</tr></thead><tbody>' . "\n";
     $strCssTr = '';
-    for ($i = 0; $i < $numRegistros; $i++) {
+    for ($numIndice = 0; $numIndice < $numRegistros; $numIndice++) {
 
 {{LIST_TR_COLOR_LOGIC}}
 
@@ -68,8 +68,8 @@ try {
 
 {{LIST_BOTTOM_COMMANDS}}
 {{LIST_FILTER_SELECT_LINES}}
-} catch (Exception $e) {
-  PaginaSEI::getInstance()->processarExcecao($e);
+} catch (Exception $objException) {
+  PaginaSEI::getInstance()->processarExcecao($objException);
 }
 
 PaginaSEI::getInstance()->montarDocType();

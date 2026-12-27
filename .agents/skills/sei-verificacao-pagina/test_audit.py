@@ -88,7 +88,6 @@ SessaoSEI::getInstance()->validarPermissao($strAcao);
         self.assertEqual(2, process.returncode)
         self.assertEqual("BLOCK", payload["verdict"])
 
-    @unittest.expectedFailure  # P1/P2/P4 sem varredura de comentario nem iteracao por acao; ver README desta pasta
     def test_page_checks_order_action_coverage_and_every_action_link(self):
         content = """<?php
 SessaoSEI::getInstance()->validarPermissao(PaginaSEI::GET('acao'));
@@ -106,7 +105,6 @@ switch ($strAcao) {
         self.assertIn("P002", self.codes(payload))
         self.assertIn("P004", self.codes(payload))
 
-    @unittest.expectedFailure  # P1/P2/P4 sem varredura de comentario nem iteracao por acao; ver README desta pasta
     def test_page_detects_static_actions_but_ignores_validation_and_declarations(self):
         static_action = self.write(
             "md_ts_static_lista.php",
@@ -128,7 +126,6 @@ switch ($strAcao) {
         self.assertNotIn("P001", self.codes(payload))
         self.assertNotIn("P002", self.codes(payload))
 
-    @unittest.expectedFailure  # P1/P2/P4 sem varredura de comentario nem iteracao por acao; ver README desta pasta
     def test_page_guards_precede_actions_and_multiline_signed_links_are_covered(self):
         before_guards = self.write(
             "md_ts_pre_guard_lista.php",
@@ -155,7 +152,6 @@ switch ($strAcao) {
         self.assertNotIn("P004", self.codes(payload))
         self.assertNotIn("P010", self.codes(payload))
 
-    @unittest.expectedFailure  # P1/P2/P4 sem varredura de comentario nem iteracao por acao; ver README desta pasta
     def test_page_ignores_commented_guards_without_masking_strings(self):
         content = """<?php
 // SessaoSEI::getInstance()->validarLink();
@@ -170,6 +166,9 @@ $texto = '// validarLink() dentro de string';
 
     def test_page_p4_blocks_unsigned_form_action_and_allows_signed(self):
         unsigned_cases = {
+            "posterior": '<form action="controlador.php?x=1&amp;acao=md_ts_salvar">',
+            "sem_aspas": '<form action=controlador.php?acao=md_ts_salvar>',
+            "texto": '<form action="controlador.php?acao=md_ts_salvar&texto=assinarLink">',
             "literal": '<form id="frmItem" method="post" action="controlador.php?acao=md_ts_item_cadastrar"></form>',
             "php_short_echo": """<form id="frmItem" method="post" action="<?='controlador.php?acao=md_ts_item_cadastrar'?>"></form>""",
             "php_echo_concat": """<form id="frmItem" method="post" action="<?php echo 'controlador.php?acao=' . $_GET['acao']; ?>"></form>""",
@@ -202,6 +201,83 @@ $texto = '// validarLink() dentro de string';
         encontrados = list(mod.iterar_form_actions(signed_html))
         self.assertEqual(1, len(encontrados), encontrados)
         self.assertIn("assinarLink", encontrados[0]["action"])
+
+    def test_guardas_e_destinos_por_acao(self):
+        import audit
+        base = self.page_base()
+        for fonte in [
+            base + 'switch ($strAcao) { case "a": break; case "b": break; }',
+            base + '<!-- <form action="controlador.php?acao=teste"> -->',
+            base + '$url = SessaoSEI::getInstance()->assinarLink("controlador.php?acao=teste"); ?> <form action="<?= $url ?>">',
+        ]:
+            self.assertIsNone(audit.validar_p4(fonte))
+        for fonte in [
+            base + '<a href="<?= SessaoSEI::getInstance()->assinarLink(\'controlador.php?acao=ok\') ?>">X</a><a href="controlador.php?acao=erro">Y</a>',
+            base + '$url = SessaoSEI::getInstance()->assinarLink("controlador.php?acao=teste"); $url = "controlador.php?acao=erro"; ?> <form action="<?= $url ?>">',
+        ]:
+            self.assertEqual("P004", audit.validar_p4(fonte)["codigo"])
+        fonte = """<?php
+SessaoSEI::getInstance()->validarLink();
+switch ($strAcao) {
+ case 'a': SessaoSEI::getInstance()->validarPermissao($strAcao); break;
+ case 'b': break;
+}"""
+        self.assertEqual("P002", audit.validar_p2(fonte)["codigo"])
+
+    def test_revisao_destino_e_guarda_condicional(self):
+        import audit
+        for html in ('<form data-action="controlador.php?acao=teste" action="outra.php">',
+                     '<span title="controlador.php?acao=teste">Texto</span>'):
+            self.assertIsNone(audit.validar_p4(html))
+        for html in ('<a href="pagina.php?x=1&amp;acao=teste">X</a>',
+                     '<script>form.action = "pagina.php?acao=teste";</script>',
+                     '<a href=controlador.php?acao=teste>X</a>',
+                     '<form action="<?= SessaoSEI::getInstance()->assinarLink(\'controlador.php?acao=teste\') . \'&x=1\' ?>">'):
+            self.assertEqual("P004", audit.validar_p4(html)["codigo"])
+        self.assertIsNone(audit.validar_p4('<a href="<?= $url ?>">X</a>'))
+        condicional = """<?php
+if ($condicao) SessaoSEI::getInstance()->validarLink();
+SessaoSEI::getInstance()->validarPermissao($strAcao);
+$objRN->cadastrar($objDTO);"""
+        self.assertEqual("P001", audit.validar_p1(condicional)["codigo"])
+
+    def test_php_e_javascript_tem_escopos_distintos(self):
+        import audit
+        fonte = self.page_base().replace("<?php", "<?php try {") + """
+} catch (Exception $e) { PaginaSEI::getInstance()->processarExcecao($e); }
+?>
+<script>
+objTabela.remover = function (arr) { return true; };
+<?php if ($bolAtivo) { ?> objTabela.alterar = function (arr) {}; <?php } ?>
+</script>"""
+        self.assertEqual([], audit._guardas(fonte))
+        self.assertEqual("P001", audit.validar_p1("<?php function auxiliar() {" + self.page_base()[5:] + "}")["codigo"])
+        for permissao in ("", "'md_ts_outra_listar'"):
+            pagina = self.page_base("switch ($strAcao) { case 'md_ts_item_listar': break; }")
+            pagina = pagina.replace("validarPermissao($strAcao)", f"validarPermissao({permissao})")
+            self.assertEqual("P002", audit.validar_p2(pagina)["codigo"])
+
+    def test_assinatura_no_destino_final(self):
+        import audit
+        guardar = "$url = 'controlador.php?acao=md_ts_listar';"
+        assinar = "$link = SessaoSEI::getInstance()->assinarLink($url);"
+        for destino in ('<a href="<?= $link ?>">OK</a>', '<form action="<?= $link ?>">'):
+            self.assertIsNone(audit.validar_p4(self.page_base(guardar + assinar + "?>" + destino)))
+            self.assertEqual("P004", audit.validar_p4(self.page_base(guardar + "?>" + destino.replace("$link", "$url")))["codigo"])
+        html = """<a href="<?= SessaoSEI::getInstance()->assinarLink('controlador.php?acao=teste') . '&x=1' ?>">X</a>"""
+        self.assertEqual("P004", audit.validar_p4(html)["codigo"])
+        self.assertIsNone(audit.validar_p4("<p>Texto de exemplo 'controlador.php?acao=teste'</p>"))
+
+    def test_link_nulo_e_ancora_com_atributos_php(self):
+        import audit
+        base = self.page_base().replace("validarLink()", "validarLink(null)")
+        self.assertIsNone(audit.validar_p1(base))
+        self.assertEqual("P001", audit.validar_p1(base.replace("validarLink(null)", "validarLink($outro)"))["codigo"])
+        html = """<a href="<?= SessaoSEI::getInstance()->assinarLink('controlador.php?acao=teste') . '" tabindex="' . PaginaSEI::getInstance()->getProxTabTabela() ?>">X</a>"""
+        self.assertIsNone(audit.validar_p4(html))
+        self.assertIsNone(audit.validar_p4(self.page_base("$url = '#topo'; ?> <a href=\"<?= $url ?>\">X</a>")))
+        self.assertIsNone(audit.validar_p4(self.page_base("$url = 'controlador.php?acao=teste'; $link = SessaoSEI::getInstance()->assinarLink($url); ?> <a href=\"<?= $link ?>\">X</a>")))
+        self.assertEqual("P004", audit.validar_p4(self.page_base("$url = 'controlador.php?acao=teste'; $link = SessaoSEI::getInstance()->assinarLink($url); ?> <a href=\"<?= $url ?>\">X</a>"))["codigo"])
 
     def test_page_p5_and_p10_block(self):
         cases = {

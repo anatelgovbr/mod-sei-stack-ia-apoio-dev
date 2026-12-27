@@ -22,17 +22,29 @@ CRUD_READ = ["consultar", "listar", "contar"]
 # consultar e bloquear compartilham _consultar; listar e contar compartilham _listar.
 READ_RESOURCE_SUFFIX = {"consultar": "_consultar", "bloquear": "_consultar", "listar": "_listar", "contar": "_listar"}
 
-RE_CLASS_EXTENDS = re.compile(r"class\s+\w+\s+extends\s+InfraRN")
+RE_RN_CLASS = re.compile(r"\bclass\s+(\w+RN)\b")
+RE_CLASS_EXTENDS = re.compile(r"\bclass\s+\w+\s+extends\s+\\?InfraRN\b")
 RE_CLASS_PARENT = re.compile(r"\bclass\s+\w+\s+extends\s+\\?(\w+)")
 RE_INIT_METHOD = re.compile(r"protected\s+function\s+inicializarObjInfraIBanco\s*\(\s*\)(\s*:\s*[\w\\]+)?\s*\{[^}]*return\s+BancoSEI\s*::\s*getInstance\s*\(\s*\)", re.DOTALL)
 RE_METHOD_SUFFIX = re.compile(r"function\s+(\w+)(Controlado|Conectado)\s*\(")
 RE_METHOD_DEF = re.compile(r"function\s+(\w+)\s*\(")
 RE_FECHAR_CONEXAO = re.compile(r"fecharConexao\s*\(|commitTransacao\s*\(|confirmarTransacao\s*\(|cancelarTransacao\s*\(", re.DOTALL)
-RE_THROW_INFRA = re.compile(r"throw\s+new\s+InfraException", re.DOTALL)
-RE_OTHER_BD_CALL = re.compile(r"new\s+(\w+BD)\s*\(", re.DOTALL)
-RE_VALIDA_AUDITAR = re.compile(r"validarAuditarPermissao\s*\(")
+RE_CATCH = re.compile(r"\bcatch\s*\(([^)]*)\)\s*\{", re.I)
+RE_THROW_INFRA = re.compile(r"\bthrow\s+new\s+\\?InfraException\s*\(", re.I)
+RE_OTHER_BD_CALL = re.compile(r"\bnew\s+\\?(\w+BD)\s*\(")
+RE_THIS_CALL = re.compile(r"\$this\s*->\s*(\w+)\s*\(")
+RE_VALIDA_AUDITAR = re.compile(r"\bvalidarAuditarPermissao\s*\(")
 RE_VALIDA_PERMISSAO = re.compile(r"validarPermissao\s*\(")
-RE_AUDIT_RESOURCE = re.compile(r"validarAuditarPermissao\s*\(\s*['\"]([^'\"]+)['\"]")
+RE_CONSTANT = re.compile(r"""\bconst\s+(\w+)\s*=\s*['"](\w+)['"]\s*;""")
+RE_DELIMITER = re.compile(r"[][(){},]")
+RE_BANK = r"\\?\bBancoSEI\s*::\s*getInstance\s*\(\s*\)"
+RE_PHP_NON_CODE = re.compile(
+    r"""//[^\n]*|\#(?!\[)[^\n]*|/\*.*?(?:\*/|\Z)"""
+    r"""|<<<[ \t]*['"]?(\w+)['"]?[ \t]*\r?\n.*?^[ \t]*\1\b"""
+    r"""|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`""",
+    re.S | re.M,
+)
+RE_IN_MEMORY_INDEX = re.compile(r"(?<![\w\\$])\\?InfraArray\s*::\s*indexarArrInfraDTO\s*\(", re.IGNORECASE)
 RE_EXTERNAL_EFFECT = re.compile(
     r"(?:\bmail\s*\(|new\s+(?:SoapClient|HttpClient|WebService\w*)\s*\(|\bcurl_\w+\s*\(|(?:->|::)\s*(?:notificar|enviar\w*|indexar\w*|reindexar\w*|publicar|integrar\w*|executarRequisicao|chamarWebService|consumirServico)\s*\()",
     re.IGNORECASE,
@@ -46,40 +58,33 @@ RE_INTEGRATION_CALL = re.compile(r"(?:\b[A-Z][A-Za-z0-9_\\]*Integracao\s*::|\$\w
 RE_PURE_INTEGRATION_METHOD = re.compile(r"^(?:get|set|is|has|obter|validar|verificar|checar)\w*$", re.IGNORECASE)
 
 
-def mask_php_comments(content):
-    chars = list(content)
-    index = 0
-    quote = None
-    while index < len(chars):
-        char = chars[index]
-        if quote:
-            if char == "\\":
-                index += 2
-                continue
-            if char == quote:
-                quote = None
-            index += 1
-            continue
-        if char in "'\"`":
-            quote = char
-            index += 1
-            continue
-        if content.startswith("//", index) or char == "#":
-            end = content.find("\n", index)
-            end = len(chars) if end < 0 else end
-            chars[index:end] = " " * (end - index)
-            index = end
-            continue
-        if content.startswith("/*", index):
-            end = content.find("*/", index + 2)
-            end = len(chars) if end < 0 else end + 2
-            for position in range(index, end):
-                if chars[position] not in "\r\n":
-                    chars[position] = " "
-            index = end
-            continue
-        index += 1
-    return "".join(chars)
+def mask_php_non_code(content):
+    """Preserva as posições e apenas os literais simples necessários a A1 e A3."""
+    def mask(match):
+        text = match.group()
+        if re.fullmatch(r"""['"]\w+['"]""", text):
+            return text
+        return re.sub(r"[^\r\n]", " ", text)
+
+    return RE_PHP_NON_CODE.sub(mask, content)
+
+
+def call_arguments(code, start):
+    """Separa argumentos após o '(' sem contar vírgulas de chamadas e listas internas."""
+    args = []
+    depth = 0
+    for token in RE_DELIMITER.finditer(code, start):
+        char = token.group()
+        if char == ")" and not depth:
+            return args + [code[start:token.start()].strip()]
+        if char == "," and not depth:
+            args.append(code[start:token.start()].strip())
+            start = token.end()
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+    return []
 
 
 def extract_method_body(content, opening_brace_pos):
@@ -111,20 +116,38 @@ def build_issue(code, rule, message, content, match=None):
 
 
 def crud_operation(method_name, operations):
-    lower = method_name.lower()
-    return next((operation for operation in operations if lower.startswith(operation)), None)
+    nome = re.sub(r"(?:Controlado|Conectado)$", "", method_name, flags=re.I).lower()
+    return nome if nome in operations else None
 
 
-def infer_module_prefix(content):
-    match = re.search(r"class\s+(Md\w+RN)\s+extends\b", content)
-    if not match:
-        return None
-    stem = match.group(1)[2:-2]
-    sigla = re.match(r"[A-Z][a-z0-9]*", stem)
-    return f"md_{sigla.group(0).lower()}_" if sigla else None
+def has_manual_control(code):
+    """C3: exige um fluxo do BancoSEI no mesmo método, não só os nomes das operações."""
+    if not RE_RN_CLASS.search(code) or RE_CLASS_PARENT.search(code):
+        return False
+    for _, body, _ in iter_methods(code):
+        for attempt in re.finditer(r"\btry\s*\{", body):
+            block = extract_method_body(body, attempt.end() - 1)
+            end = attempt.end() - 1 + len(block)
+            handler = RE_CATCH.search(body, end)
+            if not handler or body[end:handler.start()].strip():
+                continue
+            failure = extract_method_body(body, handler.end() - 1)
+            aliases = re.findall(rf"(\$\w+)\s*=\s*{RE_BANK}\s*;", body[:end])
+            bank = "|".join([RE_BANK, *map(re.escape, aliases)])
+            calls = re.compile(rf"(?:{bank})\s*->\s*(\w+)\s*\(\s*\)")
+            operations = calls.findall(body[:end])
+            expected = ["abrirConexao", "abrirTransacao", "confirmarTransacao"]
+            if [op for op in operations if op in expected] != expected or "confirmarTransacao" not in calls.findall(block):
+                continue
+            after = body[handler.end() - 1 + len(failure):]
+            success = operations[operations.index("confirmarTransacao") + 1:] + calls.findall(after)
+            if "cancelarTransacao" in calls.findall(failure) and "fecharConexao" in success:
+                return True
+    return False
 
 
 def find_external_effect(body):
+    body = RE_IN_MEMORY_INDEX.sub(lambda match: " " * len(match.group()), body)
     matches = list(RE_EXTERNAL_EFFECT.finditer(body))
     matches.extend(match for match in RE_HTTP_CLIENT_CALL.finditer(body) if not re.search(r"(?:DTO|RN|BD)$", match.group(1), re.IGNORECASE))
     for construction in RE_GUZZLE_CLIENT.finditer(body):
@@ -146,9 +169,9 @@ def validar_t1(content):
         found_suffix = match.group(2)
         lower = method_name.lower()
         expected = None
-        if any(lower.startswith(prefix) for prefix in CRUD_WRITE):
+        if lower in CRUD_WRITE:
             expected = "Controlado"
-        elif any(lower.startswith(prefix) for prefix in CRUD_READ):
+        elif lower in CRUD_READ:
             expected = "Conectado"
         if expected and found_suffix != expected:
             warnings.append(build_issue("T001", "T1", f"Metodo CRUD {method_name} usa sufixo {found_suffix}; revisar expectativa {expected}", content, match))
@@ -165,12 +188,12 @@ def validar_t2(content):
 
 
 def validar_t3(content):
-    own_class_match = re.search(r"class\s+(\w+)RN\s+extends", content)
-    own_class_name = own_class_match.group(1) if own_class_match else None
+    own_class_match = RE_RN_CLASS.search(content)
+    own_class_name = own_class_match.group(1)[:-2] if own_class_match else None
     errors = []
     for match in RE_OTHER_BD_CALL.finditer(content):
         bd_class = match.group(1)
-        if own_class_name and bd_class.replace("BD", "") != own_class_name.replace("RN", ""):
+        if own_class_name and bd_class[:-2] != own_class_name:
             errors.append(build_issue("T003", "T3", f"RN chama BD de outra classe ({bd_class})", content, match))
     return errors or None
 
@@ -182,26 +205,77 @@ def validar_t4(content):
     return None
 
 
-def validar_a1(content):
-    """BLOCK: public CRUD writes implemented by Controlado require audited permission."""
-    errors = []
-    module_prefix = infer_module_prefix(content)
-    for method_name, body, match in iter_methods(content):
-        lower = method_name.lower()
-        operation = crud_operation(method_name, CRUD_WRITE)
-        if not lower.endswith("controlado") or operation is None:
+def audit_resources(body, constants, class_name):
+    for call in RE_VALIDA_AUDITAR.finditer(body):
+        args = call_arguments(body, call.end())
+        if len(args) < 3 or args[1].upper() != "__METHOD__" or not re.search(r"\$\w+", args[2]):
             continue
-        resources = RE_AUDIT_RESOURCE.findall(body)
-        # bloquear nao tem recurso proprio no SIP: compartilha o de consultar (manual cap. 4)
-        expected_suffix = READ_RESOURCE_SUFFIX.get(operation, f"_{operation}")
-        compatible = any((not module_prefix or resource.startswith(module_prefix)) and resource.endswith(expected_suffix) for resource in resources)
-        if not compatible:
-            errors.append(build_issue(
-                "A001", "A1",
-                f"Metodo de escrita '{method_name}' deve auditar com recurso terminado em '{expected_suffix}' e nunca _listar",
-                content, match
-            ))
+        literal = re.fullmatch(r"""['"](\w+)['"]""", args[0])
+        if literal:
+            yield literal.group(1)
+            continue
+        reference = re.fullmatch(r"(\w+)\s*::\s*(\w+)", args[0])
+        if reference and reference.group(1) in ("self", "static", class_name) and reference.group(2) in constants:
+            yield constants[reference.group(2)]
+
+
+def validar_auditoria(content, rule, manual, warnings):
+    """A1/A3: compara recursos da mesma RN sem inferir a entidade pelo nome da classe."""
+    cls = RE_RN_CLASS.search(content)
+    class_name = cls.group(1) if cls else ""
+    sigla = re.match(r"Md([A-Z][a-z0-9]*)", class_name)
+    prefix = f"md_{sigla.group(1).lower()}_" if sigla else None
+    class_body = extract_method_body(content, content.find("{", cls.end())) if cls else ""
+    constants = dict(RE_CONSTANT.findall(class_body))
+    checks = []
+    by_operation = {}
+    confirmed_entities = set()
+    for name, body, match in iter_methods(content):
+        operation = crud_operation(name, CRUD_WRITE + CRUD_READ)
+        if not operation:
+            continue
+        if name.lower().endswith("controlado") and operation in CRUD_WRITE:
+            kind = "A1"
+        elif name.lower().endswith("conectado") and operation in READ_RESOURCE_SUFFIX:
+            kind = "A3"
+        elif manual and name.lower() == operation:
+            kind = "A1" if operation in CRUD_WRITE else "A3"
+        else:
+            continue
+        suffix = READ_RESOURCE_SUFFIX.get(operation, f"_{operation}")
+        resources = {
+            resource for resource in audit_resources(body, constants, class_name)
+            if resource.endswith(suffix) and (not prefix or re.match(r"md_[a-z0-9]+_", resource))
+        }
+        if prefix:
+            confirmed_entities.update(r[len(prefix):-len(suffix)] for r in resources if r.startswith(prefix))
+        by_operation[operation] = resources
+        if kind == rule:
+            checks.append((operation, name, match, suffix, resources))
+
+    code = "A001" if rule == "A1" else "A003"
+    errors = []
+    for operation, name, match, suffix, resources in checks:
+        partner = {"contar": "listar", "bloquear": "consultar"}.get(operation)
+        if not resources:
+            message = f"'{name}' exige validarAuditarPermissao com recurso terminado em '{suffix}', __METHOD__ e dados"
+            errors.append(build_issue(code, rule, message, content, match))
+        elif by_operation.get(partner) and resources.isdisjoint(by_operation[partner]):
+            message = f"'{name}' deve compartilhar o recurso completo de '{partner}'"
+            errors.append(build_issue(code, rule, message, content, match))
+        elif prefix and not any(resource.startswith(prefix) for resource in resources):
+            message = f"'{name}': sigla do recurso difere de '{prefix}'; conferir o modulo no SIP"
+            # A sigla inicial da classe pode ser da instituição, não do módulo (C6).
+            entities = {r.split("_", 2)[2][:-len(suffix)] for r in resources}
+            if (entities & confirmed_entities) - {""}:
+                errors.append(build_issue(code, rule, message, content, match))
+            elif warnings is not None:
+                warnings.append(build_issue(code, rule, message, content, match))
     return errors or None
+
+
+def validar_a1(content, manual=False, warnings=None):
+    return validar_auditoria(content, "A1", manual, warnings)
 
 
 def validar_a2(content):
@@ -220,38 +294,51 @@ def validar_a2(content):
     return warnings or None
 
 
-def validar_a3(content):
-    """BLOCK: leitura publica audita o recurso da operacao: consultar e bloquear com _consultar; listar e contar com _listar."""
-    errors = []
-    module_prefix = infer_module_prefix(content)
-    for method_name, body, match in iter_methods(content):
-        lower = method_name.lower()
-        if not lower.endswith("conectado"):
-            continue
-        operation = crud_operation(method_name, list(READ_RESOURCE_SUFFIX))
-        if operation is None:
-            continue
-        expected_suffix = READ_RESOURCE_SUFFIX[operation]
-        resources = RE_AUDIT_RESOURCE.findall(body)
-        compatible = any((not module_prefix or resource.startswith(module_prefix)) and resource.endswith(expected_suffix) for resource in resources)
-        if not compatible:
-            errors.append(build_issue(
-                "A003", "A3",
-                f"Metodo de leitura '{method_name}' deve usar recurso terminado em '{expected_suffix}' coerente com a RN",
-                content, match,
-            ))
-    return errors or None
+def validar_a3(content, manual=False, warnings=None):
+    return validar_auditoria(content, "A3", manual, warnings)
+
+
+def local_effects(methods):
+    """Propaga o primeiro efeito pelos chamadores locais. Cada método entra na fila uma vez."""
+    names = {name.lower() for name, _, _ in methods}
+    callers = {}
+    effects = {}
+    for name, body, _ in methods:
+        def resolve(call):
+            target = call.group(1).lower()
+            if target not in names and target + "conectado" in names:
+                target += "conectado"
+            if target not in names:
+                return call.group()
+            callers.setdefault(target, []).append((name.lower(), call))
+            # O nome de um auxiliar conhecido (por exemplo, enviar) não comprova efeito.
+            return " " * len(call.group())
+
+        effect = find_external_effect(RE_THIS_CALL.sub(resolve, body))
+        if effect:
+            effects[name.lower()] = effect
+
+    pending = list(effects)
+    while pending:
+        for caller, call in callers.get(pending.pop(), []):
+            if caller not in effects:
+                pending.append(caller)
+            if caller not in effects or call.start() < effects[caller].start():
+                effects[caller] = call
+    return effects
 
 
 def validar_t6(content):
     errors = []
+    methods = list(iter_methods(content))
+    effects = local_effects(methods)
     controlled_operations = {
         method_name[:-10].lower()
-        for method_name, body, match in iter_methods(content)
+        for method_name, body, match in methods
         if method_name.lower().endswith("controlado")
     }
-    for method_name, body, match in iter_methods(content):
-        effect = find_external_effect(body)
+    for method_name, body, match in methods:
+        effect = effects.get(method_name.lower())
         if not effect:
             continue
         if method_name.lower().endswith("controlado"):
@@ -271,13 +358,13 @@ def validar_t6(content):
             continue
         persistence_calls = [
             call
-            for call in re.finditer(r"\$this\s*->\s*(\w+)\s*\(", body)
+            for call in RE_THIS_CALL.finditer(body)
             if call.group(1).lower() in controlled_operations
         ]
         crud_pattern = "|".join(CRUD_WRITE + CRUD_READ)
         persistence_calls.extend(re.finditer(rf"\$\w*(?:RN|BD)\s*->\s*(?:{crud_pattern})\w*\s*\(", body, re.IGNORECASE))
         if persistence_calls:
-            line_start = content.rfind("\n", 0, match.start()) + 1
+            line_start = max(content.rfind(delimiter, 0, match.start()) for delimiter in "\n}") + 1
             signature = content[line_start:match.start()]
             is_public = "protected" not in signature and "private" not in signature
             if not is_public or any(call.start() > effect.start() for call in persistence_calls):
@@ -290,11 +377,26 @@ def validar_t6(content):
 
 
 def validar_t5(content):
-    if "try" in content and RE_THROW_INFRA.search(content):
-        return None
-    if RE_METHOD_SUFFIX.search(content):
+    warnings = []
+    handled = False
+    for handler in RE_CATCH.finditer(content):
+        caught = re.search(r"\$\w+", handler.group(1))
+        variable = caught.group() if caught else None
+        block = extract_method_body(content, handler.end() - 1)
+        for nested in reversed(list(RE_CATCH.finditer(block))):
+            start = nested.end() - 1
+            block = block[:nested.start()] + block[start + len(extract_method_body(block, start)):]
+        if variable and re.search(rf"\bthrow\s+{re.escape(variable)}\s*;", block):
+            handled = True
+        for throw in RE_THROW_INFRA.finditer(block):
+            handled = True
+            args = call_arguments(block, throw.end())
+            if len(args) < 2 or args[1] != variable:
+                warnings.append(build_issue("T005", "T5", "InfraException sem a causa original deste catch", content, handler))
+                break
+    if not handled and RE_METHOD_SUFFIX.search(content):
         return build_issue("T005", "T5", "padrao try/catch com InfraException nao encontrado; revisar contexto", content)
-    return None
+    return warnings or None
 
 
 def formatar_markdown(file_results, verdict):
@@ -388,7 +490,7 @@ def inherits_infra_rn(code, path):
         if path is None or path in visited:
             return False
         visited.add(path)
-        code = mask_php_comments(open(path, "r", encoding="utf-8", errors="replace").read())
+        code = mask_php_non_code(open(path, "r", encoding="utf-8", errors="replace").read())
     return True
 
 
@@ -398,9 +500,10 @@ def audit_file(path):
     except Exception as error:
         return {"file": os.path.basename(path), "erros": [{"codigo": "T000", "regra": "?", "mensagem": f"Erro ao ler arquivo: {error}"}], "avisos": [], "status": "BLOCK"}
 
-    code = mask_php_comments(content)
-    if not inherits_infra_rn(code, path):
-        return {"file": os.path.basename(path), "erros": [{"codigo": "T200", "regra": "?", "mensagem": "nao e uma classe RN (nao extende InfraRN)"}], "avisos": [], "status": "BLOCK"}
+    code = mask_php_non_code(content)
+    manual = not inherits_infra_rn(code, path)
+    if manual and not has_manual_control(code):
+        return {"file": os.path.basename(path), "erros": [{"codigo": "T200", "regra": "?", "mensagem": "RN sem heranca de InfraRN nem fluxo manual completo do BancoSEI"}], "avisos": [], "status": "BLOCK"}
 
     errors = []
     warnings = []
@@ -413,11 +516,11 @@ def audit_file(path):
     if t3:
         errors.extend(t3)
 
-    a1 = validar_a1(code)
+    a1 = validar_a1(code, manual, warnings)
     if a1:
         errors.extend(a1)
 
-    a3 = validar_a3(code)
+    a3 = validar_a3(code, manual, warnings)
     if a3:
         errors.extend(a3)
 

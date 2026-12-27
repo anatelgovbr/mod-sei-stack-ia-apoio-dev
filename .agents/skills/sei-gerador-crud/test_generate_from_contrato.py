@@ -77,7 +77,7 @@ def contrato_aquisicao():
             coluna("id_md_abc_aquisicao", "int", "Identificador sequencial da aquisição.", obrigatorio=False, pk=True),
             coluna("id_md_abc_projeto", "int", "Projeto da aquisição.", fk=True),
             coluna("descricao", "varchar", "Descrição da aquisição.", 50),
-            coluna("din_custo", "numeric", "Custo da aquisição.", ),
+            dict(coluna("din_custo", "numeric", "Custo da aquisição."), precisao=15, escala=2),
         ],
         "relacionamentos": [relacao("id_md_abc_projeto", "md_abc_projeto", "identificacao")],
         "regrasGeracao": {"campoSinAtivo": None},
@@ -112,7 +112,7 @@ def contrato_sonda():
             coluna("id_md_abc_sonda", "int", "Identificador.", obrigatorio=False, pk=True),
             coluna("nome", "varchar", "Nome.", 100),
             coluna("dth_entrega", "timestamp", "Data e hora de entrega."),
-            coluna("percentual", "numeric", "Percentual sem prefixo monetário."),
+            dict(coluna("percentual", "numeric", "Percentual sem prefixo monetário."), precisao=5, escala=2),
             coluna("num_ordem", "int", "Ordem opcional.", obrigatorio=False),
             coluna("id_unidade_origem", "int", "Unidade de origem.", fk=True),
             coluna("id_unidade_destino", "int", "Unidade de destino.", obrigatorio=False, fk=True),
@@ -173,7 +173,7 @@ foreach (glob($dir . '/dto/*DTO.php') as $file) {
   foreach ($atributos as $nome => $def) {
     if ($def[InfraDTO::$POS_ATRIBUTO_TAB_ORIGEM] != '') { continue; }
     $p = $def[InfraDTO::$POS_ATRIBUTO_PREFIXO];
-    $valor = ['Num' => 1, 'Str' => ($nome === 'SinAtivo' ? 'S' : 'x'), 'Dta' => '01/01/2026', 'Dth' => '01/01/2026 10:00:00', 'Din' => '1.234,56', 'Dbl' => '12.5'][$p];
+    $valor = ['Num' => 1, 'Str' => ($nome === 'SinAtivo' ? 'S' : 'x'), 'Dta' => '01/01/2026', 'Dth' => '01/01/2026 10:00:00', 'Din' => '1.234,56', 'Dbl' => '12,50'][$p];
     $novo->{'set' . $p . $nome}($valor);
   }
   $bd->cadastrar($novo); $bd->alterar($novo); $bd->excluir($novo);
@@ -243,6 +243,7 @@ class GeradorCrudTest(unittest.TestCase):
             self.assertNotIn(b"array(", raw, f"array() em {path.name}")
             self.assertNotIn(b"$_GET", raw, f"$_GET em {path.name}")
             self.assertNotIn(b"$_POST", raw, f"$_POST em {path.name}")
+            self.assertNotRegex(raw, rb"\$(?:i|e)\b", path.name)
             if PHP:
                 lint = subprocess.run([PHP, "-l", str(path)], text=True, capture_output=True, check=False)
                 self.assertEqual(0, lint.returncode, lint.stdout + lint.stderr)
@@ -349,7 +350,7 @@ class GeradorCrudTest(unittest.TestCase):
         self.assertIn("/* protected function desativarControlado(", rn)
         self.assertIn("/* protected function reativarControlado(", rn)
         self.assertIn("/* protected function bloquearControlado(", rn)
-        self.assertIn("} elseif (!InfraUtil::validarDin($objMdAbcAquisicaoDTO->getDinCusto())) {", rn)
+        self.assertIn("} elseif (!InfraUtil::validarDin($objMdAbcAquisicaoDTO->getDinCusto()) || strlen(", rn)
         self.assertNotIn("str_replace(',', '.'", rn)
         self.assertIn("Custo inválido.", rn)
         self.assertIn("Projeto não informado.", rn)
@@ -403,6 +404,9 @@ class GeradorCrudTest(unittest.TestCase):
         self.assertNotIn("abrirAreaDados('5em');\n  ?>\n  <?php\n  PaginaSEI::getInstance()->fecharAreaDados();", lista)
 
         cadastro = self.read(output / "md_abc_rel_contrato_proj_cadastro.php")
+        self.assertIn("\n      $numIdMdAbcContrato = PaginaSEI::getInstance()->recuperarCampo('selMdAbcContrato');", cadastro)
+        self.assertIn("\n        $objMdAbcRelContratoProjDTO->setNumIdMdAbcContrato(PaginaSEI::POST('hdnIdMdAbcContrato'));", cadastro)
+        self.assertIn("\n        $objMdAbcRelContratoProjDTO->setDtaAssociacao(PaginaSEI::POST('txtAssociacao'));", cadastro)
         self.assertIn("=== 'md_abc_rel_contrato_proj_alterar') {\n    document.getElementById('txtAssociacao').focus();", cadastro)
         self.assertIn('id="lblAssociacao" for="txtAssociacao" accesskey="i"', cadastro)
         self.assertIn("Data de Associa\xe7\xe3o", cadastro)
@@ -434,7 +438,7 @@ class GeradorCrudTest(unittest.TestCase):
 
         rn = self.read(output / "rn" / "MdAbcSondaRN.php")
         self.assertIn("} elseif (!InfraData::validarDataHora($objMdAbcSondaDTO->getDthEntrega())) {", rn)
-        self.assertIn("} elseif (!is_numeric($objMdAbcSondaDTO->getDblPercentual())) {", rn)
+        self.assertIn("} elseif (!preg_match('/^-?[0-9]+(?:,[0-9]+)?$/D', $objMdAbcSondaDTO->getDblPercentual()) || strlen(", rn)
         self.assertIn("if (InfraString::isBolVazia($objMdAbcSondaDTO->getNumOrdem())) {\n      $objMdAbcSondaDTO->setNumOrdem(null);", rn)
         self.assertIn("if (InfraString::isBolVazia($objMdAbcSondaDTO->getNumIdUnidadeDestino())) {\n      $objMdAbcSondaDTO->setNumIdUnidadeDestino(null);", rn)
         self.assertIn("Unidade de Origem não informada.", rn)
@@ -442,7 +446,7 @@ class GeradorCrudTest(unittest.TestCase):
         cadastro = self.read(output / "md_abc_sonda_cadastro.php")
         self.assertIn('onkeypress="return infraMascaraDataHora(this, event)"', cadastro)
         self.assertIn("infraValidarDataHora(document.getElementById('txtEntrega'))", cadastro)
-        self.assertIn('onkeypress="return infraMascaraNumero(this, event)"', cadastro)
+        self.assertIn('onkeypress="return infraMascaraNumero(this, event, null, &quot;-,&quot;)"', cadastro)
         self.assertIn('id="selUnidadeOrigem"', cadastro)
         self.assertIn('id="selUnidadeDestino"', cadastro)
         self.assertIn("salvarCamposPost(['selUnidadeOrigem', 'selUnidadeDestino']);", cadastro)
@@ -481,6 +485,82 @@ class GeradorCrudTest(unittest.TestCase):
         self.assertIn("'/../../../SEI.php'", self.read(output / "rn" / "MdAbcProjetoRN.php"))
 
     # ---------- validacoes do contrato ----------
+    def test_recusa_colisoes_de_atributos_e_controles_antes_de_gravar(self):
+        for primeiro, segundo in (
+            (coluna("dta_inicio", "date", "Data."), coluna("dth_inicio", "timestamp", "Data e hora.")),
+            (coluna("valor", "varchar", "Valor.", 20), coluna("str_valor", "varchar", "Texto.", 20)),
+            (coluna("sub_tipo", "varchar", "Tipo.", 20), coluna("subtipo", "varchar", "Subtipo.", 20)),
+        ):
+            with self.subTest(coluna=segundo["nome"]):
+                contrato = contrato_projeto()
+                del contrato["ui"]
+                contrato["colunas"].extend([primeiro, segundo])
+                output, erro = self.generate(contrato, segundo["nome"], expect_ok=False)
+                self.assertFalse(output.exists())
+                self.assertIn(primeiro["nome"], erro)
+                self.assertIn(segundo["nome"], erro)
+
+        for nome, esperado in (("numero_md_abc_contrato", "NumeroMdAbcContrato"), ("md_abc_contrato", "lblMdAbcContrato")):
+            with self.subTest(coluna=nome):
+                contrato = contrato_rel()
+                contrato["colunas"].append(coluna(nome, "int", "Campo local."))
+                output, erro = self.generate(contrato, nome, expect_ok=False)
+                self.assertFalse(output.exists())
+                self.assertIn(esperado, erro)
+
+    def test_recusa_crud_sem_coluna_para_alterar(self):
+        for contrato in (contrato_projeto(), contrato_rel()):
+            with self.subTest(tabela=contrato["entidade"]["tabela"]):
+                contrato["colunas"] = [c for c in contrato["colunas"] if c.get("chavePrimaria")]
+                contrato["entidade"]["campoPrincipal"] = contrato["colunas"][0]["nome"]
+                contrato["regrasGeracao"]["campoSinAtivo"] = None
+                output, erro = self.generate(contrato, contrato["entidade"]["tabela"], expect_ok=False)
+                self.assertFalse(output.exists())
+                self.assertIn("fora da PK", erro)
+
+    def test_pk_fk_confere_nome_pelo_destino_e_nao_pela_ordem(self):
+        contrato = contrato_rel()
+        contrato["relacionamentos"][0]["tabelaReferencia"], contrato["relacionamentos"][1]["tabelaReferencia"] = (
+            "md_abc_projeto", "md_abc_contrato"
+        )
+        output, erro = self.generate(contrato, expect_ok=False)
+        self.assertFalse(output.exists())
+        self.assertIn("id_md_abc_contrato", erro)
+        self.assertIn("id_md_abc_projeto", erro)
+
+    def test_numeric_exige_dimensoes_na_coluna_mas_nao_na_projecao(self):
+        for chave in ("precisao", "escala"):
+            with self.subTest(ausente=chave):
+                contrato = contrato_aquisicao()
+                del contrato["colunas"][-1][chave]
+                output, erro = self.generate(contrato, chave, expect_ok=False)
+                self.assertFalse(output.exists())
+                self.assertIn(chave, erro)
+
+        contrato = contrato_sonda()
+        contrato["colunas"][3]["escala"] = 0
+        output, _ = self.generate(contrato)
+        self.assertIn("getDblPercentual(), '-'))[1] ?? '')>0", self.read(output / "rn" / "MdAbcSondaRN.php"))
+
+        contrato = contrato_rel()
+        contrato["relacionamentos"][0]["tipoExibicao"] = "numeric"
+        output, _ = self.generate(contrato, "projecao")
+        self.assertIn("InfraDTO::$PREFIXO_DBL, 'NumeroMdAbcContrato'", self.read(output / "dto" / "MdAbcRelContratoProjDTO.php"))
+
+    def test_dependente_autorreferente_preserva_o_dto_do_registro(self):
+        contrato = contrato_projeto()
+        contrato["colunas"].append(coluna("id_projeto_pai", "int", "Projeto pai.", obrigatorio=False))
+        contrato["ui"]["ordemFormulario"].append("id_projeto_pai")
+        contrato["regrasGeracao"]["dependentes"] = [
+            {"tabela": "md_abc_projeto", "coluna": "id_projeto_pai", "rotulo": "Subprojeto"}
+        ]
+        output, _ = self.generate(contrato)
+        rn = self.read(output / "rn" / "MdAbcProjetoRN.php")
+        self.assertNotIn("$objMdAbcProjetoDTO = new MdAbcProjetoDTO();", rn)
+        self.assertEqual(2, rn.count("$objMdAbcProjetoDTODependente->setNumIdProjetoPai($objMdAbcProjetoDTO->getNumIdMdAbcProjeto());"))
+        self.assertEqual(2, rn.count("->contar($objMdAbcProjetoDTODependente)"))
+        self.assert_lint_and_encoding(output)
+
     def test_contrato_invalido_falha_com_mensagem_clara(self):
         base = contrato_projeto()
         casos = []
@@ -490,6 +570,8 @@ class GeradorCrudTest(unittest.TestCase):
         c = copy.deepcopy(base); c["entidade"]["artigo"] = "x"; casos.append(("artigo", c, "entidade.artigo"))
         c = copy.deepcopy(base); del c["entidade"]["plural"]; casos.append(("sem plural", c, "entidade.plural"))
         c = copy.deepcopy(base); c["ui"]["ordemFormulario"] = ["identificacao"]; casos.append(("ordemFormulario", c, "faltam: descricao, dta_cadastramento"))
+        c = copy.deepcopy(base); c["ui"]["ordemFormulario"].append("identificacao"); casos.append(("campo repetido", c, "repetir campos"))
+        c = contrato_aquisicao(); c["relacionamentos"].append(relacao("id_md_abc_projeto", "md_abc_projeto", "descricao")); casos.append(("seletor repetido", c, "controles duplicados"))
         c = copy.deepcopy(base); c["ui"]["campos"]["descricao"]["teclaAtalho"] = "7"; casos.append(("digito", c, "uma unica letra"))
         c = copy.deepcopy(base); c["ui"]["campos"]["descricao"]["teclaAtalho"] = "i"; casos.append(("tecla repetida", c, "tecla repetida"))
         c = contrato_rel(); c["relacionamentosNn"][1]["teclaAtalho"] = "o"; casos.append(("tecla N:N repetida", c, "tecla repetida"))
@@ -574,11 +656,11 @@ class GeradorCrudTest(unittest.TestCase):
 
         rn = self.read(output / "rn" / "MdAbcProjetoRN.php")
         self.assertIn("Unidade não informada.", rn)
-        self.assertIn("$objMdAbcProjetoUnicoDTO = new MdAbcProjetoDTO();", rn)
-        self.assertIn("$objMdAbcProjetoUnicoDTO->setBolExclusaoLogica(false);", rn)
-        self.assertIn("$objMdAbcProjetoUnicoDTO->setNumIdMdAbcProjeto($objMdAbcProjetoDTO->getNumIdMdAbcProjeto(), InfraDTO::$OPER_DIFERENTE);", rn)
-        self.assertIn("$objMdAbcProjetoUnicoDTO->setNumIdUnidade($objMdAbcProjetoDTO->getNumIdUnidade());", rn)
-        self.assertIn("$objMdAbcProjetoUnicoDTO->setStrIdentificacao($objMdAbcProjetoDTO->getStrIdentificacao());", rn)
+        self.assertIn("$objMdAbcProjetoDTOUnico = new MdAbcProjetoDTO();", rn)
+        self.assertIn("$objMdAbcProjetoDTOUnico->setBolExclusaoLogica(false);", rn)
+        self.assertIn("$objMdAbcProjetoDTOUnico->setNumIdMdAbcProjeto($objMdAbcProjetoDTO->getNumIdMdAbcProjeto(), InfraDTO::$OPER_DIFERENTE);", rn)
+        self.assertIn("$objMdAbcProjetoDTOUnico->setNumIdUnidade($objMdAbcProjetoDTO->getNumIdUnidade());", rn)
+        self.assertIn("$objMdAbcProjetoDTOUnico->setStrIdentificacao($objMdAbcProjetoDTO->getStrIdentificacao());", rn)
         self.assertIn("'Existe outro Projeto com esta Identifica\xe7\xe3o.'", rn)
         self.assertIn("'Existe ocorr\xeancia inativa de Projeto com esta Identifica\xe7\xe3o.'", rn)
         self.assertIn("$objMdAbcAquisicaoDTO->setNumIdMdAbcProjeto($objMdAbcProjetoDTO->getNumIdMdAbcProjeto());", rn)
@@ -650,6 +732,55 @@ class GeradorCrudTest(unittest.TestCase):
         self.assertIn("LEFT JOIN unidade u2 ON md_abc_sonda.id_unidade_destino=u2.id_unidade", sonda)
         self.assertIn("u2.sigla AS siglaunidadedestino", sonda)
         self.assertIn("'2026-01-01 10:00:00'", sonda)
+
+    def test_revisao_nn_por_vinculo(self):
+        import generate_from_contrato as motor
+        for listas in (("colunas",), ("relacionamentosNn",), ("relacionamentos",),
+                       ("colunas", "relacionamentosNn", "relacionamentos")):
+            contrato = contrato_rel()
+            for lista in listas:
+                contrato[lista].reverse()
+            motor.validate_supported_input(contrato)
+            pagina = motor.render_cadastro_nn(contrato)
+            for rel in contrato["relacionamentos"]:
+                nome = motor.class_base(rel["tabelaReferencia"])
+                self.assertIn(f"setNumId{nome}($numId{nome})", pagina)
+        contrato = contrato_rel()
+        contrato["relacionamentos"].pop()
+        with self.assertRaises(ValueError):
+            motor.validate_supported_input(contrato)
+        for chave in ("relacionamentos", "relacionamentosNn"):
+            contrato = contrato_rel()
+            contrato[chave][1] = contrato[chave][0].copy()
+            with self.assertRaises(ValueError):
+                motor.validate_supported_input(contrato)
+
+    def test_revisao_tipos_e_nomes(self):
+        import generate_from_contrato as motor
+        for campo, valor in (("tipoBanco", "varchar"), ("tipoBanco", "char")):
+            contrato = contrato_projeto()
+            contrato["colunas"][0][campo] = valor
+            with self.assertRaises(ValueError):
+                motor.validate_supported_input(contrato)
+        for nome in ("md_abcd_projeto", "md_a1_projeto"):
+            contrato = contrato_projeto()
+            contrato["entidade"]["tabela"] = nome
+            contrato["colunas"][0]["nome"] = "id_" + nome
+            with self.assertRaises(ValueError):
+                motor.validate_supported_input(contrato)
+        contrato = contrato_projeto()
+        contrato["colunas"][-1]["tamanho"] = 4
+        with self.assertRaises(ValueError):
+            motor.validate_supported_input(contrato)
+        contrato = contrato_sonda()
+        contrato["colunas"].append(coluna("sigla", "char", "UF", 2))
+        contrato["ui"]["ordemFormulario"].append("sigla")
+        contrato["ui"]["campos"]["sigla"] = {"rotulo": "Sigla", "teclaAtalho": "L", "artigo": "a"}
+        motor.validate_supported_input(contrato)
+        rn = motor.render_rn(contrato)
+        self.assertIn("strlen($objMdAbcSondaDTO->getStrSigla())", rn)
+        self.assertIn("preg_match", rn)
+        self.assertIn("infraMascaraNumero(this, event, null, &quot;-,&quot;)", motor.render_cadastro(contrato))
 
     def test_nn_delega_nome_ao_auditor(self):
         contract = contrato_rel()

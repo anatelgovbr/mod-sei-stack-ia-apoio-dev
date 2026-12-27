@@ -16,7 +16,7 @@ description: Cria ou ajusta paginas e acoes de modulo e menus internos via SIP, 
 - Menu de usuario externo/publicacoes: usar `sei-mod-api-eventos`; usar esta skill para a pagina/acao do modulo consumida por esse menu.
 
 2) **Permissão**
-- Definir o recurso no SIP (ex.: `md_<instituicao/modulo>_<acao>`) e validar na ação.
+- Definir o recurso no SIP (ex.: `md_sdd_item_listar`) e validar o mesmo recurso na ação.
 - Para renderização condicional (botão/ícone/menu), usar `verificarPermissao`.
 - Recursos de escrita (`_cadastrar`, `_alterar`, `_excluir`) devem ser incluídos na regra de auditoria SIP via `_cadastrarAuditoria` + `replicarRegraAuditoria`. Recurso `_listar` nunca entra na regra. Ver `.agents/references/padrao-auditoria-sip-sei.md`.
 

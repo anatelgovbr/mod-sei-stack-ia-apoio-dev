@@ -276,6 +276,451 @@ class MdTsWrongPkDTO extends InfraDTO {
         self.assertEqual(2, process.returncode)
         self.assertIn("DB04", {error["regra"] for error in payload["results"][0]["erros"]})
 
+    def test_revisao_nomes_e_contratos(self):
+        import audit
+        for sql, codigo in (
+            ("CREATE INDEX i00_md_abc_item ON md_abc_item (codigo)", "W001"),
+            ("CREATE INDEX i100_md_abc_item ON md_abc_item (codigo)", "W001"),
+            ("CREATE TABLE md_abc_item (codigo int, CONSTRAINT ak_md_abc_item UNIQUE(codigo))", "W003"),
+            ("CREATE TABLE md_abc_item (NOME varchar(40), data_de_emissao date)", "W007"),
+            ("CREATE TABLE md_abc_item (id_md_abc_pedido int, CONSTRAINT fk_md_abc_item_md_abc_pedido FOREIGN KEY(id_md_abc_pedido) REFERENCES md_abc_pedido(id_md_abc_pedido))", "E005"),
+            ("CREATE TABLE md_abc_item (id_pedido int, CONSTRAINT pk_md_abc_item PRIMARY KEY(id_pedido), CONSTRAINT fk_md_abc_item_pedido FOREIGN KEY(id_pedido) REFERENCES md_abc_pedido(id_md_abc_pedido))", "E004"),
+        ):
+            with self.subTest(sql=sql):
+                erros, avisos = audit.validar_entity(audit.parse_ddl("item.sql", sql)[0])
+                self.assertIn(codigo, {x["codigo"] for x in erros + avisos})
+        for sql in ("CREATE TABLE md_abc_pais (codigo int)", "CREATE INDEX i99_md_abc_item ON md_abc_item(codigo)"):
+            erros, avisos = audit.validar_entity(audit.parse_ddl("item.sql", sql)[0])
+            self.assertFalse(erros + avisos)
+
+    def test_revisao_dto_e_ddl_por_fonte(self):
+        import audit
+        fonte = """<?php
+/** @table Pedidos */
+class MdAbcPedidoDTO extends InfraDTO {
+  public function getStrNomeTabela(){return 'md_abc_pedido';}
+  public function montar(){
+    $this->adicionarAtributoTabela(InfraDTO::$PREFIXO_NUM,'Id','id_md_abc_pedido');
+    $this->configurarPK('Id',InfraDTO::$TIPO_PK_SEQUENCIAL);
+  }
+}"""
+        dto = self.write("MdAbcPedidoDTO.php", fonte)
+        ddl = self.write("ddl.sql", "CREATE TABLE md_abc_pedido (id_md_abc_pedido int, valor bigint, CONSTRAINT pk_md_abc_pedido PRIMARY KEY(id_md_abc_pedido)); CREATE SEQUENCE seq_md_abc_pedido;")
+        for pair in ((dto, ddl), (ddl, dto)):
+            saida = audit.run_audit(",".join(map(str, pair)))[0][0]
+            self.assertIn("W004", [a["codigo"] for a in saida["avisos"]])
+            self.assertIn("E004", [e["codigo"] for e in saida["erros"]])
+            self.assertNotIn("E008b", [e["codigo"] for e in saida["erros"]])
+        for caso, codigo in ((fonte.split("public function montar")[0] + "}", "E009"),
+                              (fonte.replace("configurarPK('Id'", "configurarPK('Outro'"), "E004")):
+            erros, _ = audit.validar_entity(audit.parse_php_dto("DTO.php", caso))
+            self.assertIn(codigo, [e["codigo"] for e in erros])
+    def test_revisao_contrato_por_classe(self):
+        import audit
+        classe = """class MdAbcItemDTO extends InfraDTO {
+            public function getStrNomeTabela(){return 'md_abc_item';}
+            // public function montar() {}
+        }"""
+        for prefixo in ("class Auxiliar {public function montar(){}}", "abstract class Base extends InfraDTO {}"):
+            entidade = audit.parse_php_dto("ItemDTO.php", "<?php " + prefixo + classe)
+            self.assertIn("E009", [e["codigo"] for e in audit.validar_entity(entidade)[0]])
+        arquivo = self.write("DuasDTO.php", "<?php " + classe.replace(" // public", " public") +
+                             classe.replace("MdAbcItemDTO", "MdAbcOutroDTO").replace("md_abc_item", "md_abc_outro"))
+        resultados = audit.run_audit(str(arquivo))[0]
+        self.assertEqual(["md_abc_outro"], [r["entidade"] for r in resultados if any(e["codigo"] == "E009" for e in r["erros"])])
+        herdado = """abstract class Base extends InfraDTO {public function montar(){}}
+        class MdAbcItemDTO extends Base {
+            public function getStrNomeTabela(){return 'md_abc_item';}
+        }"""
+        entidade = audit.parse_php_dto("ItemDTO.php", "<?php " + herdado)
+        self.assertNotIn("E009", [e["codigo"] for e in audit.validar_entity(entidade)[0]])
+        for assinatura in ("function montar() {}", "public function montar /* comentario */ () : void {}"):
+            entidade = audit.parse_php_dto("ItemDTO.php", "<?php " + classe.replace("// public function montar() {}", assinatura))
+            self.assertNotIn("E009", [e["codigo"] for e in audit.validar_entity(entidade)[0]])
+
+    def test_dto_sem_metodo_de_tabela(self):
+        import audit
+        arquivo = self.write("DuasDTO.php", """<?php
+        class MdAbcIncompletoDTO extends InfraDTO {
+            public function montar() {}
+        }
+        class MdAbcTransitorioDTO extends InfraDTO {
+            public function getStrNomeTabela() { return null; }
+            public function montar() {}
+        }
+        class MdAbcItemDTO extends InfraDTO {
+            public function getStrNomeTabela() { return 'md_abc_item'; }
+            public function montar() {}
+        }
+        """)
+        resultados = audit.run_audit(str(arquivo))[0]
+        erros = [(r["entidade"], e["mensagem"]) for r in resultados
+                 for e in r["erros"] if e["codigo"] == "E009"]
+        self.assertEqual(1, len(erros))
+        self.assertEqual("MdAbcIncompletoDTO", erros[0][0])
+        self.assertIn("getStrNomeTabela", erros[0][1])
+
+    def test_dto_metodos_publicos_e_heranca(self):
+        import audit
+        fonte = """<?php
+        abstract class Base extends InfraDTO {
+            public function getStrNomeTabela() { return null; }
+            public function montar() {}
+        }
+        class MdAbcHerdadoDTO extends Base {}
+        class MdAbcPrivadoDTO extends InfraDTO {
+            private function getStrNomeTabela() { return 'md_abc_item'; }
+            public function montar() {}
+        }
+        class MdAbcProtegidoDTO extends InfraDTO {
+            protected function getStrNomeTabela() { return null; }
+            public function montar() {}
+        }
+        """
+        entidades = audit.parse_php_dtos("DTO.php", fonte)
+        erros = [e for entidade in entidades for e in audit.validar_entity(entidade)[0] if e["codigo"] == "E009"]
+        self.assertEqual([8, 12], [e["linha"] for e in erros])
+        self.assertTrue(all("getStrNomeTabela" in e["mensagem"] for e in erros))
+
+    def test_evidencia_de_trait_e_restricoes_sem_nome(self):
+        import audit
+        fonte = """<?php
+        trait Auxiliar { public function ajudar() {} }
+        class MdAbcItemDTO extends InfraDTO {
+            use Auxiliar;
+            public function getStrNomeTabela() { return 'md_abc_item'; }
+        }"""
+        entidade = audit.parse_php_dto("ItemDTO.php", fonte)
+        erros, avisos = audit.validar_entity(entidade)
+        self.assertFalse(erros)
+        self.assertEqual([("W010", 3)], [(a["codigo"], a["linha"]) for a in avisos if a["regra"] == "DB16"])
+
+        for sql, regra in (
+            ("CREATE TABLE md_abc_item (codigo integer UNIQUE)", "DB11"),
+            ("CREATE TABLE md_abc_item (codigo integer, UNIQUE (codigo))", "DB11"),
+            ("CREATE TABLE md_abc_item (codigo integer, FOREIGN KEY (codigo) REFERENCES md_abc_pedido (id))", "DB05"),
+        ):
+            with self.subTest(sql=sql):
+                entidade = audit.parse_ddl("item.sql", sql)[0]
+                erros, avisos = audit.validar_entity(entidade)
+                self.assertTrue(any(e["regra"] == regra for e in erros + avisos))
+
+    def test_sigla_legada_nao_bloqueia_formato(self):
+        import audit
+        entidade = audit.parse_ddl("item.sql", "CREATE TABLE md_pesq_parametro (nome varchar(10))")[0]
+        erros, avisos = audit.validar_entity(entidade)
+        self.assertFalse(erros)
+        self.assertEqual(["DB01"], [a["regra"] for a in avisos])
+        self.assertIn("legad", avisos[0]["mensagem"].lower())
+        self.assertEqual("WARN", audit.run_audit("CREATE TABLE md_pesq_item (nome int)", "sql")[2])
+
+    def test_db16_contrato_de_classe_e_parametros(self):
+        import audit
+        modelo = """<?php
+class MdAbcItemDTO extends \\InfraDTO implements A, \\B {
+    public function getStrNomeTabela() { return 'md_abc_item'; }
+    public function montar() {}
+}"""
+        for trecho, troca, linhas in (
+            ("montar()", "montar($a, $b = null)", [4]),
+            ("montar()", "montar($a, ...$outros)", [4]),
+            ("getStrNomeTabela()", "getStrNomeTabela($a, $b = 1)", [3]),
+            ("public function montar", "static public function montar", [4]),
+            ("public function montar() {}", "", [2]),
+            ("extends \\InfraDTO ", "", [2]),
+            ("montar()", "montar($a = [1, 2], ...$outros)", []),
+        ):
+            with self.subTest(troca=troca, trecho=trecho):
+                dto = audit.parse_php_dto("ItemDTO.php", modelo.replace(trecho, troca))
+                self.assertIsNotNone(dto)
+                erros, _ = audit.validar_entity(dto)
+                self.assertEqual(linhas, [e["linha"] for e in erros if e["codigo"] == "E009"])
+
+        fragmento = "function getStrNomeTabela() {return 'md_abc_item';}"
+        self.assertFalse(audit.validar_entity(audit.parse_php_dto("ItemDTO.php", fragmento))[0])
+        self.assertIsNone(audit.parse_php_dto("ItemDTO.php", modelo.replace("'md_abc_item'", "null")))
+
+    def test_db06_sin_ativo_antes_de_configurar_exclusao(self):
+        import audit
+        inicio = """<?php class MdAbcItemDTO extends InfraDTO {
+    public function getStrNomeTabela() {return 'md_abc_item';}
+    public function montar() {
+"""
+        atributo = "$this->adicionarAtributoTabela(InfraDTO::$PREFIXO_STR, 'SinAtivo', 'sin_ativo');\n"
+        for chamada in ("$this->configurarExclusaoLogica();\n", "$this->configurarExclusaoLogica('SinAtivo', 'N');\n"):
+            for ordem, linhas in ((atributo + chamada, []), (chamada + atributo, [4])):
+                with self.subTest(ordem=ordem):
+                    dto = audit.parse_php_dto("ItemDTO.php", inicio + ordem + "}}")
+                    self.assertEqual(linhas, [e["linha"] for e in audit.validar_entity(dto)[0] if e["regra"] == "DB06"])
+
+    def test_db12_tipo_php_preserva_caminho_e_rejeita_tags_vazias(self):
+        fonte = """<?php
+/**
+ * @table
+ * @column nome
+ * Outra anotação
+ */
+class MdAbcItemDTO extends InfraDTO {
+    public function getStrNomeTabela() {return 'md_abc_item';}
+    public function montar() {
+        $this->adicionarAtributoTabela(InfraDTO::$PREFIXO_STR, 'Nome', 'nome');
+    }
+}"""
+        arquivo = self.write("ItemDTO.php", fonte)
+        processo, saida = self.run_auditor("banco", arquivo, "--type", "php")
+        self.assertEqual(1, processo.returncode)
+        aviso, = saida["results"][0]["avisos"]
+        self.assertEqual(("W004", str(arquivo), 8), (aviso["codigo"], aviso["arquivo"], aviso["linha"]))
+        for texto in ("@table", "nome", "DTO"):
+            self.assertIn(texto, aviso["mensagem"])
+
+    def test_db12_comment_fisico_explicito_independe_do_docblock(self):
+        import audit
+        dto = self.write("ItemDTO.php", """<?php
+/** @table Itens
+ * @column codigo Identificador
+ */
+class MdAbcItemDTO extends InfraDTO {
+    public function getStrNomeTabela() {return 'md_abc_item';}
+    public function montar() {
+        $this->adicionarAtributoTabela(InfraDTO::$PREFIXO_NUM, 'Codigo', 'codigo');
+    }
+}""")
+        for sql, linhas in (
+            ("CREATE TABLE md_abc_item (codigo INT);", []),
+            ("ALTER TABLE md_abc_item ADD COLUMN outro INT;", []),
+            ("CREATE TABLE md_abc_item (\ncodigo INT COMMENT ' ')\nCOMMENT='';", [2, 3]),
+            ("ALTER TABLE md_abc_item COMMENT = '';", [1]),
+            ("COMMENT ON TABLE md_abc_item IS NULL;\nCOMMENT ON COLUMN md_abc_item.codigo IS '';", [1, 2]),
+            ("COMMENT ON TABLE md_abc_item IS 'Itens';\nCOMMENT ON COLUMN md_abc_item.codigo IS 'Código';", []),
+        ):
+            with self.subTest(sql=sql):
+                ddl = self.write("item.sql", sql)
+                resultado, = audit.run_audit(f"{dto},{ddl}")[0]
+                avisos = [a for a in resultado["avisos"] if a["regra"] == "DB12"]
+                self.assertEqual(linhas, [a["linha"] for a in avisos])
+                for aviso in avisos:
+                    self.assertEqual(str(ddl), aviso["arquivo"])
+                    self.assertIn("comment", aviso["mensagem"].lower())
+
+    def test_release_comentado_nao_comprova_estrutura(self):
+        import audit
+        fonte = """<?php
+// $b->criarSequencialNativa('seq_md_abc_item', 1);
+# $m->adicionarColuna('md_abc_item', 'ignorada', 'integer', 'null');
+/* $m->adicionarChavePrimaria('md_abc_item', 'pk_md_abc_item', ['codigo']);
+   $b->executarSql('CREATE TABLE md_abc_falsa (id INT)'); */
+// $m->criarIndice('md_abc_item', 'fk_md_abc_item_pai', ['id_pai']);
+// $b->executarSql('CREATE INDEX fk_md_abc_item_pai ON md_abc_item (id_pai)');
+$b->executarSql("CREATE TABLE md_abc_item (url varchar(90) DEFAULT 'https://exemplo/#abc',
+    id_pai INT CONSTRAINT fk_md_abc_item_pai REFERENCES pai(id))");
+"""
+        entidade, = audit.parse_php_release_script("release.php", fonte)
+        self.assertEqual(["url", "id_pai"], [c["nome"] for c in entidade.colunas])
+        self.assertFalse(entidade.tem_sequence or entidade.ddl_pks or entidade.indices)
+        self.assertEqual([9], [a["linha"] for a in audit.validar_entity(entidade)[1] if a["regra"] == "DB09"])
+
+    def test_db08_tipo_numero_grande_concatenado_e_identity_da_sequencia(self):
+        import audit
+        ddl = """<?php
+$b->executarSql('CREATE TABLE md_abc_item (id_md_abc_item ' . $m->tipoNumeroGrande() . ' NOT NULL,
+    CONSTRAINT pk_md_abc_item PRIMARY KEY(id_md_abc_item))');
+$b->criarSequencialNativa('seq_md_abc_item', 42);
+"""
+        partes = ddl.replace("(id_md_abc_item '", "(' .\n    'id_md_abc_item '").replace(",\n    CONSTRAINT", ", ' .\n    'CONSTRAINT")
+        for script in (ddl, partes):
+            for arg, esperado in (("42", ["E008b"]), ("42, true", [])):
+                with self.subTest(arg=arg, script=script):
+                    resultado = audit.run_audit(script.replace("42", arg), "php")[0][0]
+                    self.assertEqual(esperado, [e["codigo"] for e in resultado["erros"]])
+        sql = "CREATE TABLE seq_md_abc_item (id bigint identity(42,1), campo char(1) null)"
+        self.assertEqual("PASS", audit.run_audit(sql, "sql")[2])
+        self.assertEqual("BLOCK", audit.run_audit(sql.replace("seq_md_", "md_"), "sql")[2])
+
+    def test_db08_numeric_exige_precisao_e_escala(self):
+        import audit
+        for tipo, erros in (("numeric", [2]), ("NUMERIC(12)", [2]), ("numeric (12, 0)", []), ("numeric(9,2)", [])):
+            for formato in ("CREATE TABLE md_abc_item (\nvalor {} NOT NULL)", "ALTER TABLE md_abc_item ADD COLUMN\nvalor {}"):
+                with self.subTest(tipo=tipo, formato=formato):
+                    resultado = audit.run_audit(formato.format(tipo), "sql")[0][0]
+                    self.assertEqual(erros, [e["linha"] for e in resultado["erros"] if e["regra"] == "DB08"])
+            script = f"<?php\n$m->adicionarColuna('md_abc_item', 'valor', '{tipo}', 'NULL');"
+            resultado = audit.run_audit(script, "php")[0][0]
+            self.assertEqual(erros, [e["linha"] for e in resultado["erros"] if e["regra"] == "DB08"])
+
+    def test_restricoes_inline_e_de_tabela_em_create_e_alter(self):
+        import audit
+        for tipo, nome, regra, codigo in (
+            ("PRIMARY KEY", "pk_md_abc_item", "DB07", "E007"),
+            ("UNIQUE", "ak_md_abc_item_codigo", "DB11", "W003"),
+            ("REFERENCES pai(codigo)", "fk_md_abc_item_pai", "DB05", "E005"),
+        ):
+            tabela = "FOREIGN KEY (codigo) " + tipo if regra == "DB05" else tipo + " (codigo)"
+            for formato, corpo in (
+                ("CREATE TABLE md_abc_item (\ncodigo INT {})", tipo),
+                ("CREATE TABLE md_abc_item (codigo INT,\n{})", tabela),
+                ("ALTER TABLE md_abc_item ADD\n{}", tabela),
+                ("ALTER TABLE md_abc_item ADD COLUMN\ncodigo INT {}", tipo),
+                ("ALTER TABLE md_abc_item ADD\ncodigo INT {}", tipo),
+            ):
+                for restricao in ("", "invalida", nome):
+                    sql = formato.format((f"CONSTRAINT {restricao} " if restricao else "") + corpo)
+                    with self.subTest(sql=sql):
+                        resultado = audit.run_audit(sql, "sql")[0][0]
+                        achados = [e for e in resultado["erros"] + resultado["avisos"] if e["regra"] == regra]
+                        self.assertEqual([] if restricao == nome else [(codigo, 2)],
+                                         [(e["codigo"], e["linha"]) for e in achados])
+                        if restricao == "invalida":
+                            self.assertIn(restricao, achados[0]["mensagem"])
+
+        sql = """CREATE TABLE md_abc_item (codigo INT
+            CONSTRAINT pk_md_abc_item PRIMARY KEY
+            CONSTRAINT ak_md_abc_item_codigo UNIQUE
+            REFERENCES pai(codigo))"""
+        resultado = audit.run_audit(sql, "sql")[0][0]
+        self.assertEqual([("E005", 4)], [(e["codigo"], e["linha"]) for e in resultado["erros"]])
+
+    def test_fk_encadeada_por_atributo_relacionado(self):
+        import audit
+        fonte = """<?php
+class MdAbcItemDTO extends InfraDTO {
+    public function getStrNomeTabela(){return 'md_abc_item';}
+    public function montar(){
+        $this->adicionarAtributoTabela(InfraDTO::$PREFIXO_NUM, 'IdCargo', 'id_cargo');
+        $this->adicionarAtributoTabelaRelacionada(InfraDTO::$PREFIXO_NUM, 'IdTituloCargo', 'id_titulo', 'cargo');
+        $this->adicionarAtributoTabelaRelacionada(InfraDTO::$PREFIXO_STR, 'NomeTitulo', 't.nome', 'titulo t');
+        $this->configurarFK('IdCargo', 'cargo', 'id_cargo');
+        $this->configurarFK('IdTituloCargo', 'titulo t', 't.id_titulo');
+    }
+}"""
+        for trecho, esperado in (("IdTituloCargo', 'titulo t'", 0), ("IdInexistente', 'titulo t'", 1),
+                                  ("IdTituloCargo', 'titulo outro'", 1)):
+            dto = audit.parse_php_dto("ItemDTO.php", fonte.replace("IdTituloCargo', 'titulo t'", trecho))
+            avisos = audit.validar_entity(dto)[1]
+            self.assertEqual(esperado, len([a for a in avisos if a["mensagem"].startswith("B5")]))
+        dto = audit.parse_php_dto("ItemDTO.php", fonte.replace("t.nome", "outro.nome"))
+        self.assertIn("E008", [e["codigo"] for e in audit.validar_entity(dto)[0]])
+
+    def test_pk_sem_atributo_nao_se_resolve_pelo_nome_fisico(self):
+        import audit
+        fonte = """<?php
+class MdAbcItemDTO extends InfraDTO {
+    public function getStrNomeTabela(){return 'md_abc_item';}
+    public function montar(){
+        $this->adicionarAtributoTabela(InfraDTO::$PREFIXO_NUM, 'IdItem', 'id_md_abc_item');
+        $this->configurarPK('id_md_abc_item', InfraDTO::$TIPO_PK_NATIVA);
+    }
+}"""
+        dto = audit.parse_php_dto("ItemDTO.php", fonte)
+        self.assertEqual([6], [e["linha"] for e in audit.validar_entity(dto)[0] if e["codigo"] == "E004"])
+
+    def test_pk_fk_duplicada_exige_papeis_comprovados(self):
+        import audit
+        sql = """CREATE TABLE md_abc_rel_usuario_usuario (
+        id_origem INT, id_destino INT,
+        CONSTRAINT pk_md_abc_rel_usuario_usuario PRIMARY KEY(id_origem,id_destino),
+        CONSTRAINT fk_md_abc_rel_usuario_usuario_usuario FOREIGN KEY(id_origem) REFERENCES usuario(id_usuario),
+        CONSTRAINT fk_md_abc_rel_usuario_usuario_usr FOREIGN KEY(id_destino) REFERENCES usuario(id_usuario));"""
+        path = self.write("papeis.sql", sql)
+        escopo = ("abc", "sei", "1")
+        provas = {(*escopo, "md_abc_rel_usuario_usuario"): {
+            "papeis": {"id_origem": "usuario", "id_destino": "usuario"},
+            "fonte": "Contrato, origem e destino da transferência"
+        }}
+        for contexto, esperado in (({}, 2), (provas, 0)):
+            resultado = audit.run_audit(str(path), escopo=escopo, provas=contexto)[0][0]
+            self.assertEqual(esperado, len([e for e in resultado["erros"] if e["codigo"] == "E004"]))
+
+    def test_sigla_na_coluna_derivada_e_status(self):
+        import audit
+        ddl = """CREATE TABLE md_de_item (id_md_de_item INT, data_de_emissao DATE,
+        CONSTRAINT pk_md_de_item PRIMARY KEY(id_md_de_item));"""
+        entidade = audit.parse_ddl("item.sql", ddl)[0]
+        avisos = [a["mensagem"] for a in audit.validar_entity(entidade)[1] if a["codigo"] == "W007"]
+        self.assertEqual(1, len(avisos))
+        self.assertIn("data_de_emissao", avisos[0])
+        fonte = """<?php
+/** @table Itens
+ * @column sta_tipo P=Processo
+ */
+class MdAbcItemDTO extends InfraDTO {
+    public function getStrNomeTabela(){return 'md_abc_item';}
+    public function montar(){
+        $this->adicionarAtributoTabela(InfraDTO::$PREFIXO_STR, 'StaTipo', 'sta_tipo');
+    }
+}"""
+        for descricao, esperado in (("P=Processo", True), ("P=Processo, G=Gerado", False)):
+            dto = audit.parse_php_dto("ItemDTO.php", fonte.replace("P=Processo", descricao))
+            self.assertEqual(esperado, any(a["codigo"] == "W004" for a in audit.validar_entity(dto)[1]))
+
+    def test_revisao_evidencia_por_declaracao(self):
+        import audit
+        dto = """<?php
+/** @table Itens */
+class MdAbcItemDTO extends InfraDTO {
+    public function getStrNomeTabela(){return 'md_abc_item';}
+    public function montar(){
+        $this->adicionarAtributoTabela('Num', 'Id', 'id_md_abc_item');
+        $this->configurarPK('Id', InfraDTO::$TIPO_PK_NATIVA);
+        // $this->adicionarAtributoTabela(InfraDTO::$PREFIXO_STR, 'Ignorado', 'ignorado');
+    }
+}"""
+        entidade = audit.parse_php_dto("ItemDTO.php", dto)
+        self.assertEqual(["id_md_abc_item"], [col["nome"] for col in entidade.colunas])
+        self.assertIn("E008", [e["codigo"] for e in audit.validar_entity(entidade)[0]])
+        ddl = self.write("ddl.sql", "CREATE TABLE md_abc_item (id_md_abc_item INT, CONSTRAINT pk_md_abc_item PRIMARY KEY(id_md_abc_item));")
+        outro = self.write("outro.sql", "CREATE TABLE md_abc_item (codigo INT, CONSTRAINT pk_md_abc_item PRIMARY KEY(codigo));")
+        for files in ((ddl, outro), (outro, ddl)):
+            r = audit.run_audit(",".join(map(str, files)))[0][0]
+            self.assertIn("E004", [e["codigo"] for e in r["erros"]])
+        for sufixo, esperado in (("pedido", "PASS"), ("pedra", "BLOCK"), ("ped", "WARN")):
+            sql = f"""CREATE TABLE md_abc_item (id_md_abc_pedido INT,
+                CONSTRAINT fk_md_abc_item_{sufixo} FOREIGN KEY(id_md_abc_pedido) REFERENCES md_abc_pedido(id_md_abc_pedido));
+                CREATE INDEX fk_md_abc_item_{sufixo} ON md_abc_item(id_md_abc_pedido);"""
+            r = audit.run_audit(sql, "sql")
+            self.assertEqual(esperado, r[2], r[0])
+
+    def test_revisao_limites_e_estrategia_nativa(self):
+        import audit
+        for tamanho, esperado in ((23, "PASS"), (24, "BLOCK"), (26, "BLOCK")):
+            tabela = "md_abc_" + "x" * (tamanho - 7)
+            sql = f"CREATE TABLE {tabela} (id_{tabela} INT, CONSTRAINT pk_{tabela} PRIMARY KEY(id_{tabela}));"
+            self.assertEqual(esperado, audit.run_audit(sql + f" CREATE SEQUENCE seq_{tabela};", "sql")[2])
+            self.assertEqual("PASS", audit.run_audit(sql.replace(f"id_{tabela}", "codigo"), "sql")[2])
+        ddl = "CREATE TABLE md_abc_item (id_md_abc_item BIGINT, CONSTRAINT pk_md_abc_item PRIMARY KEY(id_md_abc_item));"
+        for argumento, esperado in (("", "BLOCK"), (",true", "PASS"), (",false", "BLOCK"), (",$flag", "WARN")):
+            script = f"<?php {ddl} $b->criarSequencialNativa('seq_md_abc_item', 1{argumento});"
+            self.assertEqual(esperado, audit.run_audit(script, "php")[2])
+        for corpo in ("id int not null primary key AUTO_INCREMENT, campo char(1) null",
+                      "id int identity(1,1), campo char(1) null"):
+            sql = f"CREATE TABLE seq_md_abc_item ({corpo});"
+            self.assertEqual("PASS", audit.run_audit(sql, "sql")[2])
+        sql = "CREATE TABLE seq_md_abc_item (id int AUTO_INCREMENT, campo char(1), nome varchar(60));"
+        self.assertEqual("WARN", audit.run_audit(sql, "sql")[2])
+
+    def test_revisao_entradas_e_sequencias(self):
+        import audit
+        sql = self.write("seq.sql", "CREATE SEQUENCE seq_md_abc_ped;")
+        dto = """<?php
+class MdAbcDTO extends InfraDTO {
+    public function getStrNomeTabela(){return 'md_abc_item';}
+    public function getStrNomeSequenciaNativa(){return 'seq_md_abc_ped';}
+    public function montar(){
+        $this->adicionarAtributoTabela(InfraDTO::$PREFIXO_STR, 'Situacao', 'sta_situacao');
+        $this->configurarExclusaoLogica();
+    }
+}"""
+        a = self.write("aDTO.php", dto)
+        b = self.write("bDTO.php", dto.replace("md_abc_item", "md_abc_pedido"))
+        for files in ((a, b, sql), (sql, b, a)):
+            resultados, _, verdict, _ = audit.run_audit(",".join(map(str, files)))
+            self.assertEqual("BLOCK", verdict)
+            for r in resultados:
+                self.assertIn("E006", [e["codigo"] for e in r["erros"]])
+                self.assertIn("W002", [e["codigo"] for e in r["avisos"]])
+        self.assertEqual("BLOCK", audit.run_audit(f"{sql},ausente.sql")[2])
+        self.assertEqual("BLOCK", audit.run_audit(f"{sql},{self.write('vazioDTO.php', '<?php')}")[2])
+
     def test_database_db04_requires_generation_evidence_for_simple_pk(self):
         informed = """CREATE TABLE md_ts_item (
     codigo INTEGER,
@@ -385,7 +830,7 @@ ALTER TABLE md_ts_filha ADD COLUMN e INT CONSTRAINT fk_md_ts_filha_pai REFERENCE
         self.assertNotIn("R1-R15", reference)
 
         dto_checklist = (ROOT / ".agents" / "checklists" / "checklist-dto-infraphp-sei.md").read_text(encoding="utf-8")
-        self.assertIn("DB01-DB15", dto_checklist)
+        self.assertIn("DB01-DB16", dto_checklist)
         self.assertIsNone(re.search(r"`R(?:1[0-5]|[1-9])`", dto_checklist))
 
     def test_database_generated_identity_triggers_db04_and_db08(self):

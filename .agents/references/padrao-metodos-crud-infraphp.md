@@ -15,25 +15,24 @@ O recurso SIP de cada metodo esta em `.agents/references/padrao-auditoria-sip-se
 | `bloquear` | DTO com a chave primária completa | DTO com o registro bloqueado ou `null` |
 | `listar` | DTO com retorno, pesquisa e ordenacao | Lista de DTOs |
 | `contar` | DTO com os filtros | Numero de ocorrencias |
-| `selecionar` | DTO com os filtros | Lista para tela de escolha |
 
 ## Regras por metodo
 
 **`cadastrar`**. Se a chave primaria for sequencial ou nativa, o atributo correspondente e configurado com `null` antes de chamar. O framework preenche.
 
-**`alterar`**. Nao devolve DTO. Esperar retorno desse metodo e erro de contrato.
+**`alterar`**. Preencha a chave completa e os campos alterados com `set`. Nao devolve DTO. Esperar retorno desse metodo e erro de contrato.
 
-**`consultar`**. Se mais de uma ocorrencia atender aos filtros, e gerado erro. Consultar e para registro unico; para varios, usar `listar`.
+**`consultar`**. Selecione os retornos com `ret` e filtre por chave primária ou candidata. Sem ocorrência, retorna `null`. Se mais de uma ocorrencia atender aos filtros, e gerado erro. Consultar e para registro unico; para varios, usar `listar`.
 
 **`bloquear`**. Preencha todos os campos da chave primária no DTO, inclusive em chave composta. A consulta de bloqueio usa somente a chave primária. Verifique autorização e condições de escopo na RN. Por padrão, o retorno inclui todos os atributos da tabela principal. Se precisar de uma projeção, use `ret` para selecionar atributos dessa tabela. Se o registro não existir, o método retorna `null`. Reúna o bloqueio e a operação que depende dele na mesma transação, em um método `*Controlado`. O bloqueio dura até o fim dessa transação.
 
-**`listar`**. Enviar um DTO com os atributos de retorno preenchidos por `ret`, os de pesquisa por `set` e os de ordenacao por `setOrd`.
+**`listar`**. Enviar um DTO com os atributos de retorno preenchidos por `ret`, os de pesquisa por `set` e os de ordenacao por `setOrd`. Para pesquisa própria, crie um método `Conectado` que recebe DTO e retorna lista de DTOs.
 
 **`contar`**. Devolve o numero de ocorrencias que atenderam aos criterios, sem trazer os registros.
 
 **`excluir`, `desativar` e `reativar`**. A RN recebe uma lista de DTOs com as chaves primárias completas e percorre a lista dentro de um método `*Controlado`, passando um DTO por chamada à BD. Use `desativar` e `reativar` em entidades com exclusão lógica.
 
-**`selecionar`**. Usado em telas de escolha de registro, as lupas. Tem recurso SIP proprio, `_selecionar`, que nunca entra na regra de auditoria.
+**Recurso `_selecionar`**. Usado em telas de escolha de registro, as lupas. É recurso SIP próprio e fica fora da regra de auditoria. O manual não o define como método automático de `InfraRN` ou `InfraBD`.
 
 ## Geracao dos recursos no SIP
 

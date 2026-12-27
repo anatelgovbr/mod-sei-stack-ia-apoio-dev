@@ -90,9 +90,9 @@ Leia nesta ordem:
 
 ### 2. Validar naming antes de gerar
 
-- `len(nome_tabela) <= 26` -> permitido
+- Verifique tabela e colunas até 26 caracteres. Com PK gerada `id_<tabela>`, a tabela cabe em 23. Calcule os nomes efetivos de PK, FK, AK, índices e sequências, cada um com até 30 bytes. Documente abreviações.
 - `len(nome_tabela) > 26` -> bloquear e pedir correcao
-- `len('seq_' + nome_tabela) <= 30` -> permitido
+- Para N:N com PK composta, dispense a sequência. Confira os dois vínculos e a exceção de conceito forte em DB02.
 
 ### 3. Gerar ou ajustar `instalarv*`
 
@@ -131,6 +131,7 @@ Leia nesta ordem:
 
 - Confirme que o script final continua no padrao estrutural da referencia escolhida.
 - Confirme que o bootstrap final contem as checagens de modulo configurado e `class_exists(*Integracao)` quando aplicavel ao lado SEI.
+- Classifique o delta do release e aplique o [Gate R7](../../references/gates-de-implementacao.md#gate-r7) antes de concluir.
 
 ## Checklist
 

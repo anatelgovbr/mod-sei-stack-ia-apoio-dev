@@ -3,7 +3,7 @@
 
 Subcomandos:
     formato          valida dicionario_tabelas.md ou dicionario_colunas.md
-    tabelas-colunas  cruza os dois dicionarios do mesmo alvo
+    tabelas-colunas  cruza os dois dicionarios de um alvo ou de uma raiz
     changelog        valida CHANGELOG.md e, quando presente, cruza as colunas
     diff             compara duas versoes da estrutura atual de colunas
 
@@ -11,6 +11,7 @@ Saida: 0 sem achado, 1 com divergencia, 2 para entrada invalida.
 """
 import argparse
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -670,16 +671,16 @@ def cmd_formato(args):
     return 1
 
 
-def cmd_tabelas_colunas(args):
-    if Path(args.tabelas).name != "dicionario_tabelas.md" or Path(args.colunas).name != "dicionario_colunas.md":
+def verificar_par_tabelas_colunas(tabelas: Path, colunas: Path) -> int:
+    if tabelas.name != "dicionario_tabelas.md" or colunas.name != "dicionario_colunas.md":
         print(
             "ERRO: tabelas-colunas aceita somente dicionario_tabelas.md e "
             "dicionario_colunas.md.",
             file=sys.stderr,
         )
         raise EntradaInvalida
-    desc_tabelas, _, erros_tabelas = parse_dicionario_tabelas(args.tabelas)
-    tabelas_colunas, _, desc_colunas, _, erros_colunas = parse_dicionario_colunas(args.colunas)
+    desc_tabelas, _, erros_tabelas = parse_dicionario_tabelas(tabelas)
+    tabelas_colunas, _, desc_colunas, _, erros_colunas = parse_dicionario_colunas(colunas)
     if erros_tabelas or erros_colunas:
         for rotulo, erros in (
             ("dicionario_tabelas.md", erros_tabelas),
@@ -696,8 +697,8 @@ def cmd_tabelas_colunas(args):
         for tabela in set(desc_tabelas) & set(tabelas_colunas)
         if desc_tabelas[tabela].strip() != desc_colunas[tabela].strip()
     )
-    titulo_tabelas = RE_TITULO_DICIONARIO.fullmatch(ler_texto(args.tabelas).splitlines()[0])
-    titulo_colunas = RE_TITULO_DICIONARIO.fullmatch(ler_texto(args.colunas).splitlines()[0])
+    titulo_tabelas = RE_TITULO_DICIONARIO.fullmatch(ler_texto(tabelas).splitlines()[0])
+    titulo_colunas = RE_TITULO_DICIONARIO.fullmatch(ler_texto(colunas).splitlines()[0])
     identidade_divergente = titulo_tabelas.groups() != titulo_colunas.groups()
     problemas = (
         len(so_em_tabelas)
@@ -722,6 +723,41 @@ def cmd_tabelas_colunas(args):
         print("OK: dicionario_tabelas.md e dicionario_colunas.md consistentes.")
         return 0
     return 1
+
+
+def cmd_tabelas_colunas(args):
+    if args.raiz is None:
+        if args.tabelas is None or args.colunas is None:
+            print("ERRO: informe --raiz ou o par --tabelas e --colunas.", file=sys.stderr)
+            return 2
+        return verificar_par_tabelas_colunas(args.tabelas, args.colunas)
+
+    if args.tabelas is not None or args.colunas is not None:
+        print("ERRO: use --raiz sem --tabelas e --colunas.", file=sys.stderr)
+        return 2
+
+    nome_tabelas, nome_colunas = "dicionario_tabelas.md", "dicionario_colunas.md"
+    erros: list[OSError] = []
+    pastas = sorted(
+        Path(pasta)
+        for pasta, _, arquivos in os.walk(args.raiz, onerror=erros.append)
+        if nome_tabelas in arquivos or nome_colunas in arquivos
+    )
+    for erro in erros:
+        print(f"ERRO: {erro}", file=sys.stderr)
+    if not pastas:
+        print(f"ERRO: nenhum par de dicionarios encontrado em {args.raiz}.", file=sys.stderr)
+        return 2
+
+    codigo = 2 if erros else 0
+    for pasta in pastas:
+        print(f"{pasta.relative_to(args.raiz)}:")
+        try:
+            resultado = verificar_par_tabelas_colunas(pasta / nome_tabelas, pasta / nome_colunas)
+        except EntradaInvalida:
+            resultado = 2
+        codigo = max(codigo, resultado)
+    return codigo
 
 
 def localizar_changelog(entrada):
@@ -774,6 +810,7 @@ def cmd_changelog(args):
             tabela for tabela, estado in estado_tabela.items()
             if estado == "adicionada"
             and not tabela.startswith("seq_")
+            and "_seq_" not in tabela
             and tabela not in tabelas
         )
         colunas_ausentes = []
@@ -1121,9 +1158,10 @@ def main():
     )
     p_formato.set_defaults(func=cmd_formato)
 
-    p_tc = sub.add_parser("tabelas-colunas", help="cruza os dois dicionarios atuais")
-    p_tc.add_argument("--tabelas", required=True)
-    p_tc.add_argument("--colunas", required=True)
+    p_tc = sub.add_parser("tabelas-colunas", help="cruza os dicionarios de um alvo ou de uma raiz")
+    p_tc.add_argument("--tabelas", type=Path)
+    p_tc.add_argument("--colunas", type=Path)
+    p_tc.add_argument("--raiz", type=Path, help="confere os pares encontrados na pasta e subpastas")
     p_tc.set_defaults(func=cmd_tabelas_colunas)
 
     p_chg = sub.add_parser("changelog", help="valida CHANGELOG.md e cruza colunas se existirem")

@@ -19,6 +19,12 @@ description: >
 
 # sei-verificacao-controladores
 
+## Aplicabilidade
+
+O capítulo 2, item b, de `docs/manuais/sei/manual_md/sei_modulos_manual_dev_2_criacao_e_ativacao.md` admite uma integração sem controlador. `aplicabilidade.py` reconhece o arquivo da classe homônima que estende diretamente `SeiIntegracao` e contém apenas `getNome`, `getVersao` e `getInstituicao`, públicos, sem argumentos e com retorno literal de texto.
+
+Confira também os endpoints SOAP do módulo (CI8). Sem porta de entrada, registre `NOT_APPLICABLE`, não `PASS`. Com endpoint, aplique CI8 mesmo sem controlador na classe. Se o arquivo estiver incompleto, usar herança indireta ou trait, ou contiver método que o analisador não conseguiu extrair, mantenha `CI000` em vez de presumir ausência.
+
 ## Regras de validação
 
 | ID | Regra | Severidade | Base |
@@ -65,9 +71,9 @@ Origem: em `case` que a mudança não toca, o BLOCK é passivo preexistente e se
 
 | Code | Significado |
 |---|---|
-| 0 | PASS, com ao menos um método controlador analisado |
+| 0 | `PASS` com controlador ou endpoint analisado, ou `NOT_APPLICABLE` quando todas as integrações forem mínimas sem porta de entrada |
 | 1 | WARN |
-| 2 | BLOCK, inclusive entrada inexistente, incompatível, vazia ou sem extração |
+| 2 | BLOCK, inclusive entrada inexistente, incompatível, vazia ou inconclusiva |
 
 ---
 
@@ -77,13 +83,7 @@ Origem: em `case` que a mudança não toca, o BLOCK é passivo preexistente e se
 cd .agents/skills/sei-verificacao-controladores && python3 -m unittest test_audit
 ```
 
-18 testes sobre `audit.py`. O arquivo é independente de propósito: não importa helper de
-outra skill nem de pasta compartilhada. A duplicação de andaime é o preço de a skill
-poder ser levada inteira para outro lugar.
-
-Dois deles garantem **fail closed**: entrada inexistente, incompatível, vazia, ou
-elegível da qual o parser nada extraiu, tem de devolver BLOCK. Detector falha verde, e
-sem essa garantia o auditor passa por cima do que não conseguiu ler e ninguém percebe.
+Os testes distinguem o exemplo do manual de uma análise incompleta e verificam o endpoint SOAP separado. Em lote, uma integração mínima não altera o resultado das demais entradas: prevalece `BLOCK`, depois `WARN` e depois `PASS`.
 
 O resto se divide em dois grupos. Um fixa que cada regra realmente barra, com o código
 de saída e a linha certa. O outro impede falso positivo, e cada um desses é um caso que

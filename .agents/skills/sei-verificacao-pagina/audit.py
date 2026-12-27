@@ -16,15 +16,12 @@ import sys
 VERSION = "1.1.0"
 SKILL_NAME = "sei-verificacao-pagina"
 
-RE_VALIDAR_LINK = re.compile(r"SessaoSEI\s*::\s*getInstance\s*\(\s*\)\s*->\s*validarLink\s*\(", re.DOTALL)
-RE_VALIDAR_PERMISSAO = re.compile(r"SessaoSEI\s*::\s*getInstance\s*\(\s*\)\s*->\s*validarPermissao\s*\(", re.DOTALL)
 RE_ASSINAR_LINK = re.compile(r"SessaoSEI\s*::\s*getInstance\s*\(\s*\)\s*->\s*assinarLink\s*\(", re.DOTALL)
 RE_VERIFICAR_PERMISSAO = re.compile(r"SessaoSEI\s*::\s*getInstance\s*\(\s*\)\s*->\s*verificarPermissao\s*\(", re.DOTALL)
 RE_REQUEST = re.compile(r"\$_REQUEST\s*\[", re.DOTALL)
 RE_GET_POST_DIRECT = re.compile(r"\$_(GET|POST)\s*\[\s*['\"](?!acao['\"])\w+['\"]\s*\]", re.DOTALL)
 RE_HREF_ACTION = re.compile(r"href\s*=\s*['\"][^'\"]*\?acao=", re.DOTALL | re.IGNORECASE)
 RE_JS_ACTION = re.compile(r"(?:location\.href|window\.location|form\.action)\s*=\s*['\"][^'\"]*\?acao=", re.DOTALL | re.IGNORECASE)
-RE_FORM_START = re.compile(r"<form\b", re.IGNORECASE)
 RE_FORM_ATTR_ACTION = re.compile(r"\baction\s*=", re.IGNORECASE)
 RE_ECHO_PRINT = re.compile(r"\b(echo|print)\b", re.DOTALL)
 RE_TRATAR_HTML = re.compile(r"PaginaSEI\s*::\s*tratarHTML\s*\(|tratarHTML\s*\(", re.DOTALL)
@@ -80,18 +77,89 @@ def build_issue(code, rule, message, content, match=None):
     return {"codigo": code, "regra": rule, "mensagem": message, "linha": line}
 
 
+def _codigo(content, mascarar_strings=False):
+    """Preserva posições, inclusive em PHP embutido nos atributos HTML."""
+    tokens = re.compile(
+        r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|<!--.*?-->|/\*.*?\*/|(?<!:)//[^\n]*|#(?!\[)[^\n]*""", re.S)
+    def substituir(m):
+        if not mascarar_strings and m[0][0] in "'\"":
+            return m[0]
+        return re.sub(r"[^\n]", " ", m[0])
+    return tokens.sub(substituir, content)
+
+
+def _php_executavel(content):
+    """Mantém as posições do PHP e exclui HTML e JavaScript entre os blocos."""
+    if "<?" not in content:
+        return _codigo(content, True)
+    partes = []
+    inicio = 0
+    while (abertura := content.find("<?", inicio)) >= 0:
+        partes.append(re.sub(r"[^\n]", " ", content[inicio:abertura]))
+        inicio = _pular_php(content, abertura)
+        partes.append(_codigo(content[abertura:inicio], True))
+    partes.append(re.sub(r"[^\n]", " ", content[inicio:]))
+    return "".join(partes)
+
+
+def _guardas(content):
+    codigo = _php_executavel(content)
+    eventos = re.compile(
+        r"(?P<link>SessaoSEI\s*::\s*getInstance\s*\(\s*\)\s*->\s*validarLink\s*\(\s*(?:null\s*)?\))"
+        r"|(?P<permissao>SessaoSEI\s*::\s*getInstance\s*\(\s*\)\s*->\s*validarPermissao\s*\()"
+        r"|(?P<acao>(?:->|::)\s*(?:cadastrar|alterar|excluir|desativar|reativar|consultar|listar|contar|bloquear|remover|atualizar)\w*\s*\()"
+        r"|(?P<caso>\bcase\b[^:;]*:)|(?P<saida>\b(?:break|return|exit|die|throw)\b)|[{}]")
+    link = permissao = False
+    recurso = None
+    erros = []
+    blocos = []
+    caso = None
+    viu_link = viu_permissao = False
+    for m in eventos.finditer(codigo):
+        if m[0] == "{":
+            funcao = re.search(r"\bfunction\b[^;{}]*$", codigo[:m.start()])
+            blocos.append((link, permissao, recurso, caso, bool(funcao)))
+            caso = None
+        elif m[0] == "}" and blocos:
+            link, permissao, recurso, caso, _ = blocos.pop()
+        elif any(bloco[-1] for bloco in blocos):
+            continue
+        elif m["caso"] and blocos:
+            link, permissao, recurso, _, _ = blocos[-1]
+            caso = m
+        elif m["link"] or m["permissao"]:
+            if re.search(r"\b(?:if|elseif|while)\s*\([^;{}]*\)\s*$", codigo[:m.start()]):
+                continue
+            if m["link"]:
+                link = viu_link = True
+                continue
+            argumento = content[m.end():].split(")", 1)[0].strip()
+            literal = re.fullmatch(r"""['"]([^'"]+)['"]""", argumento)
+            if not link:
+                erros.append(build_issue("P002", "P2", "validarPermissao antes de validarLink", content, m))
+            elif argumento and argumento not in ("''", '""', "null"):
+                permissao = viu_permissao = True
+                recurso = literal[1] if literal else None
+        elif m["acao"] and re.search(r"\bInfraArray\s*$", codigo[:m.start()]):
+            continue
+        elif m["acao"] or (caso and m["saida"]):
+            if not link:
+                erros.append(build_issue("P001", "P1", "acao sem validarLink", content, m))
+            if not permissao or (caso and recurso and recurso not in content[caso.start():caso.end()]):
+                erros.append(build_issue("P002", "P2", "acao sem validarPermissao do recurso correspondente", content, m))
+    if not viu_link and not any(e["codigo"] == "P001" for e in erros):
+        erros.append(build_issue("P001", "P1", "validarLink ausente", content))
+    if not viu_permissao and not any(e["codigo"] == "P002" for e in erros):
+        erros.append(build_issue("P002", "P2", "validarPermissao ausente", content))
+    return erros
+
+
 def validar_p1(content):
-    match = RE_VALIDAR_LINK.search(content)
-    if match:
-        return None
-    return build_issue("P001", "P1", "validarLink() ausente na entrada da pagina", content)
+    return next((e for e in _guardas(content) if e["codigo"] == "P001"), None)
 
 
 def validar_p2(content):
-    match = RE_VALIDAR_PERMISSAO.search(content)
-    if match:
-        return None
-    return build_issue("P002", "P2", "validarPermissao() ausente na entrada da pagina", content)
+    return next((e for e in _guardas(content) if e["codigo"] == "P002"), None)
 
 
 def validar_p3(path):
@@ -139,9 +207,11 @@ def _pular_php(content, i):
 
 
 def iterar_form_actions(content):
-    """Extrai valores do atributo action contendo '?acao=' dentro de tags <form>, sem quebrar em PHP ou '>'."""
+    """Extrai action de formulário e href de âncora, inclusive com PHP embutido."""
     n = len(content)
-    for m in RE_FORM_START.finditer(content):
+    for m in re.finditer(r"<(form|a)\b", content, re.I):
+        formulario = m[1].lower() == "form"
+        atributo = RE_FORM_ATTR_ACTION if formulario else re.compile(r"\bhref\s*=", re.I)
         i = m.end()
         linha = content[:m.start()].count("\n") + 1
         while i < n:
@@ -163,7 +233,7 @@ def iterar_form_actions(content):
                         break
                     i += 1
                 continue
-            am = RE_FORM_ATTR_ACTION.match(content, i)
+            am = atributo.match(content, i)
             if am and (i == m.end() or content[i - 1].isspace() or content[i - 1] in ("'", '"')):
                 j = am.end()
                 while j < n and content[j].isspace():
@@ -180,23 +250,79 @@ def iterar_form_actions(content):
                             break
                         j += 1
                     action = content[val_start:j]
-                    if "?acao=" in action.lower():
-                        yield {"action": action, "linha": linha}
+                    variavel = re.fullmatch(r"<\?=\s*(\$\w+)\s*\?>", action)
+                    valor = _valor_atribuido(variavel[1], content[:m.start()]) if variavel else None
+                    if re.search(r"(?:\?|&(?:amp;)?)acao=", action, re.I) or (
+                            variavel and (formulario or valor and re.search(r"(?:\?|&(?:amp;)?)acao=", valor, re.I))):
+                        yield {"action": action, "linha": linha, "posicao": m.start(), "fim": j}
                     i = j + 1
+                    continue
+                valor = re.match(r"[^\s>]+", content[j:])
+                if formulario and valor and re.search(r"(?:\?|&(?:amp;)?)acao=", valor[0], re.I):
+                    yield {"action": valor[0], "linha": linha, "posicao": m.start(), "fim": j + len(valor[0])}
+                    i = j + len(valor[0])
                     continue
             i += 1
 
 
+def _valor_atribuido(nome, anterior):
+    atribuicoes = list(re.finditer(re.escape(nome) + r"\s*=(?![=>])", _codigo(anterior, True)))
+    if not atribuicoes:
+        return None
+    inicio = atribuicoes[-1].end()
+    fim = _codigo(anterior[inicio:], True).find(";")
+    return anterior[inicio:inicio + fim if fim >= 0 else None].strip()
+
+
+def _assinado(expressao, anterior):
+    expressao = re.sub(r"^<\?(?:php\s+echo|=)\s*|\s*;?\s*\?>$", "", expressao.strip())
+    # Um atributo PHP pode encerrar a URL e iniciar outro atributo HTML na mesma expressão.
+    expressao = re.split(r"""\s*\.\s*['"]"\s+\w[\w-]*\s*=\s*["']""", expressao, maxsplit=1)[0]
+    # Em HTML montado por concatenação, as aspas pertencem ao literal de abertura e fechamento.
+    expressao = re.sub(r"""^['"]\s*\.\s*|\s*\.\s*['"]$""", "", expressao)
+    if re.fullmatch(r"\$\w+", expressao):
+        expressao = _valor_atribuido(expressao, anterior) or ""
+    assinatura = RE_ASSINAR_LINK.match(expressao)
+    if not assinatura:
+        return False
+    codigo = _codigo(expressao, True)
+    nivel = 0
+    for pos in range(assinatura.end() - 1, len(codigo)):
+        nivel += (codigo[pos] == "(") - (codigo[pos] == ")")
+        if not nivel:
+            return not codigo[pos + 1:].strip()
+    return False
+
+
+def _p4(content):
+    codigo = _codigo(content)
+    destinos = list(iterar_form_actions(codigo))
+    for destino in destinos:
+        if not _assinado(destino["action"], codigo[:destino["posicao"]]):
+            yield {"codigo": "P004", "regra": "P4", "mensagem": "acao exposta sem assinarLink()", "linha": destino["linha"]}
+    for match in re.finditer(r"""(?<![\w-])href\s*=\s*([^'"\s>]+)""", codigo, re.I):
+        if re.search(r"(?:\?|&(?:amp;)?)acao=", match[1], re.I):
+            yield build_issue("P004", "P4", "acao exposta sem assinarLink()", codigo, match)
+    for match in re.finditer(r"""['"](?:[\w./-]*\.php\?|[?])(?:[^'"\n]*?&(?:amp;)?)?acao=""", codigo, re.I):
+        if any(f["posicao"] <= match.start() < f["fim"] for f in destinos):
+            continue
+        anterior = codigo[:match.start()]
+        if re.search(r"(?:[\w-]+-action|title|alt|data-[\w-]+)\s*=\s*$", anterior, re.I):
+            continue
+        if re.search(r"->\s*assinarLink\s*\(\s*$", anterior):
+            continue
+        if re.search(r"\baction\s*=\s*['\"]\s*<\?(?:php\s+echo|=)\s*$", anterior):
+            continue
+        atribuicao = re.search(r"(\$\w+)\s*=\s*$", anterior)
+        if atribuicao and re.search(r"->\s*assinarLink\s*\(\s*" + re.escape(atribuicao[1]) + r"\s*\)", codigo[match.end():]):
+            continue
+        if not re.search(r"(?:\b(?:href|action|location(?:\.href)?)\s*=|\$\w+\s*=|(?:echo|print)\s+)\s*$", anterior, re.I):
+            continue
+        yield build_issue("P004", "P4", "acao exposta sem assinarLink()", codigo, match)
+
+
 def validar_p4(content):
-    for match in (RE_HREF_ACTION.search(content), RE_JS_ACTION.search(content)):
-        if match:
-            snippet = content[max(0, match.start() - 120):match.end() + 120]
-            if "assinarLink" not in snippet:
-                return build_issue("P004", "P4", "acao exposta sem assinarLink()", content, match)
-    for form_action in iterar_form_actions(content):
-        if "assinarLink" not in form_action["action"]:
-            return {"codigo": "P004", "regra": "P4", "mensagem": "acao exposta sem assinarLink()", "linha": form_action["linha"]}
-    return None
+    return next(_p4(content), None)
 
 
 def validar_p5(content):
@@ -573,10 +699,8 @@ def audit_file(path, pagina_nova=False):
     errors = []
     warnings = []
 
-    for validator in (validar_p1, validar_p2, validar_p4):
-        result = validator(content)
-        if result:
-            errors.append(result)
+    errors.extend(_guardas(content))
+    errors.extend(_p4(content))
 
     p3 = validar_p3(path)
     if p3:
