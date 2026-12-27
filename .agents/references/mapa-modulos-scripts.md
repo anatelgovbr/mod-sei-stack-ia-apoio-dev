@@ -6,7 +6,7 @@ Manifesto explicito que vincula cada pasta de modulo aos seus scripts de instala
 Usado como fonte de verdade pelos guards das skills para:
 
 1. **Impedir criacao de novos scripts** quando ja existe script para o mesmo lado SEI ou SIP do modulo.
-2. **Tornar obrigatoria a atualizacao do script SEI** quando houver novo DTO, nova tabela, nova entidade CRUD base ou quando colunas forem acrescentadas a um DTO existente.
+2. **Tornar obrigatoria a atualizacao do script SEI** quando houver novo DTO cuja tabela ainda não existe, nova tabela, nova entidade CRUD base ou coluna física nova em DTO existente.
 3. **Tornar obrigatoria a atualizacao do script SIP** somente quando houver impacto real em recursos, perfis, menus, parametros ou versionamento.
 
 Consultar este arquivo ANTES de qualquer trabalho em `fontes/sei/src/main/php/sei/web/modulos/`.
@@ -16,9 +16,9 @@ Consultar este arquivo ANTES de qualquer trabalho em `fontes/sei/src/main/php/se
 ## Regra fundamental
 
 > **Se um lado do modulo possui script nesta lista, NUNCA crie outro script para esse mesmo lado.
-> A adicao de um novo DTO, de nova tabela, de nova entidade CRUD base ou de novas colunas em um DTO existente EXIGE atualizacao do script SEI aplicavel.
+> A adicao de DTO cuja tabela ainda nao existe, de nova tabela, de nova entidade CRUD base ou de coluna fisica nova em DTO existente EXIGE atualizacao do script SEI aplicavel.
 > Recursos, perfis, menus, parametros ou versionamento EXIGEM atualizacao do script SIP somente quando houver impacto real.**
-> Outros tipos de arquivo (RN, BD, paginas, JS, CSS, SVG, eventos, etc.) nao disparam essa obrigatoriedade por si so.
+> DTO transitorio (`getStrNomeTabela()` com `return null`), projecao de tabela ou coluna ja criada e outros tipos de arquivo (RN, BD, paginas, JS, CSS, SVG, eventos, etc.) nao disparam essa obrigatoriedade por si so.
 
 ---
 

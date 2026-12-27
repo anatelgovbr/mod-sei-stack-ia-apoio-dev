@@ -16,7 +16,13 @@ import sys
 VERSION = "1.1.0"
 SKILL_NAME = "sei-verificacao-pagina"
 
-RE_ASSINAR_LINK = re.compile(r"SessaoSEI\s*::\s*getInstance\s*\(\s*\)\s*->\s*assinarLink\s*\(", re.DOTALL)
+# SessaoSEIExterna atende as paginas de usuario externo. O PHP ignora a caixa no nome da classe.
+SESSAO = r"(?i:SessaoSEI(?:Externa)?)\s*::\s*getInstance\s*\(\s*\)\s*->\s*"
+RE_ASSINAR_LINK = re.compile(SESSAO + r"assinarLink\s*\(", re.DOTALL)
+RE_INVOLUCRO_LINK = re.compile(
+    r"Pagina\w*\s*::\s*(?:getInstance\s*\(\s*\)\s*->\s*)?(?:formatarXHTML|tratarHTML)\s*\(")
+RE_FILTRO_EXTERNO = re.compile(SESSAO + r"getNumId(?:UsuarioExterno|AcessoExterno)\s*\(")
+RE_CATCH = re.compile(r"\s*catch\s*\([^)]*?(\$\w+)\s*\)\s*\{")
 RE_VERIFICAR_PERMISSAO = re.compile(r"SessaoSEI\s*::\s*getInstance\s*\(\s*\)\s*->\s*verificarPermissao\s*\(", re.DOTALL)
 RE_REQUEST = re.compile(r"\$_REQUEST\s*\[", re.DOTALL)
 RE_GET_POST_DIRECT = re.compile(r"\$_(GET|POST)\s*\[\s*['\"](?!acao['\"])\w+['\"]\s*\]", re.DOTALL)
@@ -102,11 +108,44 @@ def _php_executavel(content):
     return "".join(partes)
 
 
+def _fim_do_bloco(codigo, abertura):
+    nivel = 0
+    for chave in re.compile(r"[{}]").finditer(codigo, abertura):
+        nivel += 1 if chave[0] == "{" else -1
+        if not nivel:
+            return chave.end()
+    return len(codigo)
+
+
+def _catch_encerra(codigo, inicio, guarda, fim):
+    """A guarda do try vale depois dele quando nenhum catch deixa a pagina seguir sem ela.
+
+    processarExcecao termina em die (InfraPagina::montarPaginaErro), salvo com
+    validacao pendente ou barra de progresso.
+    """
+    if "BarraProgresso" in codigo or "lancarValidac" in codigo[inicio:guarda]:
+        return False
+    encerra = False
+    while bloco := RE_CATCH.match(codigo, fim):
+        fim = _fim_do_bloco(codigo, bloco.end() - 1)
+        corpo = codigo[bloco.end():fim - 1]
+        # So comandos do primeiro nivel executam sempre.
+        while re.search(r"\{[^{}]*\}", corpo):
+            corpo = re.sub(r"\{[^{}]*\}", ";", corpo)
+        encerra = bool(re.search(
+            r"(?:^|;)\s*(?:(?:throw|return|exit|die)\b|\w+::getInstance\(\)->processarExcecao\(\s*"
+            + re.escape(bloco[1]) + r"\s*\))", corpo))
+        if not encerra:
+            return False
+    return encerra and not re.match(r"\s*finally\b", codigo[fim:fim + 80])
+
+
 def _guardas(content):
+    """Achados P1 e P2. A chave "aviso" marca o que depende de confirmacao."""
     codigo = _php_executavel(content)
     eventos = re.compile(
-        r"(?P<link>SessaoSEI\s*::\s*getInstance\s*\(\s*\)\s*->\s*validarLink\s*\(\s*(?:null\s*)?\))"
-        r"|(?P<permissao>SessaoSEI\s*::\s*getInstance\s*\(\s*\)\s*->\s*validarPermissao\s*\()"
+        r"(?P<link>" + SESSAO + r"validarLink\s*\(\s*(?:null\s*)?\))"
+        r"|(?P<permissao>" + SESSAO + r"validarPermissao\s*\()"
         r"|(?P<acao>(?:->|::)\s*(?:cadastrar|alterar|excluir|desativar|reativar|consultar|listar|contar|bloquear|remover|atualizar)\w*\s*\()"
         r"|(?P<caso>\bcase\b[^:;]*:)|(?P<saida>\b(?:break|return|exit|die|throw)\b)|[{}]")
     link = permissao = False
@@ -114,42 +153,70 @@ def _guardas(content):
     erros = []
     blocos = []
     caso = None
-    viu_link = viu_permissao = False
+    viu_link = viu_permissao = externa = False
+    guarda = 0
     for m in eventos.finditer(codigo):
         if m[0] == "{":
+            antes = content[max(0, m.start() - 200):m.start()]
             funcao = re.search(r"\bfunction\b[^;{}]*$", codigo[:m.start()])
-            blocos.append((link, permissao, recurso, caso, bool(funcao)))
+            tentativa = m.end() if re.search(r"\btry\s*$", antes) else None
+            # Um switch por tipo ou situacao, dentro da acao, nao despacha acao.
+            despacho = re.search(r"\bswitch\s*\(([^{}]*)\)\s*$", antes)
+            acao = bool(despacho) and "acao" in despacho[1].lower()
+            blocos.append((link, permissao, recurso, caso, tentativa, acao, bool(funcao)))
             caso = None
         elif m[0] == "}" and blocos:
-            link, permissao, recurso, caso, _ = blocos.pop()
+            *anterior, caso, tentativa, _, _ = blocos.pop()
+            if tentativa is None or not _catch_encerra(codigo, tentativa, guarda, m.end()):
+                link, permissao, recurso = anterior
         elif any(bloco[-1] for bloco in blocos):
             continue
         elif m["caso"] and blocos:
-            link, permissao, recurso, _, _ = blocos[-1]
-            caso = m
+            link, permissao, recurso, *_ = blocos[-1]
+            rotulo = content[m.start():m.end()]
+            caso = rotulo if blocos[-1][-2] or re.search(r"""['"]md_""", rotulo) else None
         elif m["link"] or m["permissao"]:
             if re.search(r"\b(?:if|elseif|while)\s*\([^;{}]*\)\s*$", codigo[:m.start()]):
                 continue
+            guarda = m.start()
             if m["link"]:
                 link = viu_link = True
+                externa = m[0].lower().startswith("sessaoseiexterna")
                 continue
+            if m[0].lower().startswith("sessaoseiexterna"):
+                continue  # Sempre devolve true: nao autoriza.
             argumento = content[m.end():].split(")", 1)[0].strip()
             literal = re.fullmatch(r"""['"]([^'"]+)['"]""", argumento)
             if not link:
                 erros.append(build_issue("P002", "P2", "validarPermissao antes de validarLink", content, m))
             elif argumento and argumento not in ("''", '""', "null"):
+                # Sem literal, a permissao cobre a acao recebida, e outra permissao so soma.
+                if literal and not (permissao and recurso is None):
+                    recurso = (recurso or ()) + (literal[1],)
+                else:
+                    recurso = None
                 permissao = viu_permissao = True
-                recurso = literal[1] if literal else None
         elif m["acao"] and re.search(r"\bInfraArray\s*$", codigo[:m.start()]):
             continue
         elif m["acao"] or (caso and m["saida"]):
             if not link:
                 erros.append(build_issue("P001", "P1", "acao sem validarLink", content, m))
-            if not permissao or (caso and recurso and recurso not in content[caso.start():caso.end()]):
+            if not permissao:
                 erros.append(build_issue("P002", "P2", "acao sem validarPermissao do recurso correspondente", content, m))
+            elif caso and recurso and not any(re.search(rf"""['"]{re.escape(r)}(?:_\w+)?['"]""", caso) for r in recurso):
+                # C4: a acao normalmente corresponde ao recurso. Escrita sob outro recurso continua bloqueando.
+                erro = build_issue("P002", "P2", f"recurso {', '.join(recurso)} difere da acao; confirmar a associacao no SIP", content, m)
+                erros.append(erro if RE_WRITE_GET.search(caso) else {**erro, "aviso": True})
     if not viu_link and not any(e["codigo"] == "P001" for e in erros):
         erros.append(build_issue("P001", "P1", "validarLink ausente", content))
-    if not viu_permissao and not any(e["codigo"] == "P002" for e in erros):
+    if externa and not viu_permissao:
+        # A permissao do SIP nao vale na sessao externa. A prova e o filtro pelo usuario externo ou o dado publico.
+        erros = [e for e in erros if e["codigo"] != "P002"]
+        filtro = RE_FILTRO_EXTERNO.search(codigo)
+        texto = "confirmar que o filtro cobre cada acao" if filtro else "sem filtro pelo usuario externo; comprovar dado publico"
+        erro = build_issue("P002", "P2", "pagina externa: " + texto, content, filtro)
+        erros.append({**erro, "aviso": True} if filtro else erro)
+    elif not viu_permissao and not any(e["codigo"] == "P002" for e in erros):
         erros.append(build_issue("P002", "P2", "validarPermissao ausente", content))
     return erros
 
@@ -282,16 +349,29 @@ def _assinado(expressao, anterior):
     expressao = re.sub(r"""^['"]\s*\.\s*|\s*\.\s*['"]$""", "", expressao)
     if re.fullmatch(r"\$\w+", expressao):
         expressao = _valor_atribuido(expressao, anterior) or ""
+    while (involucro := RE_INVOLUCRO_LINK.match(expressao)) and _fecha_no_fim(expressao, involucro.end() - 1):
+        expressao = expressao[involucro.end():expressao.rindex(")")].strip()
     assinatura = RE_ASSINAR_LINK.match(expressao)
-    if not assinatura:
-        return False
+    return bool(assinatura) and _fecha_no_fim(expressao, assinatura.end() - 1)
+
+
+def _fecha_no_fim(expressao, abertura):
     codigo = _codigo(expressao, True)
     nivel = 0
-    for pos in range(assinatura.end() - 1, len(codigo)):
+    for pos in range(abertura, len(codigo)):
         nivel += (codigo[pos] == "(") - (codigo[pos] == ")")
         if not nivel:
             return not codigo[pos + 1:].strip()
     return False
+
+
+def _base_assinada(variavel, seguinte):
+    """A URL-base so dispensa achado quando todo uso dela, ate a proxima atribuicao inclusive, entra em assinarLink()."""
+    nome = re.escape(variavel) + r"\b"
+    nova = re.search(nome + r"\s*=(?![=>])[^;]*", seguinte)
+    trecho = seguinte[:nova.end()] if nova else seguinte
+    usos = [trecho[:uso.start()] for uso in re.finditer(nome + r"(?!\s*\.?=(?![=>]))", trecho)]
+    return bool(usos) and all(re.search(r"->\s*assinarLink\s*\(\s*$", antes) for antes in usos)
 
 
 def _p4(content):
@@ -314,7 +394,7 @@ def _p4(content):
         if re.search(r"\baction\s*=\s*['\"]\s*<\?(?:php\s+echo|=)\s*$", anterior):
             continue
         atribuicao = re.search(r"(\$\w+)\s*=\s*$", anterior)
-        if atribuicao and re.search(r"->\s*assinarLink\s*\(\s*" + re.escape(atribuicao[1]) + r"\s*\)", codigo[match.end():]):
+        if atribuicao and _base_assinada(atribuicao[1], codigo[match.end():]):
             continue
         if not re.search(r"(?:\b(?:href|action|location(?:\.href)?)\s*=|\$\w+\s*=|(?:echo|print)\s+)\s*$", anterior, re.I):
             continue
@@ -545,6 +625,23 @@ def listar_elementos_atalho(content):
     return sorted(elementos)
 
 
+def _barra_tem_tecla(content):
+    """Le so os comandos postos em $arrComandos: tecla em rotulo ou botao fora da barra nao se repete no rodape."""
+    codigo = _php_executavel(content)
+    for comando in re.finditer(r"\$arrComandos\b[^;]*", codigo):
+        origens = [comando]
+        for variavel in set(re.findall(r"\$\w+", comando[0])) - {"$arrComandos"}:
+            origens.extend(re.finditer(re.escape(variavel) + r"\s*\.?=(?![=>])[^;]*", codigo))
+        for origem in origens:
+            trecho = content[origem.start():origem.end()]
+            if any(tecla[1] or tecla[2] for tecla in RE_ACCESSKEY.finditer(trecho)):
+                return True
+            # Comando montado por outra funcao: a tecla nao esta visivel aqui.
+            if not re.search(r"['\"]", trecho) and re.search(r"=\s*(?!array\b)[\w$][^;]*\(", trecho):
+                return True
+    return False
+
+
 def validar_atalhos(content):
     """Devolve (contextuais, avisos) das regras P11 a P16.
 
@@ -615,7 +712,7 @@ def validar_atalhos(content):
             avisos.append(issue("P016", "P16", f"letra '{letra}' de '{texto}' tambem usada em {outros}; confirmar se estao visiveis e habilitados no mesmo modo", posicao))
 
     barra = RE_BARRA_INFERIOR_SEM_FILTRO.search(content)
-    if barra:
+    if barra and _barra_tem_tecla(content):
         contextuais.append(issue("P015", "P15", "barra inferior recebe $arrComandos com accesskey; usar preg_replace('/ accesskey=\"[^\"]*\"/', '', $arrComandos)", barra.start()))
 
     return contextuais, avisos
@@ -699,7 +796,8 @@ def audit_file(path, pagina_nova=False):
     errors = []
     warnings = []
 
-    errors.extend(_guardas(content))
+    for issue in _guardas(content):
+        (warnings if issue.pop("aviso", False) else errors).append(issue)
     errors.extend(_p4(content))
 
     p3 = validar_p3(path)

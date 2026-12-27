@@ -629,7 +629,91 @@ class MdAbcItemDTO extends InfraDTO {
         }}
         for contexto, esperado in (({}, 2), (provas, 0)):
             resultado = audit.run_audit(str(path), escopo=escopo, provas=contexto)[0][0]
-            self.assertEqual(esperado, len([e for e in resultado["erros"] if e["codigo"] == "E004"]))
+            self.assertEqual([], [e for e in resultado["erros"] if e["codigo"] == "E004"])
+            self.assertEqual(esperado, len([a for a in resultado["avisos"] if a["codigo"] == "W012"]))
+        # Destinos diferentes nao justificam trocar o nome da PK de origem.
+        outro = sql.replace("(id_destino) REFERENCES usuario(id_usuario)", "(id_destino) REFERENCES unidade(id_unidade)")
+        resultado = audit.run_audit(outro, "sql")[0][0]
+        self.assertEqual(2, len([e for e in resultado["erros"] if e["codigo"] == "E004"]))
+
+    def test_db05_abreviacao_da_proprietaria_e_papel(self):
+        """O limite de 30 caracteres obriga a abreviar tambem a proprietaria: pede confirmacao, nao bloqueia."""
+        import audit
+
+        def db05(tabela, *fks):
+            colunas = ", ".join(f"{coluna} INT" for _, coluna, _ in fks)
+            restricoes = ", ".join(f"CONSTRAINT {nome} FOREIGN KEY({coluna}) REFERENCES {destino}(id_{destino})"
+                                   for nome, coluna, destino in fks)
+            resultado = audit.run_audit(f"CREATE TABLE {tabela} ({colunas}, {restricoes});", "sql")[0][0]
+            return [x["codigo"] for campo in ("erros", "avisos") for x in resultado[campo] if x["regra"] == "DB05"]
+
+        for tabela, nome, destino, esperado in (
+            ("md_ri_rel_filme_ator", "fk_md_ri_rel_fa_filme", "md_ri_filme", ["W001"]),
+            ("md_ri_rel_cardapio_prato", "fk_md_ri_rel_cardapio_prato_p", "md_ri_prato", ["W001"]),
+            ("md_xx_entidade_ext", "fk_md_xx_ent_ext_entidade", "md_xx_entidade", ["W001"]),
+            ("md_abc_tipo_controle", "fk_md_abc_tp_ctrl_unidade", "unidade", ["W001"]),
+            ("md_abc_item", "fk_md_abc_item_unidade", "unidade", []),
+            ("md_abc_item", "fk_md_abc_item_unidade_2", "unidade", ["E005"]),
+            ("md_abc_item", "fk_md_abc_outro_unidade", "unidade", ["E005"]),
+            ("md_abc_item", "fk_md_abc_unidade", "unidade", ["E005"]),
+            ("md_abc_item", "fk_md_abd_item_unidade", "unidade", ["E005"]),
+            ("md_abc_item", "fk_md_abc_item_unidade_orig", "unidade", ["E005"]),
+        ):
+            with self.subTest(nome=nome):
+                self.assertEqual(esperado, db05(tabela, (nome, "id_" + destino, destino)))
+        # Duas FKs para o mesmo destino precisam do papel para nao repetir o nome.
+        papeis = db05("md_abc_item", ("fk_md_abc_item_unidade_orig", "id_unidade_origem", "unidade"),
+                      ("fk_md_abc_item_unidade_dest", "id_unidade_destino", "unidade"))
+        self.assertEqual(["W001", "W001"], papeis)
+        self.assertEqual(["E005", "W001"], db05(
+            "md_abc_item", ("fk_md_abc_item_unidade_xyz", "id_unidade_origem", "unidade"),
+            ("fk_md_abc_item_unidade_dest", "id_unidade_destino", "unidade")))
+
+    def test_db05_colunas_em_variavel_nao_interrompem_o_auditor(self):
+        import audit
+        script = """<?php
+$arrColunas = ['id_unidade_origem'];
+$objInfraMetaBD->adicionarChaveEstrangeira('fk_md_abc_item_unidade_orig', 'md_abc_item', $arrColunas, 'unidade', ['id_unidade']);
+$objInfraMetaBD->adicionarChaveEstrangeira('fk_md_abc_item_unidade_dest', 'md_abc_item', ['id_unidade_destino'], 'unidade', ['id_unidade']);
+"""
+        resultado = audit.run_audit(script, "php")[0][0]
+        achados = {x["codigo"] for campo in ("erros", "avisos") for x in resultado[campo] if x["regra"] == "DB05"}
+        self.assertEqual({"E005", "W001"}, achados)
+
+    def test_db01_dto_do_modulo_sobre_tabela_do_core(self):
+        import audit
+        self.write("web/dto/AssociarDTO.php", "<?php class AssociarDTO { function getStrNomeTabela(){return null;} }")
+        self.write("web/dto/UnidadeDTO.php", "<?php class UnidadeDTO { function getStrNomeTabela(){return 'unidade';} }")
+        for tabela, esperado in (("unidade", (set(), {"W011"})), ("pedido", ({"E001"}, set())), ("associar", ({"E001"}, set()))):
+            dto = self.write(f"web/modulos/abc/dto/MdAbc{tabela}DTO.php", f"""<?php
+class MdAbc{tabela}DTO extends InfraDTO {{
+    public function getStrNomeTabela(){{return '{tabela}';}}
+    public function montar(){{}}
+}}""")
+            resultado = audit.run_audit(str(dto))[0][0]
+            achados = tuple({x["codigo"] for x in resultado[campo] if x["regra"] == "DB01"} for campo in ("erros", "avisos"))
+            self.assertEqual(esperado, achados)
+        ddl = self.write("web/modulos/abc/ddl.sql", "CREATE TABLE unidade (codigo INT);")
+        self.assertIn("E001", [e["codigo"] for e in audit.run_audit(str(ddl))[0][0]["erros"]])
+
+    def test_dto_transitorio_isolado_passa(self):
+        import audit
+        fonte = """<?php
+class MdAbcFiltroDTO extends InfraDTO {
+    public function getStrNomeTabela(){return null;}
+    public function montar(){$this->adicionarAtributo(InfraDTO::$PREFIXO_STR, 'Filtro');}
+}"""
+        dto = self.write("transitorio/MdAbcFiltroDTO.php", fonte)
+        for entrada in (dto, dto.parent, f"{dto},{dto}"):
+            resultados, _, veredito, _ = audit.run_audit(str(entrada))
+            self.assertEqual(("PASS", ["MdAbcFiltroDTO"]), (veredito, [r["entidade"] for r in resultados]))
+        self.assertEqual("PASS", audit.run_audit(fonte, "php")[2])
+        for tipo in ("sql", "ddl"):
+            self.assertEqual("BLOCK", audit.run_audit(str(dto), tipo)[2])
+        # O nome calculado continua sem prova.
+        self.write("transitorio/MdAbcOutroDTO.php", fonte.replace("return null", "return $this->tabela").replace("Filtro", "Outro"))
+        for entrada in (dto.parent, dto.parent / "MdAbcOutroDTO.php"):
+            self.assertEqual("BLOCK", audit.run_audit(str(entrada))[2])
 
     def test_sigla_na_coluna_derivada_e_status(self):
         import audit

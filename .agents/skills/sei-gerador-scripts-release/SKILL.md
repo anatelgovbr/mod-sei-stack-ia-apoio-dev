@@ -55,7 +55,7 @@ Se houver nova tabela, exija especificacao suficiente de colunas, PK, FKs, seque
 - `inicializarObjInfraIBanco()` retornando `BancoSEI::getInstance()`
 - metodos `inicializar()`, `logar()`, `finalizar()`
 - metodo principal `atualizarVersaoConectado()`
-- conferencia de `getVersao()` da classe de integracao contra `$versaoAtualDesteModulo` em `atualizarVersaoConectado()`, antes do teste de permissao de DDL, conforme `.agents/references/padrao-scripts-release.md`, secao "Classe de integração do módulo"; os scripts de referencia nao tem esse bloco, e acrescenta-lo nao e desvio da referencia
+- conferencia da base `X.Y` de `getVersao()` da classe de integracao contra `$versaoAtualDesteModulo` em `atualizarVersaoConectado()`, antes do teste de permissao de DDL, conforme `.agents/references/padrao-scripts-release.md`, secao "Classe de integração do módulo"; os scripts de referencia nao tem esse bloco, e acrescenta-lo nao e desvio da referencia
 - `switch` com `fallthrough` sobre a versao instalada
 - metodos incrementais `instalarv*()`
 - bootstrap final do script com `SessaoSEI::getInstance(false)`, `BancoSEI::getInstance()->setBolScript(true)`, checagem de configuracao do modulo no SEI, `class_exists(*Integracao)`, autenticacao via `InfraScriptVersao::solicitarAutenticacao()` e chamada a `$objVersaoSeiRN->atualizarVersao()`
@@ -106,11 +106,11 @@ Leia nesta ordem:
 
 ### 4. Atualizar metadados
 
-- Na familia `InfraScriptVersao`, acrescente o metodo `versao_X_Y_Z`, registre-o em `setArrVersoes()`, atualize `setStrVersaoAtual()` e confira a mao a versao, conforme `.agents/references/padrao-scripts-release.md`, secao "Classe de integração do módulo"; os tres itens seguintes valem para a familia `InfraRN`.
+- Na familia `InfraScriptVersao`, acrescente o metodo `versao_X_Y_Z`, registre-o em `setArrVersoes()`, atualize `setStrVersaoAtual()` e mantenha `setStrClasseModulo()`, que confere a base `X.Y` com o subnivel padrao, conforme `.agents/references/padrao-scripts-release.md`, secao "Classe de integração do módulo"; os tres itens seguintes valem para a familia `InfraRN`.
 - Atualize `case '<versao_anterior>'` no `switch` com `fallthrough` incremental.
 - Atualize `$versaoAtualDesteModulo`.
 - Atualize `$historicoVersoes` adicionando a nova versao ao final.
-- Sincronize `getVersao()` na classe `*Integracao.php`.
+- Sincronize a base `X.Y` de `getVersao()` na classe `*Integracao.php`. Entrega só de código muda apenas o terceiro número da classe e dispensa esta skill.
 - Preserve os nomes e a ordem estrutural dos blocos do script de referencia, salvo desvio aprovado.
 
 ### 5. Validar saida
@@ -146,12 +146,12 @@ Leia nesta ordem:
 - [ ] PK/FK/indice com helper do core
 - [ ] DDL conferido contra cada padrao multibanco de `.agents/references/padrao-scripts-release.md` que se aplica a ele
 - [ ] opcao de nulidade `'null'` ou `'not null'` nas linhas adicionadas, pelo comando da etapa 5
-- [ ] conferencia de `getVersao()` presente em `atualizarVersaoConectado()`, ou feita a mao na familia `InfraScriptVersao`
+- [ ] conferencia da base `X.Y` de `getVersao()` presente em `atualizarVersaoConectado()`, ou feita por `setStrClasseModulo()` na familia `InfraScriptVersao`
 - [ ] sequence coerente com `TIPO_PK_NATIVA`
 - [ ] seed idempotente
 - [ ] `sei-verificacao-banco-dados` executado no script SEI gerado/alterado
 - [ ] `sei-verificacao-tarefa` executado quando o script cadastrar tarefa de andamento
-- [ ] `switch`, historico e `getVersao()` sincronizados
+- [ ] `switch`, historico e base `X.Y` de `getVersao()` sincronizados
 - [ ] literais e checagens de bootstrap validados contra a referencia escolhida
 
 ## Dependências de registros do core

@@ -89,7 +89,7 @@ Cada pasta de primeiro nível em `.agents/skills/` corresponde a uma skill da ta
 | `sei-revisao-tecnica` | Revisar alterações, arquivos ou módulos e emitir parecer técnico. | Ao solicitar revisão técnica ou de conformidade |
 | `sei-tipagem-phpdoc` | Revisar tipos e documentação PHPDoc com compatibilidade de assinaturas. | Por pedido explícito de tipagem ou PHPDoc |
 | `sei-validacao-padrao` | Validar código PHP, interação visual, cores e contraste. | Em toda entrega PHP ou alteração visual do SEI |
-| `sei-verificacao-banco-dados` | Conferir persistência e acesso ao banco de dados. | Ao criar ou alterar uma classe BD |
+| `sei-verificacao-banco-dados` | Conferir modelagem, DTO e acesso ao banco de dados. | Ao criar ou alterar uma classe BD, um DTO ou o DDL |
 | `sei-verificacao-controladores` | Conferir controladores Ajax e de serviços web. | Ao alterar controladores de integração |
 | `sei-verificacao-pagina` | Verificar permissões, links assinados e padrões de tela. | Ao criar ou alterar páginas PHP |
 | `sei-verificacao-rn` | Verificar regras de negócio, auditoria e transações. | Ao criar ou alterar uma classe RN |
@@ -124,16 +124,16 @@ Todos os módulos seguem a mesma estrutura interna definida pelo InfraPHP, o fra
 
 **InfraPHP** é o framework interno desenvolvido em PHP (linguagem de programação usada para construir o SEI e seus módulos) que estrutura todos os módulos. Um framework é um conjunto de regras e ferramentas que padronizam como o código é organizado, evitando que cada desenvolvedor resolva o mesmo problema de um jeito diferente.
 
-O InfraPHP define quatro camadas que todo módulo deve seguir:
+O InfraPHP separa o código em três camadas: páginas, regras de negócio e banco de dados. Os módulos usam quatro tipos de classe:
 
-| Sigla | Camada | O que faz |
+| Sigla | Tipo | O que faz |
 |---|---|---|
-| **DTO** | Data Transfer Object | Representa os dados de uma entidade, como os campos de um formulário |
+| **DTO** | Data Transfer Object | Transporta os dados de uma entidade entre as camadas, como os campos de um formulário |
 | **RN** | Regra de Negócio | Contém a lógica da operação: validações, cálculos e coordenação entre os demais componentes |
 | **BD** | Banco de Dados | Contém as instruções de leitura e escrita no banco de dados |
-| **INT** | Interface | Ponto de entrada do módulo no SEI: menus, ações e eventos |
+| **INT** | Interface | Reúne controles de tela usados por mais de uma página, como listas de seleção |
 
-Quando um agente ou skill menciona "DTO", "RN" ou "BD", está se referindo a essas camadas. Cada funcionalidade do sistema passa por todas elas.
+Quando um agente ou skill menciona "DTO", "RN" ou "BD", está se referindo a esses tipos de classe. O ponto de entrada do módulo no SEI, com menus, ações e eventos, é a classe cujo nome termina em `Integracao`.
 
 ### Lista de módulos
 

@@ -24,7 +24,7 @@ if (!in_array($strAcao, ['md_abc_item_listar'], true)) {
 SessaoSEI::getInstance()->validarPermissao($strAcao);
 ```
 
-A permissão deve corresponder à ação executada. Verifique o recurso de cada ramo. Para elementos condicionais, `verificarPermissao` devolve um booleano. A ausência de permissão em `validarPermissao` gera erro de acesso na unidade atual.
+A ação normalmente corresponde ao recurso cadastrado no SIP (C4). Verifique o recurso de cada ramo e, quando o nome diferir da ação, confirme a associação no script SIP. Página de usuário externo segue a regra própria descrita em `SKILL.md`. Para elementos condicionais, `verificarPermissao` devolve um booleano. A ausência de permissão em `validarPermissao` gera erro de acesso na unidade atual.
 
 ### P3 — compatibilidade Latin-1 sem BOM
 Base: guardrail do repositório + `.gitattributes`.
@@ -38,6 +38,8 @@ $strLink = SessaoSEI::getInstance()->assinarLink('controlador.php?acao=md_abc_ac
 
 A assinatura vincula os parâmetros à sessão. Confira o link usado em `href`, no formulário e em navegação JavaScript. Uma chamada sobre outra URL não comprova o destino.
 
+`PaginaSEI::getInstance()->formatarXHTML($strLink)` devolve o link recebido, sem escapar nem assinar (`InfraPagina::formatarXHTML`). Pode envolver o link assinado, mas não substitui `assinarLink()` nem `tratarHTML()`.
+
 ## Guardrails Locais do Projeto
 
 ### P5 - `$_REQUEST` e orientação de sessão
@@ -45,6 +47,15 @@ P5 bloqueia `$_REQUEST`. Evite acessar diretamente o array `$_SESSION` do PHP. U
 
 ### P6 — normalizacao explicita de `$_GET`/`$_POST`
 Base: guardrail local do projeto.
+
+`PaginaSEI::GET('campo')` e `PaginaSEI::POST('campo')` aceitam só o nome do campo e devolvem o valor sem tratamento, ou `null` quando ele não veio (`InfraPagina::GET/POST`). A normalização fica em quem chama:
+
+```php
+$numIdItem = filter_var(PaginaSEI::GET('id_md_abc_item'), FILTER_VALIDATE_INT);
+if ($numIdItem === false) {
+    throw new InfraException('Item inválido.');
+}
+```
 
 ### P7 - `verificarPermissao()` para UI condicional
 Use para botões e ícones condicionais. Na RN, aplique `validarAuditarPermissao` conforme a referência de auditoria SIP.

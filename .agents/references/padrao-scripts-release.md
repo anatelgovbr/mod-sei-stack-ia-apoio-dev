@@ -21,11 +21,14 @@ Consultar `.agents/references/mapa-modulos-scripts.md` antes de qualquer trabalh
 ### Guard 2: Atualizar scripts somente quando houver impacto de release
 
 No lado SEI, a atualização de release é obrigatória quando a mudança introduzir
-novo DTO, nova tabela, nova entidade CRUD base ou colunas em DTO existente.
+novo DTO cuja tabela ainda não existe, nova tabela, nova entidade CRUD base ou coluna
+física nova em DTO existente. DTO transitório (`getStrNomeTabela()` com `return null`)
+e projeção de tabela ou coluna já criada não exigem script.
 
 No lado SIP, a atualização é obrigatória somente quando houver impacto real em
 recursos, perfis, menus, parâmetros ou versionamento. Atualizar apenas
-o lado afetado e sincronizar `getVersao()` em `*Integracao.php` quando aplicável.
+o lado afetado, salvo a versão: a versão estável nova grava o parâmetro nos dois scripts
+e sincroniza `getVersao()` em `*Integracao.php`, conforme "Regras de bump de versão".
 
 Um arquivo PHP novo, por si só, não dispara release. RN, BD, página, integração,
 tarefa ou outro PHP sem impacto estrutural ou SIP confirmado não exige alteração
@@ -108,14 +111,14 @@ Métodos de tipo disponíveis em `InfraMetaBD`:
 
 ```php
 $objInfraMetaBD->adicionarChavePrimaria('md_xx_entidade', 'pk_md_xx_entidade',
-    array('id_md_xx_entidade'));
+    ['id_md_xx_entidade']);
 ```
 
 ### Chave primária composta (N:N)
 
 ```php
 $objInfraMetaBD->adicionarChavePrimaria('md_xx_rel_a_b', 'pk_md_xx_rel_a_b',
-    array('id_md_xx_a', 'id_md_xx_b'));
+    ['id_md_xx_a', 'id_md_xx_b']);
 ```
 
 ### Sequence / auto-incremento
@@ -193,7 +196,7 @@ Os comandos de ajuste do manual (cap. 3, seção Andamentos) não funcionam nos 
 
 ```php
 $objInfraMetaBD->adicionarChaveEstrangeira('fk_md_xx_entidade_pai', 'md_xx_entidade',
-    array('id_md_xx_pai'), 'md_xx_pai', array('id_md_xx_pai'));
+    ['id_md_xx_pai'], 'md_xx_pai', ['id_md_xx_pai']);
 ```
 
 Assinatura: `adicionarChaveEstrangeira(nomeFk, tabelaFilha, colunasFilha[], tabelaPai, colunasPai[], bolCriarIndice = true)`.
@@ -205,7 +208,7 @@ Quando as colunas da FK são as mesmas da PK da tabela filha, o sexto parâmetro
 
 ```php
 $objInfraMetaBD->adicionarChaveEstrangeira('fk_md_xx_ent_ext_entidade', 'md_xx_entidade_ext',
-    array('id_md_xx_entidade'), 'md_xx_entidade', array('id_md_xx_entidade'),
+    ['id_md_xx_entidade'], 'md_xx_entidade', ['id_md_xx_entidade'],
     !(BancoSEI::getInstance() instanceof InfraOracle));
 ```
 
@@ -214,7 +217,7 @@ $objInfraMetaBD->adicionarChaveEstrangeira('fk_md_xx_ent_ext_entidade', 'md_xx_e
 `adicionarChaveEstrangeira()` já cria o índice da FK com o mesmo nome da chave (parâmetro `$bolCriarIndice`, padrão `true`), que é a regra do manual cap. 5 ("índices que representam chaves estrangeiras usam o mesmo nome da chave"). Não chamar `criarIndice` para FK: duplica o índice. `criarIndice` serve só para índice que não representa FK, com o nome da seção "Chaves e índices (naming)" de `.agents/references/padrao-modelagem-dados.md`:
 
 ```php
-$objInfraMetaBD->criarIndice('md_xx_entidade', 'i01_md_xx_entidade', array('dta_cadastro'));
+$objInfraMetaBD->criarIndice('md_xx_entidade', 'i01_md_xx_entidade', ['dta_cadastro']);
 ```
 
 Assinatura de `criarIndice(tabela, nomeIndice, colunas[], unico = false)`. Com o sexto argumento omitido ou `true`, `adicionarChaveEstrangeira` prevê índice homônimo. O auditor reconhece essa declaração. Com `false`, procure outra cobertura. Para valor dinâmico, rastreie o percurso. Confira a ordem física, o reaproveitamento de índices e a exceção Oracle para FK coincidente com a PK. Consulte DB09 em `sei-verificacao-banco-dados/references/rastreabilidade.md`.
@@ -224,7 +227,7 @@ Assinatura de `criarIndice(tabela, nomeIndice, colunas[], unico = false)`. Com o
 Crie o índice único com o quarto parâmetro de `criarIndice` em `true`, com o nome de chave alternativa da seção "Chaves e índices (naming)" de `.agents/references/padrao-modelagem-dados.md`. A `criarIndice` compara só as colunas: quando já existe índice nas mesmas colunas, ela mantém ou renomeia esse índice sem torná-lo único, então exclua antes o índice existente:
 
 ```php
-$objInfraMetaBD->criarIndice('md_xx_entidade', 'ak_md_xx_entidade_id_externo', array('id_externo'), true);
+$objInfraMetaBD->criarIndice('md_xx_entidade', 'ak_md_xx_entidade_id_externo', ['id_externo'], true);
 ```
 
 No SQL Server, quando a tabela tem `ANSI_NULLS` ligado, que é o padrão, a `InfraMetaBD` cria o índice filtrado por `is not null` nas colunas, que aceita vários nulos, como os outros três bancos. O `create unique index` escrito à mão recusa o segundo nulo no SQL Server.
@@ -285,7 +288,7 @@ if (BancoSEI::getInstance() instanceof InfraOracle) {
 } else {
     $objInfraMetaBD->alterarColuna('md_xx_entidade', 'cod_externo', $objInfraMetaBD->tipoTextoVariavel(20), 'null');
 }
-$objInfraMetaBD->criarIndice('md_xx_entidade', 'i01_md_xx_entidade', array('cod_externo'));
+$objInfraMetaBD->criarIndice('md_xx_entidade', 'i01_md_xx_entidade', ['cod_externo']);
 ```
 
 O SQL Server não tem `RENAME COLUMN`; por isso a renomeação fica só no ramo Oracle. No Oracle, excluir a coluna renomeada apaga junto a FK e o índice dela, sem erro. De texto para número, o Oracle e o PostgreSQL recusam o `alterarColuna` em coluna com dados, e o exemplo acima não cobre esse caso. Na coluna de FK, o tipo e o tamanho novos são os da coluna referenciada, conforme a seção "Chave estrangeira": o SQL Server recusa recriar a FK quando só a coluna da FK muda de tamanho.
@@ -411,24 +414,23 @@ O `break` fica **no último case**. Todos os anteriores usam fallthrough intenci
 
 ```php
 private $versaoAtualDesteModulo = '<X.Y.Z>';
-private $historicoVersoes = array('1.0.0', ..., '<X.Y.Z>');
+private $historicoVersoes = ['1.0.0', '<X.Y.Z>']; // todas as versões publicadas, em ordem
 ```
 
 ### Classe de integração do módulo
 
-Além dos scripts SEI e SIP, sincronizar a versão exposta por `getVersao()` na classe
-`*Integracao.php` do módulo. O valor deve refletir a mesma versão aplicada nos scripts.
+A base `X.Y` de `getVersao()` na classe `*Integracao.php` é a mesma dos scripts SEI e SIP. O terceiro número muda sozinho em entrega só de código: `2.7.5` na classe com `2.7.0` nos scripts está sincronizado.
 
 No script do SEI, confira essa sincronia em `atualizarVersaoConectado()`, depois da checagem da versão do framework e antes do teste de permissão de DDL:
 
 ```php
 $objMdXxIntegracao = new MdXxIntegracao();
-if ($objMdXxIntegracao->getVersao() !== $this->versaoAtualDesteModulo) {
+if (!InfraUtil::compararVersoes($objMdXxIntegracao->getVersao(), '==', $this->versaoAtualDesteModulo, 3, false, 1)) {
     $this->finalizar('VERSÃO ' . $objMdXxIntegracao->getVersao() . ' DA CLASSE MdXxIntegracao DIFERENTE DA VERSÃO ' . $this->versaoAtualDesteModulo . ' DO SCRIPT', true);
 }
 ```
 
-No script que estende `InfraScriptVersao`, `setStrClasseModulo('MdXxIntegracao')` faz essa conferência só com os dois primeiros números da versão: com `1.2.0` em `setStrVersaoAtual()` e `1.2.1` em `getVersao()`, o script passa e grava `1.2.0`. Nessa família, confira à mão que os três números de `getVersao()` são os de `setStrVersaoAtual()`. O script do SIP fica sem essa conferência, conforme a seção "Separação SEI x SIP".
+No script que estende `InfraScriptVersao`, `setStrClasseModulo('MdXxIntegracao')` faz a mesma conferência com o subnível padrão, `1`, que compara os dois primeiros números da versão. Se o script chamar `setNumSubNivel()`, confira o valor. No padrão, com `1.2.0` em `setStrVersaoAtual()` e `1.2.1` em `getVersao()`, o script passa e grava `1.2.0`. O script do SIP fica sem essa conferência, conforme a seção "Separação SEI x SIP".
 
 ## Separação SEI x SIP
 
@@ -445,9 +447,11 @@ scripts SIP, salvo se houver evidencia explicita no proprio contexto SIP do modu
 
 | Tipo de mudança | Bump recomendado | Exemplo |
 |---|---|---|
-| Nova entidade (tabela + recursos SIP) | minor (`x.Y.0`) | 2.0.0 → 2.1.0 |
-| Ajuste de coluna, índice, dado inicial | patch (`x.y.Z`) | 2.0.0 → 2.0.1 |
-| Remoção de tabela ou recurso | major (`X.0.0`) | 2.0.0 → 3.0.0 |
+| Tabela, coluna, índice, dado inicial, recurso, perfil ou menu novo ou ajustado | minor (`x.Y.0`), nos dois scripts e em `getVersao()` | 2.0.0 → 2.1.0 |
+| Correção só de código, sem mudança em banco SEI ou SIP | patch (`x.y.Z`), só em `getVersao()`, sem script | 2.1.0 → 2.1.1 |
+| Remoção de tabela ou recurso, ou mudança incompatível | major (`X.0.0`), nos dois scripts e em `getVersao()` | 2.1.1 → 3.0.0 |
+
+O script existente com versões de três números no banco mantém as etapas já publicadas. A conferência entre etapas, parâmetro e classe está em `sei-revisao-tecnica/SKILL.md`, seção "Versão de banco e versão de código".
 
 Para remocao ou mudanca destrutiva: delegar para `sei-gerador-scripts-release` e/ou `sip-gerador-scripts-release`, conforme o lado afetado.
 

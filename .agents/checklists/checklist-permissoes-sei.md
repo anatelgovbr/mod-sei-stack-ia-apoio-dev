@@ -23,7 +23,7 @@ recursos SIP em módulos SEI.
 | # | Item | Origem | Severidade |
 |---|---|---|---|
 | 1 | A página inicia com `validarLink()` | `V01`, `G3`, `P1` | BLOQUEANTE |
-| 2 | A página inicia com `validarPermissao()` ou `validarAuditarPermissao()` após `validarLink()` | `V02`, `G3`, `P2` | BLOQUEANTE |
+| 2 | A página inicia com `validarPermissao()` ou `validarAuditarPermissao()` após `validarLink()`. Página de usuário externo: cada ação filtra pelo usuário externo ou só mostra dado público | `V02`, `G3`, `P2` | BLOQUEANTE |
 | 3 | Toda ação de escrita usa link assinado com `assinarLink()` | `G4`, `P4` | BLOQUEANTE |
 | 4 | UI condicional usa `verificarPermissao()` para esconder ações não autorizadas | `P7` | ALTA |
 | 5 | Cada ação de `processarControladorAjax*()` e cada serviço de `processarControladorWebServices()` comprova a autorização pela porta de entrada: RN que valida ou recurso validado no `case` no Ajax interno, credencial do sistema no web service, filtro pelo usuário da sessão ou dado público no Ajax externo | `V03`, `G8`, `A2`, `A5`, `CI4` | BLOQUEANTE |
@@ -34,7 +34,7 @@ recursos SIP em módulos SEI.
 
 ## Evidências que costumam aparecer
 
-- página com `validarLink()` mas sem `validarPermissao()`
+- página interna com `validarLink()` mas sem `validarPermissao()`
 - página com permissão comentada
 - handler `*_salvar.php` validando apenas link
 - RN de escrita com `validarAuditarPermissao()` comentado ou ausente

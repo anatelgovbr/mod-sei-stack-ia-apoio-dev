@@ -3,6 +3,8 @@
 Domínio de referência para geração de gabaritos CRUD InfraPHP (TRF4).
 Cobre 5 entidades: standalone, 1:N, 1:N (2º nível), 1:1 e N:N.
 
+A coluna "Atalho" registra o gabarito original da ferramenta TRF4. No contrato, troque as letras que a validação 9 de `SKILL.md` recusa: `D` e `E` estão na lista de exclusão, `A` é reservada a Fechar e Cancelar e `N` é reservada na lista de entidade com FK.
+
 ---
 
 ## Tabelas

@@ -26,7 +26,7 @@ Esta referencia cobre apenas `fontes/sei/src/main/php/sei/scripts/*`.
 
 1. validar banco suportado
 2. validar versao minima do framework
-3. conferir `getVersao()` da classe de integracao contra `$versaoAtualDesteModulo`, com o trecho de `.agents/references/padrao-scripts-release.md`, secao "Classe de integração do módulo"
+3. conferir a base `X.Y` de `getVersao()` da classe de integracao contra `$versaoAtualDesteModulo`, com o trecho de `.agents/references/padrao-scripts-release.md`, secao "Classe de integração do módulo"
 4. testar permissao DDL com tabela temporaria (`sei_teste`)
 5. obter parametro de versao
 6. executar `switch` com `fallthrough`

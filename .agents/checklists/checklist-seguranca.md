@@ -21,7 +21,7 @@ Este arquivo permanece como checklist umbrella. Para revisão por tema, usar tam
 | Tema | Checklist modular | Fontes principais |
 |---|---|---|
 | Permissões | `.agents/checklists/checklist-permissoes-sei.md` | `G3`, `G4`, `G8`, `G9`, `V01-V03` |
-| RN e transações | `.agents/checklists/checklist-rn-transacoes-sei.md` | `T1-T6`, `V07` |
+| RN e transações | `.agents/checklists/checklist-rn-transacoes-sei.md` | `T1-T12`, `A1-A3`, `V07` |
 | Modelagem de dados | `.agents/checklists/checklist-modelagem-dados-sei.md` | `DB01-DB16`, `padrao-modelagem-dados.md` |
 | DTO InfraPHP | `.agents/checklists/checklist-dto-infraphp-sei.md` | `B5`, `DB01-DB16` |
 | BD, DDL e release | `.agents/checklists/checklist-bd-ddl-sei.md` | `B1-B6`, `DB01-DB15`, `R1/R3-R6`, `V05` |
@@ -92,7 +92,7 @@ e o resultado passa a `BLOCK`.
 |---|------|-----------------------|
 | B1 | DDL usa tipos portáveis; evitar `AUTO_INCREMENT`, `IDENTITY` e `SERIAL` direto em tabela funcional, preservando a estratégia multi-SGBD de sequence prevista pelo manual quando aplicável | BLOQUEANTE |
 | B2 | Sequences criadas com `criarSequencialNativa` | ALTA |
-| B3 | Nomes de tabelas e colunas com até 26 caracteres (limite Oracle) | BLOQUEANTE |
+| B3 | Nomes de tabelas e colunas com até 26 caracteres, que reservam 4 dos 30 do Oracle para os prefixos `seq_`, `fk_` e `iNN_` | BLOQUEANTE |
 | B4 | Nomes de índices, FKs e sequences com até 30 caracteres | BLOQUEANTE |
 | B5 | `configurarFK()` explícito por junção, inclusive encadeada. Confira o atributo de origem e o alias até a tabela principal | MEDIA |
 | B6 | SQL dinâmico sem concatenação de entrada do usuário | BLOQUEANTE |

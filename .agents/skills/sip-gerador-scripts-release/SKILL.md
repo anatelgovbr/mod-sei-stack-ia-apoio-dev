@@ -68,7 +68,7 @@ Se faltar informacao sobre perfis, menus, recursos ou escopo de auditoria, pergu
 - sistema: `SEI`
 - menu principal: `Principal`
 - item de menu pai: usar exatamente o rotulo presente na referencia estrutural escolhida, inclusive acentuacao quando houver
-- perfis base quando aplicavel: `Administrador` e `Basico`
+- perfis base quando aplicavel: `Administrador` e `Básico`
 
 ### Bloqueios estruturais
 
@@ -103,7 +103,7 @@ Leia nesta ordem:
 
 - obtenha `SistemaRN`, `PerfilRN`, `MenuRN` e `ItemMenuRN` quando o fluxo exigir
 - localize `SEI`, perfis-base e menus antes de criar vinculos
-- valide os literais `Principal`, rotulo exato do item de menu pai, `Administrador` e `Basico` contra a referencia estrutural escolhida antes de escrever o script
+- valide os literais `Principal`, rotulo exato do item de menu pai, `Administrador` e `Básico` contra a referencia estrutural escolhida antes de escrever o script
 
 ### 3. Gerar ou ajustar `instalarv*`
 
@@ -111,7 +111,7 @@ Leia nesta ordem:
 - crie itens de menu de forma idempotente: consultar antes de cadastrar
 - vincule perfil-recurso e perfil-item-menu apenas quando a relacao nao existir
 - quando a demanda for de manutencao, remova ou desative recursos/vinculos/itens apenas com lookup previo e limpando as relacoes dependentes observadas no script historico do modulo
-- trate auditoria ao final: incluir na regra apenas recursos de escrita (`_cadastrar`, `_alterar`, `_excluir`; `_desativar`/`_reativar` quando aplicavel) — `_listar` nunca entra; chamar `replicarRegraAuditoria` obrigatoriamente apos criar ou atualizar a regra; se nao houver helper claro, usar fallback SQL controlado; ver `.agents/references/padrao-auditoria-sip-sei.md`
+- trate auditoria ao final: incluir na regra apenas recursos de escrita (`_cadastrar`, `_alterar`, `_excluir`; `_desativar`/`_reativar` quando aplicavel); `_listar`, `_consultar` e `_selecionar` ficam fora; chamar `replicarRegraAuditoria` obrigatoriamente apos criar ou atualizar a regra; se nao houver helper claro, usar fallback SQL controlado; ver `.agents/references/padrao-auditoria-sip-sei.md`
 - em `instalarv100()`, siga o padrao do modulo IA para inserir o parametro inicial de versao em `infra_parametro`
 - em upgrades posteriores, so use helper local de atualizacao de versao se ele existir e seguir o padrao do script de referencia
 
@@ -120,6 +120,7 @@ Leia nesta ordem:
 - atualize `case '<versao_anterior>'` no `switch` com `fallthrough` incremental
 - atualize `$versaoAtualDesteModulo`
 - atualize `$historicoVersoes` ao final do array
+- Mantenha a base `X.Y` igual à do script SEI e à de `getVersao()` na classe `*Integracao.php`, inclusive quando a versão só grava o parâmetro no SIP. Faça essa conferência fora do script SIP. Entrega só de código muda apenas o terceiro número da classe e dispensa esta skill.
 - preserve os nomes e a ordem estrutural dos blocos do script de referencia, salvo desvio aprovado
 
 ### 5. Validar saida
@@ -129,7 +130,7 @@ Leia nesta ordem:
 - confirme que nao houve duplicidade de recurso, menu, relacao ou auditoria
 - confirme que a skill nao puxou responsabilidades do SEI para o SIP
 - confirme que o script final continua no padrao estrutural da referencia escolhida
-- confirme que os lookups de `SEI`, `Principal`, rotulo exato do item de menu pai, `Administrador` e `Basico` aparecem antes das criacoes dependentes
+- confirme que os lookups de `SEI`, `Principal`, rotulo exato do item de menu pai, `Administrador` e `Básico` aparecem antes das criacoes dependentes
 - Classifique o delta do release e aplique o [Gate R7](../../references/gates-de-implementacao.md#gate-r7) antes de concluir.
 
 ## Checklist
@@ -147,5 +148,5 @@ Leia nesta ordem:
 - [ ] remocoes ou desativacoes tratadas com lookup e limpeza de dependencias quando aplicavel
 - [ ] auditoria tratada por helper ou fallback controlado
 - [ ] `sei-verificacao-banco-dados` executado no script SIP quando houver DDL gerado/alterado
-- [ ] `switch`, historico e parametro de versao atualizados
+- [ ] `switch`, historico e parametro de versao atualizados, com a mesma base `X.Y` do script SEI e de `getVersao()`
 - [ ] literais SIP e lookups validados contra a referencia escolhida, inclusive acentuacao quando aplicavel

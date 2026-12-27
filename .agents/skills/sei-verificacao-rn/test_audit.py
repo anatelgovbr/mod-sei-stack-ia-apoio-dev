@@ -176,6 +176,30 @@ class MdTsAtividadeRN extends AtividadeRN
                 self.assertEqual(self.codes(payload), {"T200"})
                 self.assertEqual(process.returncode, 2)
 
+    def test_rn_sem_persistencia_pede_confirmacao(self):
+        """Interface e classe de apoio em rn/ nao tem como herdar de InfraRN nem abrir transacao."""
+        interface = "<?php\ninterface MdTsClienteRN { public function chamar(array $dados); public function consultar(string $id); }\n"
+        classe = "<?php\nclass MdTsClienteRN implements MdTsPortaRN { public function chamar($d) { return MdTsOutraRN::$TIPO; } }\n"
+        casos = {
+            "interface": (interface, 1),
+            "classe de apoio": (classe, 1),
+            "usa outra RN": (classe.replace("return MdTsOutraRN::$TIPO", "return (new MdTsOutraRN())->listar($d)"), 2),
+            "chama RN estatica": (classe.replace("MdTsOutraRN::$TIPO", "MdTsOutraRN::gravar($d)"), 2),
+            "usa BD": (classe.replace("return MdTsOutraRN::$TIPO", "return new MdTsClienteBD($d)"), 2),
+            "RN injetada": (classe.replace("chamar($d) { return MdTsOutraRN::$TIPO", "chamar(MdTsOutraRN $obj) { return $obj->enviar()"), 2),
+            "RN em propriedade": (classe.replace("public function", "private ?MdTsOutraRN $obj; public function"), 2),
+            "escrita em objeto sem tipo": (classe.replace("return MdTsOutraRN::$TIPO", "return $d->alterar(1)"), 2),
+            "chama BD estatica": (classe.replace("MdTsOutraRN::$TIPO", "MdTsClienteBD::gravar($d)"), 2),
+            "usa BancoSEI": (classe.replace("return MdTsOutraRN::$TIPO", "return BancoSEI::getInstance()"), 2),
+            "metodo CRUD": (classe.replace("function chamar", "function cadastrar"), 2),
+            "metodo com sufixo": (classe.replace("function chamar", "function chamarControlado"), 2),
+        }
+        for caso, (fonte, saida) in casos.items():
+            with self.subTest(caso=caso):
+                processo, resultado = self.run_auditor("rn", self.write("MdTsClienteRN.php", fonte))
+                self.assertEqual(saida, processo.returncode, resultado)
+                self.assertEqual({"T200"}, self.codes(resultado, "avisos" if saida == 1 else "erros"))
+
     def test_controle_manual_no_mesmo_metodo_exige_revisao_e_mantem_auditoria(self):
         manual = """<?php
 class MdTsItemRN {

@@ -45,7 +45,7 @@ Esta referencia cobre apenas `fontes/sei/src/main/php/sip/scripts/*`.
 - sistema `SEI`
 - menu `Principal`
 - item de menu pai com o mesmo rotulo da referencia estrutural escolhida, inclusive acentuacao quando houver
-- perfis-base `Administrador` e `Basico` quando aplicavel
+- perfis-base `Administrador` e `Básico` quando aplicavel
 
 ## Bloqueios estruturais
 
@@ -60,7 +60,7 @@ Esta referencia cobre apenas `fontes/sei/src/main/php/sip/scripts/*`.
 ## Responsabilidades centrais
 
 - localizar o sistema `SEI` no banco SIP
-- localizar perfis-base, como `Basico` e `Administrador`
+- localizar perfis-base, como `Básico` e `Administrador`
 - localizar menu `Principal` e o item de menu pai com o mesmo rotulo da referencia estrutural escolhida quando necessario
 - criar recursos
 - criar itens de menu

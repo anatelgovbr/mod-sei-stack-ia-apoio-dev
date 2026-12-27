@@ -19,7 +19,7 @@ Checklist operacional para revisar `*DTO.php` em modulos SEI/SIP.
 | # | Item | Origem | Severidade |
 |---|---|---|---|
 | 1 | Em DTO persistido, `getStrNomeTabela()` reflete o nome real da tabela e respeita nomenclatura e tamanho | `DB01`, `DB03`, `DB15` | E001 e DB03 bloqueiam. W011 e DB15 avisam |
-| 2 | `configurarPK()` usa a PK correta e o tipo coerente com a estrategia de sequence | `DB04`, `DB10` | DB04 bloqueia. DB10 avisa |
+| 2 | `configurarPK()` usa a PK correta e o tipo coerente com a estrategia de sequence | `DB04`, `DB10` | E004 bloqueia. W012 e DB10 avisam |
 | 3 | Cada junção tem `configurarFK()` com origem local ou em atributo relacionado. Confira o caminho e os aliases | `B5` | MEDIA |
 | 4 | `adicionarAtributoTabelaRelacionada(...)` exige a configuração da junção correspondente, com `strNome` no formato `<campo><tabela relacionada>` (ex.: `NomeSerie`, `SiglaOrgao`) | `B5`, manual cap. 4 | MEDIA |
 | 5 | `InfraDTO::$TIPO_FK_OBRIGATORIA` e `InfraDTO::$TIPO_FK_OPCIONAL` refletem a nulabilidade real | `padrao-modelagem-dados.md` secao `DTO, PK e FK` | MEDIA |

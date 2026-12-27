@@ -45,7 +45,7 @@ Use sempre que a dimensão de segurança estiver no escopo da revisão.
 | CWE-807 Decisão de segurança sobre entrada não confiável e CWE-345 Verificação insuficiente de autenticidade | `assinarLink()` aplicado somente a valor produzido pela aplicação; entrada de requisição passa por allowlist antes de compor link ou decisão de segurança | `V01` | `G3`, `G4` | `sei-verificacao-controladores`, `sei-verificacao-pagina` | `BLOCK` | V3.5, V1.2 |
 | CWE-639 Authorization Bypass Through User-Controlled Key | Escopo do registro conferido na RN, além do recurso SIP da ação | `V02` | `G3` | `sei-verificacao-rn` | `BLOCK` | V8.2 |
 | CWE-117 Improper Output Neutralization for Logs | Log sem quebra de linha nem caractere de controle vindo de entrada externa | `V10` | checklist `L1` | `sei-verificacao-rn` | `WARN` | V16.3 |
-| CWE-778 Insufficient Logging | Toda escrita relevante passa por `validarAuditarPermissao`; operação que muda dado sem trilha é achado | `V10` | checklist `L3` | `sei-verificacao-rn` | `WARN` | V16.2 |
+| CWE-778 Insufficient Logging | Toda escrita relevante passa por `validarAuditarPermissao`; operação que muda dado sem trilha é achado | `V10` | checklist `L3` | `sei-verificacao-rn` | `BLOCK` em método de CRUD sem a chamada (A1); `WARN` nos demais | V16.2 |
 | CWE-915 Mass Assignment | DTO com atributos declarados um a um; sem povoar DTO em massa a partir da requisição | `V06` | `G5` | `sei-verificacao-pagina` | `WARN` | V2.2 |
 | CWE-756 Missing Custom Error Page e CWE-614 Cookie sem atributo de segurança | Página de erro e atributo de cookie são do core, não do módulo | sem vetor | sem gate | `sei-revisao-tecnica` | `WARN` | V13.4, V3.4 |
 
@@ -98,7 +98,7 @@ python3 .agents/skills/sei-verificacao-banco-dados/audit.py --input <modulo/ ou 
 python3 .agents/skills/sei-verificacao-tarefa/audit.py --input <script de release que cadastra tarefa> --format markdown
 ```
 
-`sei-verificacao-pagina/audit.py` aceita um arquivo por execução: rode uma vez por página.
+`sei-verificacao-pagina/audit.py` aceita um arquivo, uma lista separada por vírgula ou o diretório do módulo, do qual lê `*_lista.php` e `*_cadastro.php`.
 
 | Framework | Key Checks |
 |---|---|

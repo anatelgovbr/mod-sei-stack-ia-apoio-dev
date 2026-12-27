@@ -223,7 +223,7 @@ def validate_supported_input(data: dict) -> None:
         raise ValueError("entidade.artigo deve ser 'o' ou 'a'")
 
     validate_physical_name(table_name, "table")
-    if not re.match(r"^md_[a-z]{1,3}_[a-z][a-z0-9_]*$", table_name):
+    if not re.match(r"^md_[a-z]+_[a-z][a-z0-9_]*$", table_name):
         raise ValueError(f"Tabela de modulo deve seguir md_<sigla>_<entidade>: {table_name}")
 
     columns = data.get("colunas")
@@ -613,6 +613,10 @@ def developer_alerts(data: dict) -> list[str]:
         "O gerador corrige apenas textos padrão universais do CRUD; acentuação e termos de negócio devem vir revisados no contrato JSON.",
         f"Entidade no contrato: singular='{entity.get('singular', '')}', plural='{entity.get('plural', '')}', campoPrincipal='{entity.get('campoPrincipal', '')}'.",
     ]
+    if re.match(r"md_[a-z]{4,}_", entity.get("tabela", "")):
+        alerts.append(
+            f"Tabela {entity['tabela']} usa sigla com mais de três letras: confirme que é a sigla do módulo existente. Em módulo novo, use até três letras."
+        )
     for relation in data.get("relacionamentos", []):
         if relation["coluna"] != physical_pk_name(relation["tabelaReferencia"]):
             alerts.append(

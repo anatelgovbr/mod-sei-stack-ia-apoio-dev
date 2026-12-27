@@ -12,11 +12,12 @@ Cada regra inclui: identificador, severidade, base oficial, descrição e exempl
 ## Regras de Nomenclatura (Gerais)
 
 ### DB01: Nome de Tabela: `md_<sigla>_<entidade>`
-**Severidade:** E001 para formato inválido. W011 para sigla com mais de três letras.
+**Severidade:** E001 para formato inválido. W011 para sigla com mais de três letras ou DTO do módulo sobre tabela do core.
 **Base:** Manual SEI, capítulo 1, Introdução, e capítulo 5, Tabelas.
 
 Nomes de tabelas devem:
 - Usar prefixo `md_<instituicao/modulo>`. Em novos artefatos, adotar até três letras para a sigla, conforme a recomendação do capítulo 1 e a convenção local. Para siglas maiores, confirme a origem no legado. Só o tamanho da sigla não bloqueia a tabela.
+- O prefixo vale para tabela criada pelo módulo. DTO do módulo que projeta tabela do core, comprovada pelo DTO de `web/dto` que devolve o mesmo nome, recebe W011: confira em `sei-direcionador-integracao` se há contrato oficial para o dado.
 - Usar apenas substantivos (sem verbos)
 - Estar no singular
 - Usar minúsculas e sublinhado para separar palavras
@@ -100,7 +101,7 @@ isso evita atingir o limite de 30 do Oracle para nomes de elementos.
 ## Regras de Colunas
 
 ### DB04: PK Sequencial: `id_md_<sigla>_<entidade>`
-**Severidade:** Erro
+**Severidade:** E004. W012 quando duas colunas da PK apontam para o mesmo destino e falta a prova do papel de cada uma.
 **Base:** Manual SEI MD §Colunas (linhas 39–44)
 
 Chaves primárias sequenciais devem usar prefixo `id` seguido do nome
@@ -120,7 +121,7 @@ igual à chave primária de origem:
 - `id_md_abc_tabela_a`
 - `id_md_abc_tabela_b`
 
-Para papéis distintos com o mesmo destino, comprove cada papel por coluna e indique a fonte no contexto da revisão. O mesmo destino em duas FKs, isoladamente, não comprova a exceção local.
+Para papéis distintos com o mesmo destino, comprove cada papel por coluna e indique a fonte no contexto da revisão. O mesmo destino em duas FKs, isoladamente, não comprova a exceção local: o auditor devolve W012, porque a tabela não aceita dois nomes iguais ao da PK de origem. Com um único vínculo para o destino, o nome diferente é E004.
 
 No DTO, todas as colunas da PK composta usam `TIPO_PK_INFORMADO`. A tabela
 de relacionamento com PK composta não possui sequence.
@@ -169,7 +170,7 @@ Constraint de chave primária deve usar prefixo `pk_` seguido do nome da entidad
 ---
 
 ### DB05: FK constraint: `fk_md_<sigla>_<ent>_<ref>`
-**Severidade:** Erro
+**Severidade:** E005. W001 para abreviação ou papel a confirmar.
 **Base:** Manual SEI MD §Chave Estrangeira (linhas 89–93)
 
 FK constraint deve usar prefixo `fk_md_<sigla>` seguido do nome da entidade
@@ -177,15 +178,19 @@ que possui a FK e do nome da entidade referenciada, **sem** o prefixo `md_<sigla
 na referência.
 O nome completo da constraint usa apenas letras minúsculas, números e sublinhado.
 
+O limite de 30 caracteres obriga a abreviar a proprietária, a referência ou as duas. O auditor aceita a abreviação que segue a ordem das letras de cada nome e devolve W001 para confirmar a correspondência. Com duas FKs para a mesma tabela, acrescente o papel da coluna local ao fim do nome, como `fk_md_abc_item_unidade_orig` para `id_unidade_origem`. Sufixo numérico não identifica a referência.
+
 **Conforme:**
 - `fk_md_abc_item_pedido` (item referencia pedido)
 - `fk_md_ri_rel_cardapio_prato_p` (p = prato, abreviação documentada)
 - `fk_md_ri_rel_cardapio_prato_c` (c = cardapio, abreviação documentada)
+- `fk_md_ri_rel_fa_filme` (fa = filme_ator, da tabela `md_ri_rel_filme_ator`)
 
 **Não conforme:**
 - `fk_item_pedido` (falta prefixo md_)
 - `fk_md_abc_item_md_abc_pedido` (referência tem prefixo redundante)
 - `fk_md_abc_item_md_pedido` (referência tem prefixo partial)
+- `fk_md_abc_item_01` (número no lugar da referência)
 
 ---
 
@@ -350,7 +355,7 @@ Todas as tabelas e colunas devem estar no singular.
 
 O capítulo 4, seção InfraDTO, e `InfraDTO.php`, 140–146, exigem que o DTO herde de `InfraDTO` e ofereça `getStrNomeTabela()` e `montar()` como métodos públicos de instância, invocáveis sem argumentos. Em classe concreta, inclusive com `implements`, E009 bloqueia a falta inequívoca de herança ou de um desses métodos. Um parâmetro obrigatório invalida a assinatura mesmo que outro tenha valor padrão.
 
-O auditor considera a herança declarada no mesmo arquivo. W010 pede confirmação do método em trait não resolvida. Confira na fonte a herança externa e as assinaturas dinâmicas. Um fragmento sem declaração de classe não comprova falta de herança. DTO não persistido retorna `null` e dispensa metadados físicos, mas precisa cumprir o contrato dos métodos.
+O auditor considera a herança declarada no mesmo arquivo. W010 pede confirmação do método em trait não resolvida. Confira na fonte a herança externa e as assinaturas dinâmicas. Um fragmento sem declaração de classe não comprova falta de herança. DTO não persistido retorna `null` e dispensa metadados físicos, mas precisa cumprir o contrato dos métodos. Quando o escopo tem só DTOs desse tipo, o auditor devolve PASS com o nome de cada classe. Nome de tabela calculado continua em BLOCK por falta de evidência.
 
 ## Matriz de Severidade Resumida
 
@@ -359,8 +364,8 @@ O auditor considera a herança declarada no mesmo arquivo. W010 pede confirmaç�
 | DB01 | Nome da tabela `md_<sigla>_<entidade>` | E001 ou W011 | C1 e C5 |
 | DB02 | N:N tradicional ou conceito comprovado conforme a seção DB02 de `references/padroes-manual-md.md` | E002 ou W009 | §Tabelas |
 | DB03 | Tamanho ≤ 26 chars | **Erro** | §Regras Gerais |
-| DB04 | PK gerada `id_<tabela>` e PK que usa FK | **Erro** | C5, 38–44 |
-| DB05 | FK `fk_md_<sigla>_<ent>_<ref>` | **Erro** | §Chave Estrangeira |
+| DB04 | PK gerada `id_<tabela>` e PK que usa FK | E004 ou W012 | C5, 38–44 |
+| DB05 | FK `fk_md_<sigla>_<ent>_<ref>` | E005 ou W001 | §Chave Estrangeira |
 | DB06 | `sin_ativo` em exclusão lógica | **Erro** | §Colunas |
 | DB07 | PK constraint `pk_<nome>` | **Erro** | §Chave Primária |
 | DB08 | Tipos SQL-99 (sem money/text) | **Erro** | §Tipos de Dados |
